@@ -52,6 +52,7 @@ type app struct {
 	hooks     hooks
 	following sync.Map       // libraries being waited for
 	continues sync.Map       // user id -> *plexRow
+	due       sync.Map       // user id -> *keptDue (upnext.go)
 	saving    sync.WaitGroup // asking for and saving that row in the background; tests wait for it
 	choosing  sync.Mutex
 	lost      chan struct{}
@@ -767,25 +768,33 @@ func (a *app) letterCounts(uid int64, sm *smart, section string) (map[string]int
 	return out, rows.Err()
 }
 
+// searchFind gives the keys of what matches, the best first. It needs indexes
+// only (see quickIndexes); posters are read for the titles sent, not for
+// every match.
+const searchFind = `SELECT i.key FROM items i INDEXED BY items_find CROSS JOIN state s ON s.key=i.key AND s.user_id=?1 WHERE i.type IN('movie','show','episode','artist','album','track') AND
+ (i.title LIKE ?2 ESCAPE '\' OR (i.type IN('movie','show') AND i.key IN(SELECT t.key FROM tags t WHERE t.kind IN('actor','director') AND t.value>=?4 AND t.value<?4||char(1114111) AND t.value LIKE ?3 ESCAPE '\')))
+ ORDER BY i.title LIKE ?3 ESCAPE '\' DESC, i.type IN('episode','track'), i.sort_title, i.key`
+
 func (a *app) search(c *call) (any, error) {
 	q := strings.TrimSpace(c.r.FormValue("q"))
 	if q == "" {
 		return map[string]any{"cards": []card{}}, nil
 	}
 	e := likeEscape(q)
-	from := ` FROM items i JOIN state s ON s.key=i.key AND s.user_id=?1 WHERE i.type IN('movie','show','episode','artist','album','track') AND
- (i.title LIKE ?2 ESCAPE '\' OR (i.type IN('movie','show') AND EXISTS(SELECT 1 FROM tags t WHERE t.key=i.key AND t.kind IN('actor','director') AND t.value LIKE ?3 ESCAPE '\')))
- ORDER BY i.title LIKE ?3 ESCAPE '\' DESC, i.type IN('episode','track'), i.sort_title, i.key`
-	args := []any{c.u.ID, "%" + e + "%", e + "%"}
+	args := []any{c.u.ID, "%" + e + "%", e + "%", q}
 	if wantsWhole(c.r) {
-		keys, err := a.st.keys(`SELECT i.key`+from, args...)
+		keys, err := a.st.keys(searchFind, args...)
 		if err != nil {
 			return nil, err
 		}
 		out := map[string]any{}
 		return out, a.whole(c.u, keys, out)
 	}
-	cs, err := a.st.cards(`SELECT `+cardCols+from+` LIMIT 100`, args...)
+	keys, err := a.st.keys(searchFind+` LIMIT 100`, args...)
+	if err != nil {
+		return nil, err
+	}
+	cs, err := a.st.cardsByKeys(c.u.ID, keys)
 	return map[string]any{"cards": cs}, err
 }
 
@@ -1678,6 +1687,7 @@ func (a *app) progress(c *call) (any, error) {
 	if in.Live == "" && in.Time > 0 && in.State != "playing" && a.sendLater(c.u, in.Key, "progress", float64(in.Time), err) {
 		if in.Duration > 0 && in.Time >= in.Duration*9/10 {
 			a.markHere(c.u, in.Key, true)
+			a.continueMarked(c.u, in.Key)
 		} else {
 			a.st.db.Exec(`UPDATE state SET offset=?,last_viewed=? WHERE user_id=? AND key=?`, in.Time, time.Now().Unix(), c.u.ID, in.Key)
 		}
@@ -1725,6 +1735,7 @@ func (a *app) watched(c *call) (any, error) {
 		}
 		a.st.db.Exec(`DELETE FROM outbox WHERE user_id=? AND key=? AND kind='progress'`, c.u.ID, key)
 		a.markHere(c.u, key, in.Watched)
+		a.continueMarked(c.u, key)
 		a.changedUnder(c.u, key)
 		if in.Watched {
 			a.tell(event{Event: "watched"}, c.u, key)
@@ -1732,6 +1743,7 @@ func (a *app) watched(c *call) (any, error) {
 		return map[string]bool{"ok": true, "later": true}, nil
 	}
 	a.refresh(c.r.Context(), c.u, key)
+	a.continueMarked(c.u, key)
 	a.changedUnder(c.u, key) // their other open devices: see live.go
 	if in.Watched {
 		a.tell(event{Event: "watched"}, c.u, key)

@@ -85,7 +85,10 @@ The owner (the Plex account that owns the Plex server) can press **Add to Radarr
 
 ## Details
 
-- Continue watching comes from Plex's own list. Frontarr waits about 2 seconds the first time. After that it shows the last answer quickly and asks again. If Plex is away, it uses its own copy.
+- Continue watching comes from Plex's own list. Home does not wait for Plex: it shows Plex's last answer, with everything you watched since, and asks Plex again behind it. If the new answer is different, the page is told and draws the row again.
+- Only when Plex has never answered yet, or when you refresh the page yourself, does Home wait, for 2 seconds at most.
+- Plex is also asked every 10 minutes, so the row is current when you open Home. If Plex has been away for more than a day, Frontarr uses its own copy.
+- What you mark watched or unwatched, or take off a row, shows on the next look, whatever Plex's last answer said.
 - Continue watching can also include titles in progress on servers shared with you.
 - **Remove from Continue** also tells Plex, for films and episodes. It is not sent for books.
 - Continue listening holds up to 20 books.

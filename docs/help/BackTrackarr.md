@@ -122,7 +122,7 @@ See [Playlists and collections](Playlists-and-Collections.md) and [Watchlist and
 
 ## Hidden libraries
 
-If BackTrackarr hides a library from a person, Frontarr leaves it out of everything it shows them, and refuses to open it: "You don't have access to that." Frontarr refreshes this about every 3 minutes. The owner never has hidden libraries.
+If BackTrackarr hides a library from a person, Frontarr leaves it out of everything it shows them, and refuses to open it: "You don't have access to that." Frontarr refreshes this about every 3 minutes. The last answer is kept, also after a restart, so a hidden library stays hidden when BackTrackarr is away. The owner never has hidden libraries.
 
 ## Other things that use it
 

@@ -236,9 +236,11 @@ func (f *fakePlex) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		f.ws(w, r) // stays open, so it can't hold the lock
 		return
 	}
+	var offDeck []string // as it was when asked, however long the answer takes
 	if r.URL.Path == "/hubs/continueWatching/items" {
 		f.mu.Lock()
 		slow := f.slowDeck
+		offDeck = slices.Clone(f.offDeck)
 		f.mu.Unlock()
 		if slow != nil {
 			<-slow
@@ -493,7 +495,7 @@ func (f *fakePlex) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		send(f.find(strings.Split(part[2], ",")))
 	case p == "/hubs/continueWatching/items":
 		// A song too: Plex keeps music there, Frontarr doesn't.
-		send(f.find(slices.DeleteFunc([]string{"2012", "6011"}, func(k string) bool { return slices.Contains(f.offDeck, k) })))
+		send(f.find(slices.DeleteFunc([]string{"2012", "6011"}, func(k string) bool { return slices.Contains(offDeck, k) })))
 	case p == "/actions/removeFromContinueWatching" && r.Method == "PUT":
 		f.log = append(f.log, "PUT "+p+"?"+q.Encode())
 		f.offDeck = append(f.offDeck, q.Get("ratingKey"))

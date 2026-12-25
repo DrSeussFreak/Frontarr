@@ -89,6 +89,14 @@ Pictures are resized by Plex and kept in the `images` folder: posters 400×600, 
 
 The answer for the lists page is kept ready. It is rebuilt at once when lists change, and otherwise refreshed in the background after 30 seconds.
 
+### Other answers kept ready
+
+- **Continue watching:** Plex's last answer, also after a restart. See [Home screen](Home-Screen.md).
+- **Up next:** the series that have something next are kept until anyone watches something or an episode is added, changed or removed. Then they are worked out again on the next look.
+- **What BackTrackarr says** about hidden libraries and names to show: its last answer, also after a restart. See [BackTrackarr](BackTrackarr.md).
+
+So Home, Up next and Search do not wait for Plex or BackTrackarr once each has answered once. `nowait_test.go` checks this.
+
 ## Limits
 
 - The copy is not instant for changes made elsewhere.
@@ -104,6 +112,7 @@ The answer for the lists page is kept ready. It is rebuilt at once when lists ch
 | Read-back and waiting changes | `tracking.go` |
 | Short looks | `hooks.go` (`lookSoon`), `live.go` |
 | Lists kept ready | `listcache.go` |
+| Continue watching and Up next kept ready | `continue.go`, `upnext.go` |
 | Pictures | `images.go` |
 | Mirrored smart playlists | `mirror.go` |
 

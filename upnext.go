@@ -365,12 +365,105 @@ func (a *app) filmMates(u *user) map[string][]string {
 const (
 	upNextMost   = 40
 	keepWatching = 365 * 24 * time.Hour // a series not watched for a year drops off…
+	longHistory  = 4000                 // titles watched in that year: see dueShows
 	newArrival   = 90 * 24 * time.Hour  // …unless a new episode came since
 )
 
 type upEntry struct {
 	key, group string
 	when       int64
+}
+
+// watchGenTable counts every change to what anyone watched and to the
+// episodes there are, whoever makes it. While the number stands still, the
+// series worked out below still hold.
+const watchGenTable = `
+CREATE TABLE IF NOT EXISTS watch_gen(n INT);
+INSERT INTO watch_gen SELECT 0 WHERE NOT EXISTS(SELECT 1 FROM watch_gen);
+CREATE TRIGGER IF NOT EXISTS state_gen_i AFTER INSERT ON state BEGIN UPDATE watch_gen SET n=n+1; END;
+CREATE TRIGGER IF NOT EXISTS state_gen_u AFTER UPDATE ON state WHEN old.views IS NOT new.views OR old.offset IS NOT new.offset OR old.last_viewed IS NOT new.last_viewed OR old.key IS NOT new.key OR old.user_id IS NOT new.user_id
+ BEGIN UPDATE watch_gen SET n=n+1; END;
+CREATE TRIGGER IF NOT EXISTS state_gen_d AFTER DELETE ON state BEGIN UPDATE watch_gen SET n=n+1; END;
+CREATE TRIGGER IF NOT EXISTS items_gen_i AFTER INSERT ON items WHEN new.type='episode' BEGIN UPDATE watch_gen SET n=n+1; END;
+CREATE TRIGGER IF NOT EXISTS items_gen_u AFTER UPDATE ON items WHEN 'episode' IN(old.type,new.type) AND (old.type IS NOT new.type OR old.key IS NOT new.key OR old.show_key IS NOT new.show_key
+ OR old.season IS NOT new.season OR old.episode IS NOT new.episode OR old.added_at IS NOT new.added_at) BEGIN UPDATE watch_gen SET n=n+1; END;
+CREATE TRIGGER IF NOT EXISTS items_gen_d AFTER DELETE ON items WHEN old.type='episode' BEGIN UPDATE watch_gen SET n=n+1; END;`
+
+type keptDue struct {
+	gen   int64
+	at    time.Time
+	shows map[string][]seen // only read, never changed
+}
+
+const dueKept = 10 * time.Minute // "in the last year" moves on by itself
+
+// dueShows gives the episodes of every series that can have something next:
+// with a regular episode not seen yet, and watched in the last year or with a
+// new episode since. There are few of those, however long the history is, and
+// everything about them comes from indexes (see quickIndexes).
+func (a *app) dueShows(u *user, now time.Time) (map[string][]seen, error) {
+	// The number is read first: a change made meanwhile only means that this
+	// is worked out once more.
+	var gen int64
+	if err := a.st.db.QueryRow(`SELECT n FROM watch_gen`).Scan(&gen); err != nil {
+		return nil, err
+	}
+	if v, ok := a.due.Load(u.ID); ok {
+		if k := v.(*keptDue); k.gen == gen && now.Sub(k.at).Abs() < dueKept {
+			return k.shows, nil
+		}
+	}
+	year, lately := now.Add(-keepWatching).Unix(), now.Add(-newArrival).Unix()
+	// Two ways to the same series. For someone who watched little lately, look
+	// from that; for someone with a long history, from what isn't seen yet.
+	var seenLately int
+	if err := a.st.db.QueryRow(`SELECT count(*) FROM (SELECT 1 FROM state INDEXED BY state_seen WHERE user_id=? AND views>0 AND last_viewed>=? LIMIT ?)`, u.ID, year, longHistory).Scan(&seenLately); err != nil {
+		return nil, err
+	}
+	shows, err := a.dueShowsFrom(u, year, lately, seenLately == longHistory)
+	if err == nil {
+		a.due.Store(u.ID, &keptDue{gen, now, shows})
+	}
+	return shows, err
+}
+
+// dueQuery is the episodes of those series, and of a few more that dueShowsFrom
+// leaves out: ?1 is the person, ?2 a year ago, ?3 when episodes stop being new.
+func dueQuery(fromUnseen bool) string {
+	which := `SELECT DISTINCT e.show_key FROM state t INDEXED BY state_unseen CROSS JOIN items e INDEXED BY items_brief ON e.key=t.key WHERE t.user_id=?1 AND t.views=0 AND e.type='episode' AND e.season>0`
+	having := `(t.views>0 OR t.offset>0)`
+	if !fromUnseen {
+		which = `SELECT e.show_key FROM state t INDEXED BY state_seen CROSS JOIN items e INDEXED BY items_brief ON e.key=t.key WHERE t.user_id=?1 AND t.views>0 AND t.last_viewed>=?2 AND e.type='episode'
+  UNION SELECT e.show_key FROM state t INDEXED BY state_half CROSS JOIN items e INDEXED BY items_brief ON e.key=t.key WHERE t.user_id=?1 AND t.offset>0 AND t.last_viewed>=?2 AND e.type='episode'
+  UNION SELECT show_key FROM items INDEXED BY items_added WHERE type='episode' AND added_at>?3`
+		having = `t.views=0 AND e.season>0`
+	}
+	return `SELECT ` + seenCols + ` FROM (` + which + `) n CROSS JOIN items i INDEXED BY items_next ON i.show_key=n.show_key AND i.type='episode' CROSS JOIN state s ON s.key=i.key AND s.user_id=?1
+ WHERE ?2>=0 AND ?3>=0 AND EXISTS(SELECT 1 FROM items e INDEXED BY items_next CROSS JOIN state t ON t.user_id=?1 AND t.key=e.key WHERE e.show_key=n.show_key AND e.type='episode' AND ` + having + `)`
+}
+
+func (a *app) dueShowsFrom(u *user, year, lately int64, fromUnseen bool) (map[string][]seen, error) {
+	all, err := scanSeen(a.st.db.Query(dueQuery(fromUnseen), u.ID, year, lately))
+	if err != nil {
+		return nil, err
+	}
+	shows := map[string][]seen{}
+	for _, e := range all {
+		shows[e.show] = append(shows[e.show], e)
+	}
+	for k, eps := range shows {
+		started, recent, fresh := false, false, false
+		for _, e := range eps {
+			begun := e.watched() || e.offset > 0
+			started = started || begun
+			recent = recent || begun && e.last >= year
+			fresh = fresh || e.added > lately
+		}
+		if !recent && !(fresh && started) {
+			delete(shows, k)
+		}
+	}
+	return shows, nil
 }
 
 // cont is the Continue watching row, whose titles and series stay out.
@@ -391,25 +484,14 @@ func (a *app) upNext(u *user, now time.Time, cont []card) ([]card, error) {
 			have[c.ShowKey] = true
 		}
 	}
-	// The series that can have something next: watched in the last year, or
-	// with a new episode since. Reading only those keeps Home quick.
-	all, err := scanSeen(a.st.db.Query(`SELECT `+seenCols+` FROM items i LEFT JOIN state s ON s.key=i.key AND s.user_id=?1 WHERE i.type='episode' AND i.show_key IN
- (SELECT e.show_key FROM state t JOIN items e ON e.key=t.key WHERE t.user_id=?1 AND t.views>0 AND t.last_viewed>=?2 AND e.type='episode'
-  UNION SELECT e.show_key FROM state t JOIN items e ON e.key=t.key WHERE t.user_id=?1 AND t.offset>0 AND t.last_viewed>=?2 AND e.type='episode'
-  UNION SELECT n.show_key FROM (SELECT DISTINCT show_key FROM items WHERE type='episode' AND added_at>?3) n
-   WHERE EXISTS(SELECT 1 FROM items e CROSS JOIN state t ON t.user_id=?1 AND t.key=e.key WHERE e.show_key=n.show_key AND e.type='episode' AND (t.views>0 OR t.offset>0)))`,
-		u.ID, now.Add(-keepWatching).Unix(), now.Add(-newArrival).Unix()))
+	shows, err := a.dueShows(u, now)
 	if err != nil {
 		return nil, err
-	}
-	shows := map[string][]seen{}
-	for _, e := range all {
-		shows[e.show] = append(shows[e.show], e)
 	}
 	// What's half-watched belongs to Continue watching, and so does its
 	// series, unless more of it was watched since: a title is never in both
 	// rows. Taken off Continue, it stays out of Up next too until played again.
-	half, err := scanSeen(a.st.db.Query(`SELECT `+seenCols+` FROM state s JOIN items i ON i.key=s.key WHERE s.user_id=? AND s.offset>0 AND i.type IN('movie','episode')`, u.ID))
+	half, err := scanSeen(a.st.db.Query(`SELECT `+seenCols+` FROM state s INDEXED BY state_half CROSS JOIN items i ON i.key=s.key WHERE s.user_id=? AND s.offset>0 AND i.type IN('movie','episode')`, u.ID))
 	if err != nil {
 		return nil, err
 	}
@@ -439,7 +521,7 @@ func (a *app) upNext(u *user, now time.Time, cont []card) ([]card, error) {
 		rest = append(rest, upEntry{e.key, show, max(last, e.added)})
 	}
 	// Film series.
-	films, err := scanSeen(a.st.db.Query(`SELECT `+seenCols+` FROM state s JOIN items i ON i.key=s.key WHERE s.user_id=? AND s.views>0 AND i.type='movie' AND s.last_viewed>? ORDER BY s.last_viewed DESC LIMIT 200`, u.ID, now.Add(-keepWatching).Unix()))
+	films, err := scanSeen(a.st.db.Query(`SELECT `+seenCols+` FROM items i INDEXED BY items_find CROSS JOIN state s ON s.key=i.key AND s.user_id=? WHERE i.type='movie' AND s.views>0 AND s.last_viewed>? ORDER BY s.last_viewed DESC LIMIT 200`, u.ID, now.Add(-keepWatching).Unix()))
 	if err != nil {
 		return nil, err
 	}

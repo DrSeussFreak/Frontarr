@@ -45,6 +45,15 @@ CREATE TABLE IF NOT EXISTS list_items(list_id INT, pos INT, key TEXT, guid TEXT,
 CREATE TABLE IF NOT EXISTS bt_outbox(id INTEGER PRIMARY KEY, bt_list TEXT, body TEXT); -- list changes BackTrackarr hasn't taken yet
 `
 
+// quickIndexes hold everything Search and Up next look through. The titles
+// themselves, with their descriptions, are more than the database keeps in
+// memory at once, so looking through those reads the disk again every time:
+// tens of milliseconds on a fast computer, hundreds on a small server.
+const quickIndexes = `CREATE INDEX IF NOT EXISTS items_find ON items(type,title,sort_title,key);
+CREATE INDEX IF NOT EXISTS items_next ON items(show_key,type,key,season,episode,year,added_at);
+CREATE INDEX IF NOT EXISTS items_brief ON items(key,type,show_key,season,episode,year,added_at);
+CREATE INDEX IF NOT EXISTS state_unseen ON state(user_id,key) WHERE views=0;`
+
 type store struct{ db *sql.DB }
 
 func openStore(dir string) (*store, error) {
@@ -84,11 +93,12 @@ func openStore(dir string) (*store, error) {
 	if _, err := db.Exec(`CREATE TABLE IF NOT EXISTS device_users(device TEXT, user_id INT, until INT, used INT, PRIMARY KEY(device,user_id));
 CREATE INDEX IF NOT EXISTS items_parent ON items(parent_key);
 CREATE INDEX IF NOT EXISTS items_seasons ON items(show_key,type,season);
+` + quickIndexes + `
 CREATE TABLE IF NOT EXISTS outbox(user_id INT, key TEXT, kind TEXT, value REAL, at INT, PRIMARY KEY(user_id,key,kind)) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS servers(id INTEGER PRIMARY KEY, machine_id TEXT UNIQUE, name TEXT, url TEXT);
 CREATE TABLE IF NOT EXISTS user_servers(user_id INT, server_id INT, token TEXT, PRIMARY KEY(user_id,server_id)) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS listening(user_id INT, key TEXT, offset INT, at INT, PRIMARY KEY(user_id,key)) WITHOUT ROWID;
-CREATE TABLE IF NOT EXISTS continue_hidden(user_id INT, key TEXT, at INT, plex INT, PRIMARY KEY(user_id,key)) WITHOUT ROWID;` + placeTables + mirrorTable + listGenTable + syncTable + laterTable); err != nil {
+CREATE TABLE IF NOT EXISTS continue_hidden(user_id INT, key TEXT, at INT, plex INT, PRIMARY KEY(user_id,key)) WITHOUT ROWID;` + placeTables + mirrorTable + listGenTable + watchGenTable + syncTable + laterTable); err != nil {
 		db.Close()
 		return nil, err
 	}

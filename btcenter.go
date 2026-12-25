@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -220,68 +221,117 @@ func (a *app) requestDo(c *call) (any, error) {
 // ---- Plex libraries hidden in BackTrackarr ----
 
 // hiddenLibs is, for each person, the Plex libraries BackTrackarr hides from
-// them, kept for a few minutes. The owner never has any.
+// them, asked again every few minutes. The owner never has any. The last
+// answer is written down too: after a restart it holds at once, whether
+// BackTrackarr answers or not.
 var hiddenLibs = struct {
 	sync.Mutex
-	by map[string]hiddenEntry
-}{by: map[string]hiddenEntry{}}
+	by map[string]*hiddenEntry
+}{by: map[string]*hiddenEntry{}}
 
 type hiddenEntry struct {
-	ids     map[string]bool
-	at      time.Time
-	working bool
+	ids   map[string]bool
+	known bool          // BackTrackarr has answered, now or before a restart
+	at    time.Time     // of the latest try
+	busy  chan struct{} // closed when the answer being fetched is in
 }
+
+const (
+	hiddenFresh = 3 * time.Minute  // how old an answer may be before it's asked again
+	hiddenRetry = 20 * time.Second // the same while there's no answer at all yet
+	hiddenFirst = 2 * time.Second  // how long the very first ask is waited for
+)
 
 func (a *app) keepHidden(u *user, ids []string) {
 	m := map[string]bool{}
 	for _, id := range ids {
 		m[id] = true
 	}
+	e := a.hiddenEntry(u)
 	hiddenLibs.Lock()
-	hiddenLibs.by[a.hiddenKey(u)] = hiddenEntry{ids: m, at: time.Now()}
+	e.ids, e.known, e.at = m, true, time.Now()
 	hiddenLibs.Unlock()
+	if ids == nil {
+		ids = []string{}
+	}
+	b, _ := json.Marshal(ids)
+	if k := fmt.Sprintf("hidden:%d", u.ID); a.st.kv(k) != string(b) {
+		a.st.setKV(k, string(b))
+	}
 }
 
 // hiddenKey is whose answer it is, from which BackTrackarr.
 func (a *app) hiddenKey(u *user) string { return a.btk().URL + "|" + u.Name }
 
-// hiddenFor is the libraries of this server hidden from a person. Only the
-// first ask waits, briefly; after that an old answer is used while a new one
-// is fetched. Without BackTrackarr nothing is hidden.
+func (a *app) hiddenEntry(u *user) *hiddenEntry {
+	who := a.hiddenKey(u)
+	hiddenLibs.Lock()
+	e := hiddenLibs.by[who]
+	hiddenLibs.Unlock()
+	if e != nil {
+		return e
+	}
+	e = &hiddenEntry{}
+	var ids []string
+	if json.Unmarshal([]byte(a.st.kv(fmt.Sprintf("hidden:%d", u.ID))), &ids) == nil {
+		e.known, e.ids = true, map[string]bool{}
+		for _, id := range ids {
+			e.ids[id] = true
+		}
+	}
+	hiddenLibs.Lock()
+	defer hiddenLibs.Unlock()
+	if was := hiddenLibs.by[who]; was != nil {
+		return was
+	}
+	hiddenLibs.by[who] = e
+	return e
+}
+
+// hiddenFor is the libraries of this server hidden from a person. Only until
+// BackTrackarr has answered once does anyone wait, briefly; after that the
+// last answer is used while a new one is fetched. Without BackTrackarr
+// nothing is hidden.
 func (a *app) hiddenFor(u *user) map[string]bool {
 	if u == nil || u.Owner || a.btk().URL == "" {
 		return nil
 	}
-	who := a.hiddenKey(u)
-	fetch := func(wait time.Duration) {
-		ctx, cancel := context.WithTimeout(context.Background(), wait)
-		defer cancel()
-		var me btkMe
-		err := a.btkFor(u).call(ctx, "GET", "/api/me", nil, &me)
-		if err != nil {
-			hiddenLibs.Lock()
-			e := hiddenLibs.by[who]
-			e.working, e.at = false, time.Now()
-			hiddenLibs.by[who] = e
-			hiddenLibs.Unlock()
-			return
-		}
-		a.keepHidden(u, me.HiddenLibraries)
-	}
+	e := a.hiddenEntry(u)
 	hiddenLibs.Lock()
-	e, ok := hiddenLibs.by[who]
-	switch {
-	case !ok:
-		hiddenLibs.by[who] = hiddenEntry{working: true}
-		hiddenLibs.Unlock()
-		fetch(2 * time.Second)
-		hiddenLibs.Lock()
-	case !e.working && time.Since(e.at) > 3*time.Minute:
-		e.working = true
-		hiddenLibs.by[who] = e
-		go fetch(10 * time.Second)
+	defer hiddenLibs.Unlock()
+	again, first := hiddenFresh, e.at.IsZero()
+	if !e.known {
+		again = hiddenRetry
 	}
-	out := hiddenLibs.by[who].ids
-	hiddenLibs.Unlock()
-	return out
+	if e.busy == nil && time.Since(e.at) > again {
+		done := make(chan struct{})
+		e.busy = done
+		a.saving.Add(1)
+		go func() {
+			defer a.saving.Done()
+			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+			defer cancel()
+			var me btkMe
+			err := a.btkFor(u).call(ctx, "GET", "/api/me", nil, &me)
+			if err == nil {
+				a.keepHidden(u, me.HiddenLibraries)
+			}
+			hiddenLibs.Lock()
+			e.at, e.busy = time.Now(), nil
+			hiddenLibs.Unlock()
+			close(done)
+		}()
+	}
+	if !e.known && first && e.busy != nil {
+		busy := e.busy
+		hiddenLibs.Unlock()
+		t := time.NewTimer(hiddenFirst)
+		select {
+		case <-busy:
+		case <-t.C:
+		}
+		t.Stop()
+		hiddenLibs.Lock()
+	}
+	return e.ids
 }

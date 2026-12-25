@@ -830,6 +830,11 @@ func (a *app) names() []btkName {
 			Names []btkName `json:"names"`
 		}
 		err := b.call(ctx, "GET", "/api/me", nil, &me)
+		if err == nil { // for after a restart, so nobody waits for them then
+			if j, _ := json.Marshal(me.Names); a.st.kv("backtrackarr_names") != string(j) {
+				a.st.setKV("backtrackarr_names", string(j))
+			}
+		}
 		n.Lock()
 		defer n.Unlock()
 		n.working = false
@@ -841,6 +846,9 @@ func (a *app) names() []btkName {
 			n.list = me.Names
 		}
 	}
+	if !n.asked && json.Unmarshal([]byte(a.st.kv("backtrackarr_names")), &n.list) == nil {
+		n.asked = true // what it said last holds; asked again below
+	}
 	if !n.asked && !n.working {
 		n.working = true
 		n.Unlock()
@@ -848,7 +856,11 @@ func (a *app) names() []btkName {
 		n.Lock()
 	} else if !n.working && time.Since(n.at) > 2*time.Minute {
 		n.working = true
-		go fetch(10 * time.Second)
+		a.saving.Add(1)
+		go func() {
+			defer a.saving.Done()
+			fetch(10 * time.Second)
+		}()
 	}
 	out := n.list
 	n.Unlock()

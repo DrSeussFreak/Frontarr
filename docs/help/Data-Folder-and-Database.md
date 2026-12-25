@@ -61,6 +61,7 @@ The `images/` folder can be deleted while the server is stopped. Pictures are fe
 | `list_place` | Where each person is in a list. |
 | `list_mirror` | Smart playlists that are also kept on Plex. |
 | `list_gen` | A counter, so the lists page knows when to work itself out again. |
+| `watch_gen` | The same for Up next: it moves when something is watched or an episode changes. |
 
 **Waiting and syncing**
 
@@ -102,8 +103,8 @@ The `images/` folder can be deleted while the server is stopped. Pictures are fe
 
 ## Where it is in the code
 
-- `store.go` (tables, folder, sign-ins)
-- `lock.go`, `later.go`, `sync.go`, `playlists.go`, `mirror.go`, `listcache.go` (more tables)
+- `store.go` (tables, folder, sign-ins, and the indexes that keep Search and Up next quick)
+- `lock.go`, `later.go`, `sync.go`, `playlists.go`, `mirror.go`, `listcache.go`, `upnext.go` (more tables)
 - `images.go` (pictures)
 
 ## See also

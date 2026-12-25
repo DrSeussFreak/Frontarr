@@ -65,14 +65,17 @@ func (a *app) libraryKinds(u *user) (music, books []string) {
 const notHidden = ` AND NOT EXISTS(SELECT 1 FROM continue_hidden h WHERE h.user_id=s.user_id AND h.key=i.key AND h.at>=ifnull(s.last_viewed,0))`
 
 // plexRow is Plex's Continue watching for one person, as it answered last.
-// Plex can take seconds over it, so Home doesn't wait: it shows the last
-// answer, with what happened since, while the next one is fetched.
+// Plex can take seconds over it, so no page waits: it shows the last answer,
+// with what happened since, while the next one is fetched. If that one is
+// different, the pages that are open are told (live.go) and ask again.
 type plexRow struct {
-	mu   sync.Mutex
-	at   int64 // when Plex was asked for what's in keys; 0: never answered
-	keys []plexRowItem
-	busy chan struct{} // closed when the answer being waited for is in
-	err  error         // of the latest try
+	mu    sync.Mutex
+	at    int64 // when Plex was asked for what's in keys; 0: never answered
+	keys  []plexRowItem
+	busy  chan struct{} // closed when the answer being waited for is in
+	err   error         // of the latest try
+	marks int           // moves when the person marks something (continueMarked)
+	file  sync.Mutex    // held while the row is written down
 }
 
 type plexRowItem struct {
@@ -82,20 +85,16 @@ type plexRowItem struct {
 }
 
 const (
-	plexRowFirst = 2 * time.Second        // how long Home waits with nothing to show yet…
-	plexRowAgain = 250 * time.Millisecond // …and with an earlier answer in hand
-	plexRowOld   = 24 * 60 * 60           // an answer older than this isn't used
+	plexRowFirst = 2 * time.Second  // how long Home waits when Plex never answered yet, or for a refresh
+	plexRowOld   = 24 * 60 * 60     // with Plex away, an answer older than this isn't used
+	plexRowEvery = 10 * time.Minute // asked this often with nobody looking, so the answer kept is never an old one
 )
 
-// plexContinue gives Plex's row and when it was asked for. ok is false when
-// there's nothing usable, and the copy answers.
-// patient: somebody asked to refresh, so Plex gets the longer wait even with
-// an earlier answer in hand.
-func (a *app) plexContinue(ctx context.Context, u *user, patient bool) (keys []plexRowItem, at int64, ok bool) {
+// rowOf is what is kept of Plex's row for one person. After a restart, Plex's
+// last answer is read back.
+func (a *app) rowOf(u *user) *plexRow {
 	v, ok := a.continues.Load(u.ID)
 	if !ok {
-		// After a restart, Plex's last answer is read back, so Home doesn't
-		// wait for Plex or show a short row.
 		r := &plexRow{}
 		var kept struct {
 			At   int64
@@ -106,31 +105,56 @@ func (a *app) plexContinue(ctx context.Context, u *user, patient bool) (keys []p
 		}
 		v, _ = a.continues.LoadOrStore(u.ID, r)
 	}
-	r := v.(*plexRow)
-	r.mu.Lock()
+	return v.(*plexRow)
+}
+
+// ask starts asking Plex, unless that's going on already. r is locked.
+func (r *plexRow) ask(a *app, u *user) {
 	if r.busy == nil {
 		r.busy = make(chan struct{})
 		a.saving.Add(1)
 		go a.askContinue(u, r, r.busy)
 	}
-	busy, wait := r.busy, plexRowFirst
-	if r.at > 0 && time.Now().Unix()-r.at < plexRowOld && !patient {
-		wait = plexRowAgain
-	}
-	r.mu.Unlock()
-	t := time.NewTimer(wait)
-	defer t.Stop()
-	late := false
-	select {
-	case <-busy:
-	case <-t.C:
-		late = true
-	case <-ctx.Done():
-		late = true
-	}
+}
+
+// keep writes the row down for after a restart, on its own time: the database
+// can be busy with a copy, and no page waits for that.
+func (r *plexRow) keep(a *app, u *user) {
+	a.saving.Add(1)
+	go func() {
+		defer a.saving.Done()
+		r.file.Lock() // the newest is written last
+		defer r.file.Unlock()
+		r.mu.Lock()
+		b, err := json.Marshal(map[string]any{"At": r.at, "Keys": r.keys})
+		r.mu.Unlock()
+		if err == nil {
+			a.st.setKV(fmt.Sprintf("continue:%d", u.ID), string(b))
+		}
+	}()
+}
+
+// plexContinue gives Plex's row and when it was asked for. ok is false when
+// there's nothing usable, and the copy answers.
+// patient: somebody asked to refresh, so the new answer is waited for.
+func (a *app) plexContinue(ctx context.Context, u *user, patient bool) (keys []plexRowItem, at int64, ok bool) {
+	r := a.rowOf(u)
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if r.at == 0 || time.Now().Unix()-r.at >= plexRowOld || !late && r.err != nil {
+	r.ask(a, u)
+	if patient || r.at == 0 && r.err == nil {
+		busy := r.busy
+		r.mu.Unlock()
+		t := time.NewTimer(plexRowFirst)
+		select {
+		case <-busy:
+		case <-t.C:
+		case <-ctx.Done():
+		}
+		t.Stop()
+		r.mu.Lock()
+	}
+	if r.at == 0 || r.err != nil && time.Now().Unix()-r.at >= plexRowOld {
 		return nil, 0, false
 	}
 	return r.keys, r.at, true
@@ -138,28 +162,89 @@ func (a *app) plexContinue(ctx context.Context, u *user, patient bool) (keys []p
 
 func (a *app) askContinue(u *user, r *plexRow, done chan struct{}) {
 	defer a.saving.Done()
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-	defer cancel()
-	at := time.Now().Unix()
-	mc, err := a.plex(u).get(ctx, "/hubs/continueWatching/items", nil)
+	for {
+		r.mu.Lock()
+		marks := r.marks
+		r.mu.Unlock()
+		at := time.Now().Unix()
+		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		mc, err := a.plex(u).get(ctx, "/hubs/continueWatching/items", nil)
+		cancel()
+		r.mu.Lock()
+		if err == nil && r.marks != marks {
+			r.mu.Unlock() // asked before the person marked something: ask again
+			continue
+		}
+		moved := false
+		if err == nil {
+			keys := []plexRowItem{}
+			for _, it := range mc.Metadata {
+				keys = append(keys, plexRowItem{it.RatingKey, int64(it.LastViewedAt), strconv.Itoa(int(it.SectionID))})
+			}
+			moved = r.at > 0 && !slices.EqualFunc(keys, r.keys, func(x, y plexRowItem) bool { return x.Key == y.Key })
+			r.at, r.keys = at, keys
+			r.keep(a, u)
+		}
+		r.err, r.busy = err, nil
+		close(done)
+		r.mu.Unlock()
+		if moved {
+			a.say(notice{What: "state"}, func(id int64) bool { return id == u.ID })
+		}
+		return
+	}
+}
+
+// continueMarked is called when the person marked a title watched or
+// unwatched here. Plex's last answer is from before that: what it says of the
+// title, and which episode of that series comes next, no longer holds. That
+// is taken out, and Plex is asked again.
+func (a *app) continueMarked(u *user, key string) {
+	about, err := a.st.keys(`SELECT ?1 UNION SELECT show_key FROM items WHERE key=?1 AND show_key<>''`, key)
+	if err != nil {
+		about = []string{key}
+	}
+	r := a.rowOf(u)
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	r.err, r.busy = err, nil
-	if err == nil {
-		keys := []plexRowItem{}
-		for _, it := range mc.Metadata {
-			keys = append(keys, plexRowItem{it.RatingKey, int64(it.LastViewedAt), strconv.Itoa(int(it.SectionID))})
+	r.marks++
+	before := len(r.keys)
+	r.keys = slices.DeleteFunc(slices.Clone(r.keys), func(it plexRowItem) bool {
+		if it.Key == key {
+			return true
 		}
-		r.at, r.keys = at, keys
-		if b, err := json.Marshal(map[string]any{"At": at, "Keys": keys}); err == nil {
-			a.saving.Add(1)
-			go func() {
-				defer a.saving.Done()
-				a.st.setKV(fmt.Sprintf("continue:%d", u.ID), string(b))
-			}()
+		var parent, show string
+		var offset int64
+		a.st.db.QueryRow(`SELECT ifnull(i.parent_key,''),ifnull(i.show_key,''),ifnull(s.offset,0) FROM items i LEFT JOIN state s ON s.key=i.key AND s.user_id=? WHERE i.key=?`, u.ID, it.Key).Scan(&parent, &show, &offset)
+		return parent == key || show == key || offset == 0 && show != "" && slices.Contains(about, show)
+	})
+	if len(r.keys) != before {
+		r.keep(a, u)
+	}
+	r.ask(a, u)
+}
+
+// continueOften keeps everyone's row ready, so the first look of the day
+// doesn't show yesterday's.
+func (a *app) continueOften() {
+	for time.Sleep(15 * time.Second); ; time.Sleep(plexRowEvery) {
+		us, err := a.st.users()
+		if err != nil {
+			continue
+		}
+		for _, u := range us {
+			if u.CopiedAt == 0 {
+				continue
+			}
+			a.hiddenFor(u) // ready before they come, too
+			r := a.rowOf(u)
+			r.mu.Lock()
+			r.ask(a, u)
+			busy := r.busy
+			r.mu.Unlock()
+			<-busy // one person at a time
 		}
 	}
-	close(done)
 }
 
 // continueWatching is the row as Plex has it, less music and what was taken
@@ -175,7 +260,10 @@ func (a *app) continueWatching(c *call) ([]card, error) {
 		// first, and those seen to the end go.
 		var keys []string
 		since, done := []string{}, map[string]bool{}
-		rows, err2 := a.st.db.Query(`SELECT s.key,s.offset FROM state s JOIN items i ON i.key=s.key WHERE s.user_id=? AND s.last_viewed>? AND (s.offset>0 OR s.views>0) AND i.type IN('movie','episode')`+notHidden+` ORDER BY s.last_viewed DESC`, c.u.ID, at)
+		rows, err2 := a.st.db.Query(`SELECT s.key,s.offset FROM (
+ SELECT key,offset,last_viewed,user_id FROM state INDEXED BY state_half WHERE user_id=?1 AND offset>0 AND last_viewed>=?2
+ UNION SELECT key,offset,last_viewed,user_id FROM state INDEXED BY state_seen WHERE user_id=?1 AND views>0 AND last_viewed>=?2) s
+ CROSS JOIN items i INDEXED BY items_brief ON i.key=s.key WHERE i.type IN('movie','episode')`+notHidden+` ORDER BY s.last_viewed DESC`, c.u.ID, at)
 		if err2 != nil {
 			return nil, err2
 		}
@@ -192,6 +280,21 @@ func (a *app) continueWatching(c *call) ([]card, error) {
 			}
 		}
 		rows.Close()
+		// Marked here while Plex was away: until it has been told, what it says
+		// of those isn't so.
+		inRow := make([]string, len(row))
+		for i, it := range row {
+			inRow[i] = it.Key
+		}
+		js, _ := json.Marshal(inRow)
+		untold, err2 := a.st.keys(`SELECT i.key FROM json_each(?) j CROSS JOIN items i ON i.key=j.value
+ WHERE EXISTS(SELECT 1 FROM outbox o WHERE o.user_id=? AND o.kind='watched' AND o.key IN(i.key,i.parent_key,i.show_key))`, string(js), c.u.ID)
+		if err2 != nil {
+			return nil, err2
+		}
+		for _, k := range untold {
+			done[k] = true
+		}
 		keys = append(keys, since...)
 		for _, it := range row {
 			if slices.Contains(music, it.Sec) || done[it.Key] || slices.Contains(since, it.Key) {
