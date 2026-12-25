@@ -52,7 +52,8 @@ CREATE TABLE IF NOT EXISTS bt_outbox(id INTEGER PRIMARY KEY, bt_list TEXT, body 
 const quickIndexes = `CREATE INDEX IF NOT EXISTS items_find ON items(type,title,sort_title,key);
 CREATE INDEX IF NOT EXISTS items_next ON items(show_key,type,added_at,season,episode,key,year);
 CREATE INDEX IF NOT EXISTS items_brief ON items(key,type,show_key,season,episode,year,added_at);
-CREATE INDEX IF NOT EXISTS state_unseen ON state(user_id,key) WHERE views=0;`
+CREATE INDEX IF NOT EXISTS state_unseen ON state(user_id,key) WHERE views=0;
+CREATE INDEX IF NOT EXISTS items_full ON items(key,detail_at) WHERE detail_at>0;`
 
 type store struct{ db *sql.DB }
 
