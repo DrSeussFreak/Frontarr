@@ -34,14 +34,14 @@ import androidx.compose.ui.unit.dp
  * web/lang, like every other sentence on screen.
  */
 object WhatsNew {
-    const val VERSION = "0.2.59"
+    const val VERSION = "0.2.60"
     val ITEMS = listOf(
         "Every list is now whole: the scroll bar covers all of it from the start, with no “Show more”. That goes for libraries, music, search, playlists, collections, photos and books.",
         "Jump to any letter or drag anywhere in a list, however long. Titles and posters load just ahead of you.",
         "A poster or part of a list that doesn’t load is asked for again by itself, so no empty boxes are left.",
         "Playlists and smart lists can be arranged anywhere in the list, not only near the top.",
         "Update the Frontarr server too: long lists need the new server to show their full length.",
-        "Settings is now one page in nine sections, the same in every Frontarr app: Account and sign-in, Appearance, Playback, Downloads and offline copy, Menu, Notifications, Lock and PIN, Connections and About.",
+        "In Queue and calendar, a date from another year now shows its year, in both the Calendar and the Missing list. Dates from this year stay short.",
     )
 
     enum class After { SHOW, QUIET, FRESH }

@@ -86,8 +86,8 @@ Frontarr asks the app to search the indexers. It can take a minute. Up to 150 re
 The page has four tabs: **Queue**, **Calendar**, **Missing** and **History**. You can look at one app or **All together**.
 
 - **Queue**: up to 100 items per app. It refreshes by itself. A download shows how long it still needs when the app has an estimate (past a day as `1d 02:03:04`); while there is none, only its status shows.
-- **Calendar**: from yesterday to 30 days ahead, monitored things only.
-- **Missing**: 50 to a page, with **Search** and **Choose a release**.
+- **Calendar**: from yesterday to 30 days ahead, monitored things only. A day in another year shows its year.
+- **Missing**: 50 to a page, with **Search** and **Choose a release**. Each row shows its date, with the year when it is not this year.
 - **Missing** and **History** can be long. More loads by itself as you scroll.
 - **History**: for example "Sent to the download client", "Imported", "Download failed".
 

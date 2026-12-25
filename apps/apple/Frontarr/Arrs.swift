@@ -266,7 +266,7 @@ struct ArrListsView: View {
     private func drop(_ r: JSON, _ block: Bool) { Task { if await model.attempt({ try await model.tell("arr/queue/remove", JSON.object(["app": .string(r.s("app")), "id": .number(r.d("id")), "blocklist": .bool(block)])) }) { model.notice = "Removed from the queue."; beat += 1 } } }
     private func when(_ s: String, time: Bool) -> String {
         guard let t = (try? Date(s, strategy: .iso8601)) ?? (try? Date(s, strategy: .iso8601.year().month().day())) else { return "" }
-        return time ? t.formatted(date: .abbreviated, time: .shortened) : t.formatted(.dateTime.weekday().month().day())
+        return time ? t.formatted(date: .abbreviated, time: .shortened) : dayText(t)
     }
     @ViewBuilder private func row(_ r: JSON, _ d: JSON) -> some View {
         let tag = app.isEmpty && d.list("apps").count > 1 ? r.s("appTitle") : ""

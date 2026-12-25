@@ -6,7 +6,7 @@
 (() => {
   const cap = s => s ? s[0].toUpperCase() + s.slice(1) : s;
   const post = (path, body, done) => tryIt(async ev => { const b = ev && ev.currentTarget; if (b) b.disabled = true; try { await api(path, body); if (done) await done(); } finally { if (b && b.isConnected) b.disabled = false; } });
-  const day = s => { if (!s) return ''; const d = new Date(s); return isNaN(d) ? '' : d.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' }); };
+  const day = s => { if (!s) return ''; const d = new Date(s); return isNaN(d) ? '' : d.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric', year: d.getFullYear() === new Date().getFullYear() ? undefined : 'numeric' }); };
   const dayTime = s => { if (!s) return ''; const d = new Date(s); return isNaN(d) ? '' : d.toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }); };
   const rowTitle = r => r.key ? h('a', { href: '#/title/' + r.key }, h('b', {}, r.title)) : h('b', {}, r.title);
   const dim = (...t) => h('div', { className: 'dim', style: 'overflow-wrap:anywhere' }, t.flat().filter(Boolean).join(' · '));

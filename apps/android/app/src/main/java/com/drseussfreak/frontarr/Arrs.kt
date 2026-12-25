@@ -33,8 +33,11 @@ private fun line(vararg p: String) = p.filter { it.isNotEmpty() }.joinToString("
 private fun lang(m: JSONObject) = m.s("name") + (if (m.optBoolean("hi")) " (for the deaf)" else "") + if (m.optBoolean("forced")) " (forced)" else ""
 private fun whenText(s: String, time: Boolean): String {
     val z = runCatching { Instant.parse(s).atZone(ZoneId.systemDefault()) }.getOrNull() ?: runCatching { LocalDate.parse(s).atStartOfDay(ZoneId.systemDefault()) }.getOrNull() ?: return ""
-    return z.format(if (time) DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT) else DateTimeFormatter.ofPattern("EEE, MMM d"))
+    return if (time) z.format(DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT)) else dayText(z.toLocalDate())
 }
+/** A day in the calendar and Missing lists: "Fri, Mar 6" this year, and with its year when it is another one: "Thu, Mar 6, 2025". */
+internal fun dayText(d: LocalDate, today: LocalDate = LocalDate.now(), locale: java.util.Locale = java.util.Locale.getDefault()): String =
+    d.format(DateTimeFormatter.ofPattern(if (d.year == today.year) "EEE, MMM d" else "EEE, MMM d, yyyy", locale))
 
 @Composable private fun Act(text: String, main: Boolean = false, on: Boolean = true, act: () -> Unit) =
     if (main) Button(act, Modifier.focusRing(), enabled = on) { Text(text) } else OutlinedButton(act, Modifier.focusRing(), enabled = on) { Text(text) }

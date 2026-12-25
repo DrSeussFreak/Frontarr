@@ -149,7 +149,7 @@ Unit tests are in `app/src/test/`.
 | Path | What it is |
 |---|---|
 | `apps/logo.png`, `apps/banner.png` | Icon and TV banner used by the builds. |
-| `apps/mac/` | `build.sh`, `check-kept.sh`, `check-autodelete.sh`, `check-names.sh`, `check-menu.sh`, `check-whatsnew.sh`, `lang.py`. |
+| `apps/mac/` | `build.sh`, `check-kept.sh`, `check-autodelete.sh`, `check-names.sh`, `check-menu.sh`, `check-daytext.sh`, `check-whatsnew.sh`, `lang.py`. |
 | `deploy/portainer/stack.yml` | Portainer stack. |
 | `deploy/swag/frontarr.subdomain.conf.sample` | SWAG proxy setting. |
 | `tests/keys_test.js`, `tests/player_test.js`, `tests/menu_test.js` | Web tests. |
