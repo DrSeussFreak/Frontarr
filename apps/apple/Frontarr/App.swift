@@ -95,6 +95,7 @@ struct RootView: View {
     @State private var who = false
     @State private var columns = NavigationSplitViewVisibility.automatic
     @State private var refreshing = false
+    @State private var freshening = false // the Refresh Frontarr box is open
     @State private var playing: PlayRequest?
     @State private var showQueue = false
     @State private var editingSide = false
@@ -140,7 +141,7 @@ struct RootView: View {
         .onAppear { Together.shared.open = { model.sound.pause(); playing = $0 } }
         .task(id: doorOpen) { answer() }
         .modifier(KeyPages { playing = nil; path = NavigationPath(); place = $0 })
-        .onChange(of: lock.shut) { Live.shared.sync(); if lock.shut { playing = nil; showQueue = false; who = false; refreshing = false; model.sound.stop() } }
+        .onChange(of: lock.shut) { Live.shared.sync(); if lock.shut { playing = nil; showQueue = false; who = false; refreshing = false; freshening = false; model.sound.stop() } }
     }
     /// Something asked for by Siri or Shortcuts waits until someone is in.
     private var doorOpen: String { Door.shared.what == nil || lock.shut || model.me?.signedIn != true || model.device.pick && !model.opened ? "" : "\(Door.shared.count)" }
@@ -180,7 +181,8 @@ struct RootView: View {
                         }
                         Section {
                             Button { editingSide = true } label: { Label(sideNarrow ? "" : "Edit menu", systemImage: "slider.horizontal.3") }.buttonStyle(.plain).selectionDisabled().help("Move, hide and rename what’s in the menu").accessibilityLabel("Edit menu")
-                            if model.me?.owner == true { Button { refreshing = true } label: { Label(sideNarrow ? "" : "Refresh libraries", systemImage: "arrow.triangle.2.circlepath") }.buttonStyle(.plain).selectionDisabled().help("Look for new files in the libraries you choose").accessibilityLabel("Refresh libraries") }
+                            Button { freshening = true } label: { Label(sideNarrow ? "" : "Refresh Frontarr", systemImage: "arrow.clockwise") }.buttonStyle(.plain).selectionDisabled().help("Reads Plex again. Nothing is scanned.").accessibilityLabel("Refresh Frontarr")
+                            if model.me?.owner == true { Button { refreshing = true } label: { Label(sideNarrow ? "" : "Scan Plex libraries", systemImage: "arrow.triangle.2.circlepath") }.buttonStyle(.plain).selectionDisabled().help("Plex looks for new files in the libraries you choose").accessibilityLabel("Scan Plex libraries") }
                         }
                     }.listStyle(.sidebar)
                 }
@@ -216,6 +218,7 @@ struct RootView: View {
         .toolbar { ToolbarItem(placement: columns == .detailOnly ? .navigation : .primaryAction) { AccountMenu(who: $who) }; ToolbarItem(placement: .primaryAction) { CastButton() } }
         .sheet(isPresented: $who) { WhoIsWatching() }
         .sheet(isPresented: $refreshing) { RefreshLibraries() }
+        .sheet(isPresented: $freshening) { RefreshFrontarr() }
         .safeAreaInset(edge: .bottom, spacing: 0) { VStack(spacing: 0) { mini }.onGeometryChange(for: CGFloat.self) { $0.size.height } action: { miniHeight = $0 } }
     }
     @ViewBuilder private func sideRow(_ p: Model.Place) -> some View {

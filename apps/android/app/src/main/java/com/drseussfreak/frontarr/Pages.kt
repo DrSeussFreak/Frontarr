@@ -413,6 +413,8 @@ fun SettingsPage() {
                 Row(pad, Arrangement.spacedBy(8.dp)) { OutlinedButton({ Lock.settings = true }, Modifier.focusRing()) { Text("Lock…") } }
             } else Dim("The lock can’t be set up while Frontarr can’t be reached.")
             SettingsGroup("Connections")
+            Dim("Refresh Frontarr reads Plex again, so every screen shows how things are now. Nothing is scanned.")
+            Row(pad, Arrangement.spacedBy(8.dp)) { OutlinedButton({ Api.freshening = true }, Modifier.focusRing()) { Text("Refresh Frontarr") } }
             if (owner) { Dim("Sonarr, Radarr, BackTrackarr and the other apps Frontarr talks to."); Row(pad, Arrangement.spacedBy(8.dp)) { OutlinedButton({ Keys.go = "arr" }, Modifier.focusRing()) { Text("Open Connections") } } }
         }
         item { FrontarrAddresses(pad) }

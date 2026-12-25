@@ -23,7 +23,7 @@ Enter your server's address, for example `192.168.1.20:8788`. You can give a hom
 
 ### What it does
 
-- **Stays current by itself.** Pages follow changes made elsewhere, catch up when you come back to the app, and can be refreshed by pulling down from the top or with **↻ Refresh** in the menu. See [Live updates](Live-Updates.md).
+- **Stays current by itself.** Pages follow changes made elsewhere, catch up when you come back to the app, and can be refreshed by pulling down from the top or with **↻ Refresh** in the menu. That asks the server again for the page you are on; **⟳ Refresh Frontarr** in the menu goes deeper and has the server read Plex again (see [Managing libraries](Managing-Libraries.md#two-kinds-of-refresh)). See [Live updates](Live-Updates.md).
 - **Downloads** for offline play, with a **Download quality** choice in **Settings**. See [Downloads and offline play](Downloads-and-Offline-Play.md).
 - **Casting** to a Chromecast. The **Cast** button appears when one is near.
 - **Picture in picture**, and sound that keeps playing in the background.

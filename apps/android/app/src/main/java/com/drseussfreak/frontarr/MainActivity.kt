@@ -176,7 +176,7 @@ fun Frontarr() {
                 val inside = Api.server.isNotEmpty() && !Api.moving && !Lock.forgetting && !Lock.shut && me?.optBoolean("signedIn") == true && !Api.adding && (!Api.device.optBoolean("pick") || Api.opened)
                 val activity = androidx.compose.ui.platform.LocalContext.current as? MainActivity
                 // What was playing stops, and the list of recent apps shows no picture of it.
-                LaunchedEffect(Lock.shut) { if (Lock.shut) { nav.play = null; Api.who = false; Api.refreshing = false; Lock.settings = false } }
+                LaunchedEffect(Lock.shut) { if (Lock.shut) { nav.play = null; Api.who = false; Api.refreshing = false; Api.freshening = false; Lock.settings = false } }
                 // The server's live events are listened to while someone is in (Live.kt).
                 LaunchedEffect(Lock.shut, me, problem, Api.onCopy) { Live.sync() }
                 LaunchedEffect(Lock.kept != null) { if (android.os.Build.VERSION.SDK_INT >= 33) activity?.setRecentsScreenshotEnabled(Lock.kept == null) }
@@ -203,6 +203,7 @@ fun Frontarr() {
                 if (Keys.help) KeysHelp { Keys.help = false }
                 if (Api.who) WhoIsWatching { Api.who = false }
                 if (Api.refreshing) RefreshLibraries { Api.refreshing = false }
+                if (Api.freshening) RefreshFrontarr { Api.freshening = false }
                 Api.notice?.let { n -> AlertDialog({ Api.notice = null }, { TextButton({ Api.notice = null }, Modifier.focusRing()) { Text("OK") } }, text = { Text(n) }) }
                 Lock.question?.let { LockQuestion(it) }
             }
@@ -249,7 +250,8 @@ fun Shell(nav: Nav) {
                     item { Text("✎ Edit menu", Modifier.fillMaxWidth().focusRing().clip(MaterialTheme.shapes.medium).selectable(false, role = Role.Button) { editingSide = true }.padding(14.dp, 13.dp), maxLines = 1, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                     // The same as pulling a page down, for a keyboard, a remote, a switch or a screen reader.
                     item { Text("↻ Refresh", Modifier.fillMaxWidth().focusRing().clip(MaterialTheme.shapes.medium).selectable(false, role = Role.Button) { Api.refresh(); scope.launch { drawer.close() } }.padding(14.dp, 13.dp).semantics { contentDescription = Tr.of("Refresh this page") }, maxLines = 1) }
-                    if (Api.me?.optBoolean("owner") == true) item { Text("⟳ Refresh libraries", Modifier.fillMaxWidth().focusRing().clip(MaterialTheme.shapes.medium).selectable(false, role = Role.Button) { Api.refreshing = true; scope.launch { drawer.close() } }.padding(14.dp, 13.dp), maxLines = 1) }
+                    item { Text("⟳ Refresh Frontarr", Modifier.fillMaxWidth().focusRing().clip(MaterialTheme.shapes.medium).selectable(false, role = Role.Button) { Api.freshening = true; scope.launch { drawer.close() } }.padding(14.dp, 13.dp), maxLines = 1) }
+                    if (Api.me?.optBoolean("owner") == true) item { Text("⟳ Scan Plex libraries", Modifier.fillMaxWidth().focusRing().clip(MaterialTheme.shapes.medium).selectable(false, role = Role.Button) { Api.refreshing = true; scope.launch { drawer.close() } }.padding(14.dp, 13.dp), maxLines = 1) }
                 }
                 // Settings is always the last thing in the menu, whatever is scrolled.
                 if (!editingSide) by["settings"]?.let { HorizontalDivider(); Box(Modifier.padding(10.dp, 4.dp)) { entry(it) } }

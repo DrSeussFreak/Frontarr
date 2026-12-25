@@ -320,6 +320,8 @@ func (a *app) handler() http.Handler {
 	m.HandleFunc("POST /api/smart/preview", a.api(true, a.smartPreview))
 	m.HandleFunc("GET /api/copy", a.api(true, a.copyInfo))
 	m.HandleFunc("POST /api/copy", a.api(true, a.copyStart))
+	m.HandleFunc("GET /api/fresh", a.api(true, a.freshInfo)) // Refresh Frontarr: see fresh.go
+	m.HandleFunc("POST /api/fresh", a.api(true, a.freshStart))
 	m.HandleFunc("POST /api/play/{key}", a.api(true, a.play))
 	// The same, for keeping a copy on the device to watch with no network.
 	m.HandleFunc("POST /api/download/{key}", a.api(true, a.play))

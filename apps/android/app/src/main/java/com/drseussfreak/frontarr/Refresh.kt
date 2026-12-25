@@ -11,7 +11,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import org.json.JSONArray
 
-/** Refresh libraries: tick one or more (remembered on this device), then Plex looks for new files in each. */
+/** Scan Plex libraries: tick one or more (remembered on this device), then Plex looks for new files in each. */
 @Composable
 fun RefreshLibraries(close: () -> Unit) {
     var libs by remember { mutableStateOf<List<Triple<String, String, String>>?>(null) } // id, title, what Plex is doing
@@ -48,10 +48,11 @@ fun RefreshLibraries(close: () -> Unit) {
     else AlertDialog(close,
         confirmButton = { Button({ if (full) asking = true else go() }, Modifier.focusRing(), enabled = chosen.isNotEmpty() && !busy) { Text(label) } },
         dismissButton = { TextButton(close, Modifier.focusRing()) { Text("Close") } },
-        title = { Text("Refresh libraries") },
+        title = { Text("Scan Plex libraries") },
         text = {
             if (libs == null) CircularProgressIndicator()
             else Column(Modifier.verticalScroll(rememberScrollState())) {
+                Text("Plex looks through its folders for new, moved and removed files. To only read what Plex already has, use “Refresh Frontarr”.", style = MaterialTheme.typography.bodySmall)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton({ picked = l.map { it.first }.toSet() }, Modifier.focusRing()) { Text("All") }
                     OutlinedButton({ picked = emptySet() }, Modifier.focusRing()) { Text("None") }

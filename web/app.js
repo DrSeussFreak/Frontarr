@@ -261,7 +261,8 @@ function drawTop() {
     h('button', { className: 'menu', 'aria-label': 'Menu', 'aria-expanded': String(document.body.classList.contains('menu-open')), onclick: e => e.currentTarget.setAttribute('aria-expanded', String(document.body.classList.toggle('menu-open'))) }, icon('menu'))), nav,
     sideEditing ? null : h('div', { className: 'side-tools' },
       h('button', { className: 'who side-edit-btn', title: 'Move, hide and rename what’s in the menu', onclick: () => { sideEditing = true; document.body.classList.add('menu-open'); drawTop(); topbar.querySelector('.side-list li button, .side-list li input')?.focus(); } }, icon('menu'), h('span', {}, 'Edit menu')),
-      me.owner ? h('button', { className: 'who', title: 'Look for new files in the libraries you choose', onclick: () => refreshLibraries() }, icon('copy'), h('span', {}, 'Refresh libraries')) : null),
+      h('button', { className: 'who', title: 'Reads Plex again. Nothing is scanned.', onclick: () => refreshFrontarr() }, icon('copy'), h('span', {}, 'Refresh Frontarr')),
+      me.owner ? h('button', { className: 'who', title: 'Plex looks for new files in the libraries you choose', onclick: () => refreshLibraries() }, icon('copy'), h('span', {}, 'Scan Plex libraries')) : null),
     sideEditing ? null : h('div', { className: 'side-foot' }, L.bottom.map(link)),
     h('div', { className: 'side-grip', title: 'Drag to make the menu wider or narrower', onpointerdown: sideGrip }));
 }
@@ -316,6 +317,31 @@ function sideDrag(e, id, list) {
 // pinBtn puts a list or collection in the menu (under Playlists), or takes it off.
 const pinned = id => sideCur().pins.some(x => x.id === id);
 const pinBtn = (id, href, title, ic) => h('button', { 'aria-pressed': String(pinned(id)), onclick: e => { const n = sideCur(), on = pinned(id); sideSave({ pins: on ? n.pins.filter(x => x.id !== id) : [...n.pins, { id, href, title, icon: ic }] }); e.currentTarget.setAttribute('aria-pressed', String(!on)); e.currentTarget.textContent = on ? 'Pin to menu' : 'Unpin from menu'; toast(on ? '“' + title + '” is off the menu.' : '“' + title + '” is in the menu, under Playlists.'); } }, pinned(id) ? 'Unpin from menu' : 'Pin to menu');
+// Refresh Frontarr: the server reads this person's copy from Plex again and, for the owner, asks BackTrackarr to
+// do the same. Plex is asked to scan nothing: that is "Scan Plex libraries" below. freshLines says how it stands.
+const freshLines = s => {
+  if (s.running) return [(s.step || 'Starting') + (s.total ? ' (' + s.done + ' of ' + s.total + ')' : '') + '…'];
+  if (!s.finished) return ['Not refreshed from here yet.'];
+  const out = ['Last refreshed ' + ago(s.finished) + '.'], bt = s.backtrackarr;
+  out.push(s.error ? 'Reading Plex stopped: ' + s.error : plural(s.titles, 'title') + ' in your copy. ' + (s.added || s.removed ? s.added + ' new, ' + s.removed + ' gone.' : 'Nothing was added or removed.'));
+  if (bt) out.push(bt.state === 'running' ? (bt.already ? 'BackTrackarr was already refreshing' : 'BackTrackarr is reading') + (bt.jobs && bt.jobs.length ? ': ' + bt.jobs.map(j => j.name + ' ' + (j.state || '')).join(', ') : '') + '…' : bt.state === 'done' ? 'BackTrackarr is up to date.' : bt.message);
+  return out;
+};
+async function refreshFrontarr() {
+  const box = h('div', { role: 'status' }), go = h('button', { className: 'main-btn' }, 'Refresh now');
+  let timer, s = (await api('fresh')).state;
+  const draw = () => {
+    box.replaceChildren(...freshLines(s).map(t => h('p', {}, t)));
+    go.disabled = s.running;
+    clearTimeout(timer);
+    const wait = s.running ? 1000 : s.backtrackarr && s.backtrackarr.state === 'running' ? 5000 : 0;
+    if (wait && d.isConnected) timer = setTimeout(async () => { try { s = (await api('fresh')).state; } catch { } draw(); }, wait);
+  };
+  go.onclick = tryIt(async () => { s = (await api('fresh', {})).state; draw(); });
+  const d = ask('Refresh Frontarr', h('p', { className: 'dim' }, 'Reads Plex again, so every screen shows how things are now. Nothing is scanned: to have Plex look for new files, use “Scan Plex libraries”.'), box, h('div', { className: 'bar' }, go));
+  d.addEventListener('close', () => clearTimeout(timer));
+  draw();
+}
 // Refresh libraries: tick one or more (remembered on this device), then Plex looks for new files in each.
 async function refreshLibraries() {
   const libs = await api('libraries'), kept = (() => { try { return JSON.parse(localStorage.refreshPicks || 'null'); } catch { return null; } })();
@@ -335,7 +361,8 @@ async function refreshLibraries() {
       toast((full.checked ? 'Plex is refreshing ' : 'Plex is looking for new files in ') + names.join(', ') + '. New titles show up here when it’s done.');
     } finally { count(); }
   });
-  const d = ask('Refresh libraries',
+  const d = ask('Scan Plex libraries',
+    h('p', { className: 'dim' }, 'Plex looks through its folders for new, moved and removed files. To only read what Plex already has, use “Refresh Frontarr”.'),
     h('div', { className: 'bar' }, h('button', { onclick: all(true) }, 'All'), h('button', { onclick: all(false) }, 'None')),
     h('div', {}, libs.map((l, i) => h('label', { className: 'tick' }, ticks[i], h('span', {}, l.title, l.busy ? h('small', { className: 'dim' }, ' · ' + (l.doing || 'working…')) : null)))),
     h('label', { className: 'tick' }, full, h('span', {}, 'Also download posters and details again', h('small', { className: 'dim', style: 'display:block' }, 'Slow: can take hours. Leave it off to only find new, moved or removed files.'))),
@@ -1394,6 +1421,7 @@ const pages = {
       ['lock', 'Lock and PIN', [
         sect('Lock', h('p', { className: 'dim' }, 'A PIN, password or passkey before anyone can use Frontarr as you. ' + (lockIs.on ? 'It’s on.' : 'It’s off.')), h('button', { onclick: tryIt(lockSettings) }, 'Lock…'))]],
       ['links', 'Connections', [
+        sect('Refresh Frontarr', h('p', { className: 'dim' }, 'Reads Plex again, so every screen shows how things are now. Nothing is scanned.'), h('button', { onclick: () => refreshFrontarr() }, 'Refresh Frontarr')),
         me.owner && sect('Apps and services', h('p', { className: 'dim' }, 'Sonarr, Radarr, BackTrackarr and the other apps Frontarr talks to.'), h('a', { className: 'btn', href: '#/arr' }, 'Open Connections')),
         plex && sect('Plex addresses', plexBox),
         me.owner && sect('BackTrackarr pairing and addresses', h('p', { className: 'dim' }, 'Pairing with BackTrackarr, and the home and away addresses the two use to reach each other, are under ', h('a', { href: '#/arr' }, 'Connections → BackTrackarr → Addresses'), '.')),

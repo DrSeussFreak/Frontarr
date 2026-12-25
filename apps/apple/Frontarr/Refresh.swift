@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Refresh libraries: tick one or more (remembered on this device), then Plex looks for new files in each.
+/// Scan Plex libraries: tick one or more (remembered on this device), then Plex looks for new files in each.
 struct RefreshLibraries: View {
     @Environment(Model.self) private var model
     @Environment(\.dismiss) private var dismiss
@@ -17,7 +17,8 @@ struct RefreshLibraries: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Refresh libraries").font(.title2.bold())
+            Text("Scan Plex libraries").font(.title2.bold())
+            Text("Plex looks through its folders for new, moved and removed files. To only read what Plex already has, use “Refresh Frontarr”.").font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             if let libs {
                 HStack { Button("All") { picked = Set(libs.map(\.id)) }; Button("None") { picked = [] } }
                 ForEach(libs) { l in

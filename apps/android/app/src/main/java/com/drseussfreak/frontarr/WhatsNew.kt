@@ -34,12 +34,12 @@ import androidx.compose.ui.unit.dp
  * web/lang, like every other sentence on screen.
  */
 object WhatsNew {
-    const val VERSION = "0.2.62"
+    const val VERSION = "0.2.63"
     val ITEMS = listOf(
-        "Fold a group of the menu in one Frontarr app and it is folded in all of them: on your Mac, on the web and on this phone. Each person has their own.",
-        "With no connection the change is remembered and sent later. What this phone had folded before was carried over.",
-        "Home has a new row, New TV: the shows that just got an episode, one card for each show, saying which episode is the newest. Move it or hide it with Change, like any row.",
-        "The connected apps’ status page now says “left” after a download’s time, as the queue does. In Queue and calendar, a date from another year shows its year.",
+        "New in the menu and in Settings, under Connections: Refresh Frontarr. It reads Plex again so every screen shows how things are now, and the owner’s also asks BackTrackarr to do the same. Nothing is scanned.",
+        "“Refresh libraries” is now called “Scan Plex libraries”: that is the one that has Plex look through its folders for new files.",
+        "Pulling down, and ↻ Refresh in the menu, still only ask the server again for the page you are on.",
+        "Update the Frontarr server too: Refresh Frontarr needs the new one.",
     )
 
     enum class After { SHOW, QUIET, FRESH }

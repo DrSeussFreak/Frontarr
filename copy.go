@@ -67,25 +67,40 @@ func (c *copier) start(u *user, full bool) bool {
 	c.set(func(s *copyStatus) { *s = copyStatus{Running: true, Who: u.Name, Step: "Starting"} })
 	go func() {
 		defer c.run.Unlock()
-		err := c.copy(context.Background(), u, full)
-		c.set(func(s *copyStatus) {
-			s.Running, s.Finished = false, time.Now().Unix()
-			if err != nil {
-				s.Error = err.Error()
-			} else {
-				s.Step = "Done"
-			}
-		})
-		if c.ended != nil {
-			c.ended(u, full, err)
-		}
-		if err != nil {
-			log.Printf("copy for %s: %v", u.Name, err)
-		} else if c.after != nil {
-			c.after(u)
-		}
+		c.work(u, full)
 	}()
 	return true
+}
+
+// now runs a copy of what changed and waits for it. When another copy is
+// running it waits its turn first.
+func (c *copier) now(u *user) error {
+	c.run.Lock()
+	defer c.run.Unlock()
+	return c.work(u, false)
+}
+
+// work is one copy, start to end, by whoever holds the turn.
+func (c *copier) work(u *user, full bool) error {
+	c.set(func(s *copyStatus) { *s = copyStatus{Running: true, Who: u.Name, Step: "Starting"} })
+	err := c.copy(context.Background(), u, full)
+	c.set(func(s *copyStatus) {
+		s.Running, s.Finished = false, time.Now().Unix()
+		if err != nil {
+			s.Error = err.Error()
+		} else {
+			s.Step = "Done"
+		}
+	})
+	if c.ended != nil {
+		c.ended(u, full, err)
+	}
+	if err != nil {
+		log.Printf("copy for %s: %v", u.Name, err)
+	} else if c.after != nil {
+		c.after(u)
+	}
+	return err
 }
 
 func (c *copier) copy(ctx context.Context, u *user, full bool) error {

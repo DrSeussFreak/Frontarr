@@ -26,7 +26,7 @@ You only see what applies to you. A group with nothing in it for you is not show
 
 **Manage** starts folded. Which groups are folded is yours and is the same everywhere: fold **Manage** on the Mac and it is folded on the web and on your phone too, within a moment if they are open. Each person has their own, also on a shared device. With no connection the app remembers the change and sends it when the server is back; the newest change wins. (Before Android 0.2.62 and Mac 0.2.27 each device remembered its own; what your device had was carried over once.) A folded group whose page you are on is highlighted, and on the web a folded **Yours** shows the number of unread notices.
 
-Below the groups are **Edit menu** and, for the owner, **Refresh libraries** (see [Managing libraries](Managing-Libraries.md)).
+Below the groups are **Edit menu**, **Refresh Frontarr** (Frontarr reads Plex again; nothing is scanned) and, for the owner, **Scan Plex libraries** (Plex looks for new files). See [Managing libraries](Managing-Libraries.md#two-kinds-of-refresh) for the difference.
 
 ## Names that look alike
 

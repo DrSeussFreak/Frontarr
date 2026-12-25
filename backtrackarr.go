@@ -202,7 +202,7 @@ func (b btkConn) send(ctx context.Context, method, path string, q url.Values, in
 		return httpErr{400, "BackTrackarr didn't take that."}
 	case resp.StatusCode == 404:
 		return httpErr{404, "BackTrackarr doesn't have that. If BackTrackarr is old, update it."}
-	case resp.StatusCode != 200:
+	case resp.StatusCode != 200 && resp.StatusCode != 202: // 202: taken, and being done in the background
 		return httpErr{502, fmt.Sprintf("BackTrackarr answered HTTP %d.", resp.StatusCode)}
 	}
 	if json.Unmarshal(body, out) != nil {

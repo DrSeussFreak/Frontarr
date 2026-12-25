@@ -25,7 +25,7 @@ Since Android 0.2.58 and Mac 0.2.24 the page has the same nine sections, in the 
 | **Menu** | what is hidden from the menu, the way to **Edit menu**, the rows on Home |
 | **Notifications** | the way to Notices, BackTrackarr's notices on the phone (Android), **Discord status**, webhooks (owner) |
 | **Lock and PIN** | the lock: PIN, password, fingerprint or passkey |
-| **Connections** | Frontarr's own addresses (Mac, Android), Plex's addresses (owner), the way to the Connections page (owner), time zone and backup (owner; web, Mac) |
+| **Connections** | **Refresh Frontarr** (reads Plex again; nothing is scanned: see [Managing libraries](Managing-Libraries.md#two-kinds-of-refresh)), Frontarr's own addresses (Mac, Android), Plex's addresses (owner), the way to the Connections page (owner), time zone and backup (owner; web, Mac) |
 | **About** | the app's version and **What's new** (Mac, Android), **Open at login** (Mac), and the address Frontarr is reached at, home or away |
 
 What moved: **Download quality** was on the Downloads page. That page now shows what is chosen, with a way to Settings. On the web, **Discord status** was at the very bottom and is now under Notifications. On the Mac, the lock was under Account and the time zone under General. No saved value was changed.

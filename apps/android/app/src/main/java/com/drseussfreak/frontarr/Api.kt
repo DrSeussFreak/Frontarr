@@ -147,6 +147,7 @@ object Api {
     /** Takes this account off the device. The others stay, to choose from. */
     fun signOut() = scope.launch { Sound.stop(); runCatching { Downloads.send() }; attempt { post("logout") }; reload(); changes++ }
     var refreshing by mutableStateOf(false)
+    var freshening by mutableStateOf(false) // the Refresh Frontarr box is open
     var typed: Pair<String, String>? = null
     private val notFrontarr get() = Failure("That isn’t Frontarr. Something else answers at $server. Enter the address the Mac app shows under Settings, not the one for Plex.")
     /** The start of the message when the address given was Plex's; the address page then looks for Frontarr by itself. */

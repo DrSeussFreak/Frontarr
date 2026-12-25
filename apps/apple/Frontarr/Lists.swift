@@ -608,6 +608,7 @@ struct SettingsView: View {
           }
           if has(.connections) {
             group("Connections")
+            Section { Text("Reads Plex again, so every screen shows how things are now. Nothing is scanned.").foregroundStyle(.secondary); FreshButton() }
             if model.me?.owner == true { Section { Text("Sonarr, Radarr, BackTrackarr and the other apps Frontarr talks to.").foregroundStyle(.secondary); Button("Open Connections") { Door.shared.ask(.page("arr")) } } }
             FrontarrAddresses()
             if model.onThisMac { Section { LabeledContent("Address for other devices", value: Self.lan.map { "\($0):8788" } ?? "Not on a network").textSelection(.enabled) } }
