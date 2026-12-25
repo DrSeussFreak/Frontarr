@@ -221,6 +221,30 @@ type plexAway struct{ error }
 
 func (e plexAway) Unwrap() error { return e.error }
 
+// plexNo is Plex saying no to a request, with its own reason if it gave one.
+type plexNo struct {
+	code int
+	why  string
+}
+
+func (e plexNo) Error() string {
+	if e.why == "" {
+		return fmt.Sprintf("Plex answered HTTP %d", e.code)
+	}
+	return fmt.Sprintf("Plex answered HTTP %d: %s", e.code, e.why)
+}
+
+func refusal(resp *http.Response) error {
+	var b struct {
+		Error struct {
+			Message string `json:"message"`
+		} `json:"Error"`
+	}
+	json.NewDecoder(io.LimitReader(resp.Body, 64<<10)).Decode(&b) // Plex's online services say why; a server mostly doesn't
+	why := []rune(strings.Join(strings.Fields(b.Error.Message), " "))
+	return plexNo{resp.StatusCode, string(why[:min(len(why), 200)])}
+}
+
 func (p *plexClient) call(ctx context.Context, method, path string, q url.Values, out any) error {
 	path, q = p.strip(path), p.stripValues(q)
 	u := p.base + path
@@ -257,7 +281,7 @@ func (p *plexClient) call(ctx context.Context, method, path string, q url.Values
 	case resp.StatusCode >= 500 || resp.StatusCode == 408 || resp.StatusCode == 429:
 		return plexAway{fmt.Errorf("Plex answered HTTP %d", resp.StatusCode)}
 	case resp.StatusCode < 200 || resp.StatusCode > 299:
-		return fmt.Errorf("Plex answered HTTP %d", resp.StatusCode)
+		return refusal(resp)
 	}
 	if out == nil {
 		io.Copy(io.Discard, io.LimitReader(resp.Body, 1<<20))

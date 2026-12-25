@@ -6,6 +6,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log"
@@ -831,9 +832,32 @@ func (c *copier) sameAs(u *user, sm *smart, items []plexItem) error {
 	return nil
 }
 
+// watchlistItems reads the whole watchlist from Plex's online service. That
+// refuses (400) to give many titles at once, and how many is not written
+// anywhere, so a refusal is asked again for fewer.
+func watchlistItems(ctx context.Context, p *plexClient) ([]plexItem, error) {
+	out, sizes := []plexItem{}, []int{50, 20, 10}
+	for {
+		mc, err := p.get(ctx, "/library/sections/watchlist/all", url.Values{"X-Plex-Container-Start": {strconv.Itoa(len(out))}, "X-Plex-Container-Size": {strconv.Itoa(sizes[0])}})
+		var no plexNo
+		if errors.As(err, &no) && no.code == 400 && len(sizes) > 1 {
+			sizes = sizes[1:]
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, mc.Metadata...)
+		// A page may be shorter than asked for, so Plex's own total decides.
+		if len(mc.Metadata) == 0 || len(out) >= int(mc.TotalSize) && (mc.TotalSize > 0 || len(mc.Metadata) < sizes[0]) {
+			return out, nil
+		}
+	}
+}
+
 func (c *copier) watchlist(ctx context.Context, u *user, clientID string) error {
 	c.step("Watchlist", 0, 0)
-	items, err := c.listItems(ctx, newPlex(plexDiscover, u.AccountToken, clientID), "/library/sections/watchlist/all")
+	items, err := watchlistItems(ctx, newPlex(plexDiscover, u.AccountToken, clientID))
 	if err != nil {
 		return err
 	}

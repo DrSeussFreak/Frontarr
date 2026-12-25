@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -132,5 +133,55 @@ func TestCopyPageIsQuick(t *testing.T) {
 	a.st.db.QueryRow(copyCounts["full"], u.ID).Scan(&counted)
 	if kept == 0 || kept != counted {
 		t.Errorf("%d full records kept, %d counted", kept, counted)
+	}
+}
+
+// Plex's online service refuses to give many watchlist titles at once.
+func TestWatchlistInSmallPages(t *testing.T) {
+	a, f, u, do := setup(t)
+	most, sent := 10, 0 // titles Plex gives at once, and requests
+	f.extra = func(w http.ResponseWriter, r *http.Request) bool {
+		if r.URL.Path != "/library/sections/watchlist/all" {
+			return false
+		}
+		if sent++; sent > 100 {
+			t.Error("it keeps asking")
+			http.Error(w, "", 500)
+			return true
+		}
+		start, _ := strconv.Atoi(r.URL.Query().Get("X-Plex-Container-Start"))
+		size, _ := strconv.Atoi(r.URL.Query().Get("X-Plex-Container-Size"))
+		w.Header().Set("Content-Type", "application/json")
+		if size > most {
+			w.WriteHeader(400)
+			json.NewEncoder(w).Encode(m{"Error": m{"error": "Bad Request", "message": "Invalid value provided for x-plex-container-size!", "statusCode": 400}})
+			return true
+		}
+		items := []m{}
+		for i := start; i < min(start+size, 60); i++ {
+			items = append(items, m{"ratingKey": "w" + strconv.Itoa(i), "type": "movie", "title": "Film " + strconv.Itoa(i), "guid": "plex://movie/w" + strconv.Itoa(i)})
+		}
+		json.NewEncoder(w).Encode(m{"MediaContainer": m{"totalSize": 60, "size": len(items), "Metadata": items}})
+		return true
+	}
+	count := func() int {
+		var n int
+		a.st.db.QueryRow(copyCounts["watchlist"], u.ID).Scan(&n)
+		return n
+	}
+	for _, most = range []int{10, 20, 50, 200} {
+		a.st.db.Exec(`DELETE FROM list_items WHERE list_id=(SELECT id FROM lists WHERE user_id=? AND kind='watchlist')`, u.ID)
+		sent = 0
+		if err := a.copier.copy(context.Background(), u, false); err != nil || count() != 60 {
+			t.Errorf("Plex gives %d at once: %d of 60 copied, %v", most, count(), err)
+		}
+	}
+	// Refused whatever is asked: what was there stays, and Plex's reason shows.
+	most = 0
+	if err := a.copier.copy(context.Background(), u, false); err == nil || count() != 60 {
+		t.Error("the watchlist was lost:", count(), err)
+	}
+	if _, b := do("GET", "/api/copy", nil); !strings.Contains(b, "watchlist: Plex answered HTTP 400: Invalid value") {
+		t.Error("Plex's reason doesn't show:", b)
 	}
 }

@@ -34,7 +34,7 @@ In this order:
 5. Removal of things you can no longer see, only if everything was read.
 6. Full records (including skip markers and chapters), only for new or changed titles.
 7. Collections and playlists, including smart ones. Photo playlists are left out. A smart list becomes editable in Frontarr only if Frontarr can show the rules give the same titles; otherwise Plex's own rule keeps running it.
-8. Your watchlist.
+8. Your watchlist, up to 50 titles at a time, and fewer if Plex refuses that many.
 9. Play history (owner only; after the first time, only new plays).
 10. Posters of films, shows, seasons, albums and artists. It stops after 50 failures.
 

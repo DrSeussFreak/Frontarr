@@ -115,7 +115,7 @@ The copy is made again on each build, so it holds your latest code only after a 
 | `backup_test.go` | Backup, restore and undo. |
 | `whole_test.go` | Long lists: 50,000 made-up titles, any part quickly, and hidden libraries never in a length. |
 | `lists_speed_test.go`, `upnext_speed_test.go` | A large library stays quick. |
-| `copyfinish_test.go` | A copy counts once the libraries are in, says what failed, is finished after a restart, and its page doesn't go through the full records. |
+| `copyfinish_test.go` | A copy counts once the libraries are in, says what failed, is finished after a restart, and its page doesn't go through the full records. The watchlist is read in small pages. |
 | `nowait_test.go` | No page waits for Plex or BackTrackarr once they have answered, nothing old shows after you mark something, and Search, Up next and New TV use their indexes. |
 | `lang_test.go` | Every dictionary in `web/lang` is sound. |
 | `dvr_test.go`, `cast_test.go`, `reports_test.go`, `abs_test.go` | Recording, Chromecast, reports, Audiobookshelf. |
