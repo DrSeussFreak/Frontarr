@@ -33,7 +33,7 @@ Without Docker, set the variable before the program, for example `LISTEN=:8788 g
 
 A `PUID` or `PGID` that is not a number above zero is ignored, apart from `PUID=0`.
 
-The time zone is set in the web app under **Customize**, then **Time zone**, or in the Mac app's settings. Only the owner can change it. It decides dates in smart-list rules, bedtimes and the times in the log.
+The time zone is set in the web app under **Settings**, then **Time zone**, or in the Mac app's settings. Only the owner can change it. It decides dates in smart-list rules, bedtimes and the times in the log.
 
 ### Set by the Mac app itself
 

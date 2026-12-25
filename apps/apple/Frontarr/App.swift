@@ -151,7 +151,7 @@ struct RootView: View {
         switch w {
         case .play(let p): begin(p)
         case .title(let c): playing = nil; path.append(c)
-        case .page(let p): playing = nil; path = NavigationPath(); if model.places.contains(where: { $0.id == p }) { place = p } else { model.notice = "That page isn’t in your menu." }
+        case .page(let p): playing = nil; path = NavigationPath(); if model.allPlaces.contains(where: { $0.id == p }) { place = p } else { model.notice = "That page isn’t in your menu." }
         case .search(let q): playing = nil; path = NavigationPath(); Door.shared.words = q; place = "search"
         }
     }
@@ -163,20 +163,33 @@ struct RootView: View {
             Group {
                 if editingSide { SideEditor(done: { editingSide = false }) }
                 else {
-                    List(model.shownPlaces, selection: Binding(get: { place }, set: { if let v = $0, !v.hasPrefix("g:"), !v.hasPrefix("d:") { if place != v { path = NavigationPath() }; place = v } })) { p in
-                        if p.kind == "divider" { Divider().selectionDisabled() }
-                        else if p.kind == "group" {
-                            let shut = (model.side.closed ?? []).contains(p.id)
-                            Button { var s = model.side; s.closed = shut ? (s.closed ?? []).filter { $0 != p.id } : (s.closed ?? []) + [p.id]; model.side = s } label: { Label(p.title, systemImage: shut ? "chevron.right" : "chevron.down").font(.caption.bold()).foregroundStyle(.secondary) }.buttonStyle(.plain).selectionDisabled()
-                        } else if sideNarrow { Image(systemName: p.icon).help(p.title).tag(p.id) }
-                        else { Label(p.title, systemImage: p.icon).tag(p.id) }
-                    }
+                    // Home and Search, then the groups (MenuGroups): each has a heading that folds what is under it.
+                    let lay = model.sideMenu, by = Dictionary(model.places.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+                    List(selection: Binding(get: { place }, set: { if let v = $0 { if place != v { path = NavigationPath() }; place = v } })) {
+                        ForEach(lay.top.compactMap { by[$0] }) { sideRow($0) }
+                        ForEach(lay.groups) { g in
+                            Section(isExpanded: Binding(get: { !g.shut }, set: { open in if open == g.shut { model.fold(g.id) } })) {
+                                ForEach(g.items.compactMap { by[$0] }) { sideRow($0) }
+                            } header: {
+                                // A folded group still says the page you are on is in it.
+                                if sideNarrow { Divider().help(g.title).accessibilityLabel(Text(LocalizedStringKey(g.title))) }
+                                else { Text(LocalizedStringKey(g.title)).foregroundStyle(g.shut && g.items.contains(place ?? "") ? AnyShapeStyle(model.accent) : AnyShapeStyle(.secondary)) }
+                            }
+                        }
+                        Section {
+                            Button { editingSide = true } label: { Label(sideNarrow ? "" : "Edit menu", systemImage: "slider.horizontal.3") }.buttonStyle(.plain).selectionDisabled().help("Move, hide and rename what’s in the menu").accessibilityLabel("Edit menu")
+                            if model.me?.owner == true { Button { refreshing = true } label: { Label(sideNarrow ? "" : "Refresh libraries", systemImage: "arrow.triangle.2.circlepath") }.buttonStyle(.plain).selectionDisabled().help("Look for new files in the libraries you choose").accessibilityLabel("Refresh libraries") }
+                        }
+                    }.listStyle(.sidebar)
                 }
             }.scrollContentBackground(.hidden).background(Color(hex: (model.theme.side ?? model.theme.panel).value).ignoresSafeArea()).navigationSplitViewColumnWidth(min: sideNarrow && !editingSide ? 56 : 170, ideal: editingSide ? 320 : sideNarrow ? 60 : 210)
                 .safeAreaInset(edge: .bottom) {
                     VStack(alignment: .leading, spacing: 0) {
-                        if !editingSide { Button { editingSide = true } label: { Label(sideNarrow ? "" : "Edit sidebar", systemImage: "slider.horizontal.3") }.buttonStyle(.plain).padding([.horizontal, .top], 10).help("Move, hide, rename and group what’s here") }
-                        if model.me?.owner == true { Button { refreshing = true } label: { Label("Refresh libraries", systemImage: "arrow.triangle.2.circlepath") }.buttonStyle(.plain).padding([.horizontal, .top], 10).help("Look for new files in the libraries you choose") }
+                        // Settings is always the last thing in the menu, whatever is scrolled.
+                        if !editingSide {
+                            Button { if place != "settings" { path = NavigationPath() }; place = "settings" } label: { Label(sideNarrow ? "" : "Settings", systemImage: "gearshape").fontWeight(place == "settings" ? .semibold : .regular).foregroundStyle(place == "settings" ? AnyShapeStyle(model.accent) : AnyShapeStyle(.primary)).frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle()) }
+                                .buttonStyle(.plain).padding([.horizontal, .top], 10).help("Settings").accessibilityLabel("Settings").accessibilityAddTraits(place == "settings" ? .isSelected : [])
+                        }
                         // Which way in: home, away, or no server (Way).
                         WaySign(narrow: sideNarrow && !editingSide).padding([.horizontal, .top], 10).padding(.leading, sideNarrow && !editingSide ? 6 : 2)
                         Button { who = true } label: { HStack(spacing: 8) { Face(name: model.me?.name ?? "", thumb: model.device.accounts.first { $0.on == true }?.thumb, size: 22); Text(model.me?.name.map(model.person) ?? "Accounts").lineLimit(1) }.contentShape(Rectangle()) }.buttonStyle(.plain).padding(10).help("Accounts: switch, add or sign out")
@@ -188,7 +201,7 @@ struct RootView: View {
                         .overlay(alignment: .top) { Divider() }
                 }
         } detail: {
-            if let p = model.places.first(where: { $0.id == place }) ?? model.places.first {
+            if let p = model.allPlaces.first(where: { $0.id == place }) ?? model.places.first {
                 page(p).safeAreaInset(edge: .top, spacing: 0) {
                     // On the Mac's own copy: said quietly, above every page.
                     if model.onCopy { VStack(spacing: 2) { Text("Offline. This is what this Mac kept, as it was \((model.keptAsOf ?? .now).formatted(date: .abbreviated, time: .shortened)).").font(.caption).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 16).padding(.top, 5).padding(.bottom, model.keptWaiting > 0 ? 0 : 5)
@@ -202,6 +215,9 @@ struct RootView: View {
         .sheet(isPresented: $who) { WhoIsWatching() }
         .sheet(isPresented: $refreshing) { RefreshLibraries() }
         .safeAreaInset(edge: .bottom, spacing: 0) { VStack(spacing: 0) { mini }.onGeometryChange(for: CGFloat.self) { $0.size.height } action: { miniHeight = $0 } }
+    }
+    @ViewBuilder private func sideRow(_ p: Model.Place) -> some View {
+        if sideNarrow { Image(systemName: p.icon).help(p.title).accessibilityLabel(p.title).tag(p.id) } else { Label(p.title, systemImage: p.icon).tag(p.id) }
     }
     @ViewBuilder var mini: some View { if Cast.shared.on { CastBar() }; if model.sound.info != nil { MiniPlayer { showQueue = true } } }
     func page(_ p: Model.Place) -> some View {

@@ -18,7 +18,7 @@ You do not need to back up your library. Frontarr copies it from Plex again by i
 
 ### Save a backup
 
-- **Web:** **Customize**, then **Back up Frontarr**, then **Save a backup**.
+- **Web:** **Settings**, then **Back up Frontarr**, then **Save a backup**.
 - **Mac:** **Settings**, then **Account**, then **Back up Frontarr**, then **Save a backup…**.
 - **Android:** there is no backup button. Use the web.
 
@@ -51,7 +51,7 @@ The button shows only on a Mac connected to a server other than its own inside o
 
 ### Keep a copy of your own settings
 
-- **Web:** **Customize**, then **Keep a copy**, then **Save my settings to a file** or **Load settings**.
+- **Web:** **Settings**, then **Keep a copy**, then **Save my settings to a file** or **Load settings**.
 - **Mac:** in settings, **Keep a copy**, then **Save my settings to a file…** or **Load settings…**.
 
 This is your theme, Home, sidebar and playing choices only. **Reset everything** goes back to the original look and order. Themes you made stay in the list.

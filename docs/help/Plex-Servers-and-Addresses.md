@@ -17,7 +17,7 @@ The server is chosen at the first sign-in. If your account owns several, Frontar
 
 ### Your own addresses (owner only)
 
-Web: Customize, **Plex addresses**. Mac and Android: **Plex addresses** in settings.
+Web: Settings, **Plex addresses**. Mac and Android: **Plex addresses** in settings.
 
 1. Look at which address is **In use**.
 2. Choose **Change**.
@@ -38,7 +38,7 @@ The test answers with one of these:
 
 ### Servers shared with you
 
-1. Web: Customize, **Servers**. Mac and Android: **Servers** in settings.
+1. Web: Settings, **Servers**. Mac and Android: **Servers** in settings.
 2. Each is tagged **Main**, **Yours** or **Shared** (web).
 3. Choose **Add** or **Remove**.
 
@@ -46,7 +46,7 @@ Adding a server starts a copy. Its libraries appear next to yours, with the serv
 
 ### Time zone (owner only)
 
-Web: Customize, **Time zone**. Mac: **Time zone** in settings. The web app has a button to use this device's zone. No time zone setting was found in the Android app.
+Web: Settings, **Time zone**. Mac: **Time zone** in settings. The web app has a button to use this device's zone. No time zone setting was found in the Android app.
 
 ## Details
 

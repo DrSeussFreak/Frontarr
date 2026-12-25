@@ -11,7 +11,7 @@ Webhooks are automatic messages between programs. Frontarr can tell other servic
 
 | App | Where |
 |---|---|
-| Web | **Customize** → **Set up webhooks** |
+| Web | **Settings** → **Set up webhooks** |
 | Mac | **Webhooks** in the sidebar, or the Settings window |
 | Android | **Webhooks** in the menu |
 

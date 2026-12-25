@@ -438,8 +438,8 @@ fun allPlaces(): List<Place> {
     if (me.optBoolean("backtrackarr")) out += Place("foryou", "For you")
     if (Center.notices) out += Place("notices", "Notices" + Center.info.optInt("unread").let { if (it > 0) " ($it)" else "" })
     if (Center.requests) out += Place("requests", "Requests")
-    out += listOf(Place("watchlist", "Watchlist"), Place("smart", "Smart playlists"), Place("fixed", "Playlists"), Place("collection", "Collections"))
-    if (me.optBoolean("owner") && me.optBoolean("backtrackarr")) out += listOf(Place("bt/history", "History"), Place("bt/calendar", "Calendar"), Place("bt/year", "Year in review"))
+    out += listOf(Place("watchlist", "Watchlist"), Place("smart", "Smart lists"), Place("fixed", "Playlists"), Place("collection", "Collections"))
+    if (me.optBoolean("owner") && me.optBoolean("backtrackarr")) out += listOf(Place("bt/history", "History"), Place("bt/calendar", "Calendar"), Place("bt/year", "Year in BackTrackarr"))
     if (me.optBoolean("owner")) out += listOf(Place("arr", "Connections"), Place("apps", "Queue and calendar"), Place("checkup", "Checkup"))
     if (me.optBoolean("backtrackarr")) out += Place("reports", "Reports")
     // With no server, only what the phone kept is offered.
@@ -448,13 +448,18 @@ fun allPlaces(): List<Place> {
     if (!Api.onCopy) out += Place("year", "Your year")
     out += Place("settings", "Settings")
     val side = Api.settings.optJSONObject("side") ?: JSONObject()
-    // Lists pinned from their page, and groups and dividers, made in any Frontarr app.
+    // Lists pinned from their page, in any Frontarr app.
     side.list("pins").forEach { p -> p.s("id").substringAfterLast(':').toIntOrNull()?.let { out += Place(p.s("id"), p.s("title"), list = it) } }
-    side.list("extra").forEach { x -> out += Place(x.s("id"), x.s("title"), kind = x.s("kind")) }
-    val at = side.strings("order"); val names = side.optJSONObject("names") ?: JSONObject()
-    return out.sortedBy { at.indexOf(it.id).let { i -> if (i < 0) 999 else i } }.map { if (names.s(it.id).isEmpty()) it else it.copy(title = names.s(it.id)) }
+    // In the menu's order: its groups one after the other (MenuGroups), each in the order this person chose.
+    val names = side.optJSONObject("names") ?: JSONObject(); val by = out.associateBy { it.id }
+    return menuLayout(out).all.mapNotNull { by[it.first] }.map { if (names.s(it.id).isEmpty()) it else it.copy(title = names.s(it.id)) }
 }
-fun places(): List<Place> { val h = (Api.settings.optJSONObject("side") ?: JSONObject()).strings("hidden"); return allPlaces().filter { it.id == "settings" || it.id !in h } }
+/** The menu as it is laid out for this person: top, groups, bottom and what is hidden (MenuGroups). */
+fun menuLayout(all: List<Place> = allPlaces()): MenuGroups.Layout {
+    val side = Api.settings.optJSONObject("side") ?: JSONObject()
+    return MenuGroups.layout(all.map { MenuGroups.Entry(it.id, it.list != null, it.kind) }, side.strings("order"), side.strings("hidden"), Api.me?.optBoolean("owner") == true, menuShut())
+}
+fun places(): List<Place> { val all = allPlaces(); val h = menuLayout(all).hidden; return all.filter { it.id !in h } }
 
 fun clock(ms: Long): String { val t = maxOf(0, ms / 1000); return if (t >= 3600) "%d:%02d:%02d".format(t / 3600, t / 60 % 60, t % 60) else "%d:%02d".format(t / 60, t % 60) }
 fun length(ms: Long): String { val m = (ms + 30000) / 60000; return if (ms <= 0) "" else if (m >= 60) "${m / 60} h ${m % 60} min" else "$m min" }

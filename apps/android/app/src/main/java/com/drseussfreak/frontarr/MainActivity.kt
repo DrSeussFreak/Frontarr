@@ -32,6 +32,7 @@ import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -225,21 +226,32 @@ fun Shell(nav: Nav) {
     BoxWithConstraints(Modifier.fillMaxSize().tvEdges()) {
         val wide = maxWidth >= 700.dp
         val menu: @Composable () -> Unit = {
-            LazyColumn(Modifier.width(if (editingSide) 320.dp else 220.dp).fillMaxHeight().keepPlace(current).windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Vertical + WindowInsetsSides.Start)), contentPadding = PaddingValues(10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                item { Text("Frontarr", Modifier.padding(14.dp, 10.dp), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold) }
-                // Which way in: home, away, or no server (Way.kt).
-                item { WaySign(Modifier.padding(start = 14.dp, bottom = 8.dp)) }
-                if (editingSide) { item { SideEditor { editingSide = false } }; return@LazyColumn }
-                items(shownPlaces(), key = { it.id }) { p -> val on = p.id == here
-                    if (p.kind == "divider") { HorizontalDivider(Modifier.padding(10.dp, 6.dp)); return@items }
-                    if (p.kind == "group") { val shut = p.id in sideNow().strings("closed")
-                        Text((if (shut) "▸ " else "▾ ") + p.title, Modifier.fillMaxWidth().focusRing().clip(MaterialTheme.shapes.medium).selectable(false, role = Role.Button) { keepSide { s -> s.put("closed", org.json.JSONArray(if (shut) s.strings("closed") - p.id else s.strings("closed") + p.id)) } }.padding(14.dp, 10.dp), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        return@items }
-                    Text(p.title, Modifier.fillMaxWidth().then(if (on) Modifier.focusRequester(current) else Modifier).focusRing().clip(MaterialTheme.shapes.medium).background(if (on) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent).selectable(on, role = Role.Tab) { nav.top(p.id); scope.launch { drawer.close() } }.padding(14.dp, 13.dp), fontWeight = if (on) FontWeight.Bold else FontWeight.Normal, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-                item { Text("✎ Edit menu", Modifier.fillMaxWidth().focusRing().clip(MaterialTheme.shapes.medium).selectable(false, role = Role.Button) { editingSide = true }.padding(14.dp, 13.dp), maxLines = 1, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                // The same as pulling a page down, for a keyboard, a remote, a switch or a screen reader.
-                item { Text("↻ Refresh", Modifier.fillMaxWidth().focusRing().clip(MaterialTheme.shapes.medium).selectable(false, role = Role.Button) { Api.refresh(); scope.launch { drawer.close() } }.padding(14.dp, 13.dp).semantics { contentDescription = Tr.of("Refresh this page") }, maxLines = 1) }
-                if (Api.me?.optBoolean("owner") == true) item { Text("⟳ Refresh libraries", Modifier.fillMaxWidth().focusRing().clip(MaterialTheme.shapes.medium).selectable(false, role = Role.Button) { Api.refreshing = true; scope.launch { drawer.close() } }.padding(14.dp, 13.dp), maxLines = 1) }
+            val lay = menuLayout(); val by = places().associateBy { it.id }
+            // One entry of the menu: the page you are on is marked.
+            val entry: @Composable (Place) -> Unit = { p -> val on = p.id == here
+                Text(p.title, Modifier.fillMaxWidth().then(if (on) Modifier.focusRequester(current) else Modifier).focusRing().clip(MaterialTheme.shapes.medium).background(if (on) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent).selectable(on, role = Role.Tab) { nav.top(p.id); scope.launch { drawer.close() } }.padding(14.dp, 13.dp), fontWeight = if (on) FontWeight.Bold else FontWeight.Normal, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+            Column(Modifier.width(if (editingSide) 320.dp else 220.dp).fillMaxHeight().keepPlace(current).windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Vertical + WindowInsetsSides.Start))) {
+                LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    item { Text("Frontarr", Modifier.padding(14.dp, 10.dp), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold) }
+                    // Which way in: home, away, or no server (Way.kt).
+                    item { WaySign(Modifier.padding(start = 14.dp, bottom = 8.dp)) }
+                    if (editingSide) { item { SideEditor { editingSide = false } }; return@LazyColumn }
+                    items(lay.top.mapNotNull { by[it] }, key = { it.id }) { entry(it) }
+                    // The groups (MenuGroups): a small heading that folds what is under it. A folded group still says the page you are on is in it.
+                    lay.groups.forEach { g ->
+                        item(key = "group:" + g.id) { val inside = g.shut && here in g.items; val name = Tr.of(g.title)
+                            Text((if (g.shut) "▸  " else "▾  ") + name.uppercase(), Modifier.fillMaxWidth().padding(top = 8.dp).focusRing().clip(MaterialTheme.shapes.medium).selectable(false, role = Role.Button) { menuFold(g.id) }.padding(14.dp, 10.dp)
+                                .semantics { heading(); contentDescription = name; stateDescription = Tr.of(if (g.shut) "Folded" else "Open") }, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = if (inside) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant) }
+                        if (!g.shut) items(g.items.mapNotNull { by[it] }, key = { it.id }) { entry(it) }
+                    }
+                    item { HorizontalDivider(Modifier.padding(10.dp, 6.dp)) }
+                    item { Text("✎ Edit menu", Modifier.fillMaxWidth().focusRing().clip(MaterialTheme.shapes.medium).selectable(false, role = Role.Button) { editingSide = true }.padding(14.dp, 13.dp), maxLines = 1, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                    // The same as pulling a page down, for a keyboard, a remote, a switch or a screen reader.
+                    item { Text("↻ Refresh", Modifier.fillMaxWidth().focusRing().clip(MaterialTheme.shapes.medium).selectable(false, role = Role.Button) { Api.refresh(); scope.launch { drawer.close() } }.padding(14.dp, 13.dp).semantics { contentDescription = Tr.of("Refresh this page") }, maxLines = 1) }
+                    if (Api.me?.optBoolean("owner") == true) item { Text("⟳ Refresh libraries", Modifier.fillMaxWidth().focusRing().clip(MaterialTheme.shapes.medium).selectable(false, role = Role.Button) { Api.refreshing = true; scope.launch { drawer.close() } }.padding(14.dp, 13.dp), maxLines = 1) }
+                }
+                // Settings is always the last thing in the menu, whatever is scrolled.
+                if (!editingSide) by["settings"]?.let { HorizontalDivider(); Box(Modifier.padding(10.dp, 4.dp)) { entry(it) } }
             }
         }
         val main: @Composable () -> Unit = {
@@ -247,7 +259,7 @@ fun Shell(nav: Nav) {
                 val page = nav.stack.last()
                 Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp).heightIn(min = 52.dp), verticalAlignment = Alignment.CenterVertically) {
                     if (nav.stack.size > 1) TextButton({ nav.back() }, Modifier.focusRing()) { Text("Back") } else if (!wide) TextButton({ scope.launch { drawer.open() } }, Modifier.focusRing()) { Text("Menu") }
-                    val name = when (page) { is Top -> places().firstOrNull { it.id == page.place }?.title ?: "Home"; is Title -> page.name; is ListPage -> page.name; is Album -> page.name; is FolderPage -> page.name; is Book -> page.name; is BookSeries -> page.name }
+                    val name = when (page) { is Top -> allPlaces().firstOrNull { it.id == page.place }?.title ?: "Home"; is Title -> page.name; is ListPage -> page.name; is Album -> page.name; is FolderPage -> page.name; is Book -> page.name; is BookSeries -> page.name }
                     Name(if (page is Top) Tr.of(name) else name, Modifier.weight(1f).padding(horizontal = 8.dp).semantics { heading(); customActions = listOf(androidx.compose.ui.semantics.CustomAccessibilityAction(Tr.of("Refresh")) { Api.refresh(); true }) }, style = MaterialTheme.typography.titleLarge, maxLines = 1)
                     // On a phone the menu is shut most of the time: anything but home is said here too.
                     Way.of(Api.server, Api.home, Api.away, Api.noServer).let { w -> if (w != Way.HOME && !wide) WaySign(Modifier.padding(end = 6.dp), w) }
@@ -311,7 +323,7 @@ fun Content(page: Page) = when (page) {
         "bt/history", "bt/calendar", "bt/year" -> BTPage("/" + page.place.removePrefix("bt/"))
         "settings" -> Proved { SettingsPage() }
         "downloads" -> DownloadsTabs()
-        else -> if (page.place.startsWith("abs")) ShelfPage(page.place.removePrefix("abs")) else places().firstOrNull { it.id == page.place }?.list?.let { ListScreen(it) } ?: places().firstOrNull { it.id == page.place }?.library?.let { if (it.s("type") == "photo") PhotoLibrary(it) else LibraryPage(it) } ?: HomePage()
+        else -> if (page.place.startsWith("abs")) ShelfPage(page.place.removePrefix("abs")) else allPlaces().firstOrNull { it.id == page.place }?.list?.let { ListScreen(it) } ?: allPlaces().firstOrNull { it.id == page.place }?.library?.let { if (it.s("type") == "photo") PhotoLibrary(it) else LibraryPage(it) } ?: HomePage()
     }
 }
 

@@ -45,6 +45,7 @@ There is no iPhone or iPad app.
 
 **Finding things**
 - [Home](Home-Screen.md)
+- [The menu](The-Menu.md)
 - [Libraries](Libraries.md)
 - [Search](Search.md)
 - [Title pages](Title-Pages.md)
@@ -140,6 +141,7 @@ Every page was written from the code. Where a feature has only been tried on an 
 
 **Using Frontarr**
 - [Home](Home-Screen.md)
+- [The menu](The-Menu.md)
 - [Libraries](Libraries.md)
 - [Search](Search.md)
 - [Title pages](Title-Pages.md)

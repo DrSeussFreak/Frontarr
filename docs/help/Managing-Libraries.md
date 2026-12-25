@@ -62,7 +62,7 @@ That is a different thing: it updates Frontarr's copy and changes nothing in Ple
 
 ### Hiding libraries
 
-- **Edit sidebar** (web and Mac) or **Edit menu** (Android) hides a library from your own menu. This only tidies the menu. See [Libraries](Libraries.md).
+- **Edit menu** hides a library from your own menu. This only tidies the menu. See [Libraries](Libraries.md).
 - When BackTrackarr is connected, it can hide libraries from a person who is not the owner. Frontarr then leaves them out of Home, search, lists and suggestions, and refuses to open them. Frontarr asks BackTrackarr again after about 3 minutes. See [BackTrackarr](BackTrackarr.md).
 
 ## Details

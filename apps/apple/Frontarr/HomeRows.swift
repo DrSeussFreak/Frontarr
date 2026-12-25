@@ -1,7 +1,7 @@
 import SwiftUI
 
 // Home rows with their own poster size, filters and sorting, chosen with
-// Change beside the row; and the sidebar, arranged in place with Edit sidebar.
+// Change beside the row; and the menu, arranged in place with Edit menu.
 // Both are kept per person on the server, so every Frontarr app agrees.
 
 let rowSizes: [(String, String, CGFloat)] = [("s", "Small", 0.7), ("m", "Medium", 1), ("l", "Large", 1.4), ("xl", "Very large", 1.9)]
@@ -84,74 +84,63 @@ struct HomeShelf: View {
     }
 }
 
-/// The sidebar while it's being arranged: drag to move (a line shows where it
-/// lands), rename in place, hide, add groups and dividers.
+/// The menu while it's being arranged: an entry moves inside its own group (drag it, a line
+/// shows where it lands), is renamed in place, or is hidden.
 struct SideEditor: View {
     @Environment(Model.self) private var model
     @AppStorage("sideNarrow") private var sideNarrow = false
     let done: () -> Void
     var body: some View {
-        let side = model.side, all = model.allPlaces, hidden = side.hidden ?? []
-        let shown = all.filter { $0.id == "settings" || !hidden.contains($0.id) }
+        let side = model.side, all = model.allPlaces, lay = model.sideMenu(of: all), hidden = side.hidden ?? []
+        let by = Dictionary(all.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        let parts = ([("At the top", lay.top)] + lay.groups.map { ($0.title, $0.items) }).filter { !$0.1.isEmpty }
         List {
-            Section("Drag to move") {
-                ForEach(shown) { p in
-                    HStack(spacing: 8) {
-                        Image(systemName: "line.3.horizontal").foregroundStyle(.secondary)
-                        if p.kind == "divider" { Text("— divider —").foregroundStyle(.secondary); Spacer() }
-                        else {
-                            if !p.icon.isEmpty { Image(systemName: p.icon).frame(width: 18) }
-                            TextField("Name", text: Binding(get: { p.title }, set: { v in rename(p, v) })).textFieldStyle(.plain)
+            ForEach(parts, id: \.0) { title, ids in
+                Section(LocalizedStringKey(title)) {
+                    ForEach(ids.compactMap { by[$0] }) { p in
+                        HStack(spacing: 8) {
+                            Image(systemName: "line.3.horizontal").foregroundStyle(.secondary).accessibilityHidden(true)
+                            if !p.icon.isEmpty { Image(systemName: p.icon).frame(width: 18).accessibilityHidden(true) }
+                            TextField("Name", text: Binding(get: { p.title }, set: { v in rename(p, v) })).textFieldStyle(.plain).accessibilityLabel("Name for \(p.title)")
+                            Button(p.list == nil ? "Hide" : "Remove") { remove(p) }.buttonStyle(.borderless).accessibilityLabel((p.list == nil ? "Hide " : "Remove ") + p.title)
                         }
-                        if p.id != "settings" {
-                            Button(p.kind.isEmpty && p.list == nil ? "Hide" : "Remove") { remove(p) }.buttonStyle(.borderless)
-                        }
+                        // For a keyboard or a screen reader, which can't drag.
+                        .accessibilityAction(named: "Move up") { if let i = ids.firstIndex(of: p.id), i > 0 { move(all, p.id, ids[i - 1], false) } }
+                        .accessibilityAction(named: "Move down") { if let i = ids.firstIndex(of: p.id), i < ids.count - 1 { move(all, p.id, ids[i + 1], true) } }
+                    }.onMove { from, to in
+                        var next = ids
+                        next.move(fromOffsets: from, toOffset: to)
+                        var s = model.side; s.order = MenuGroups.reordered(model.menuEntries(all), order: s.order ?? [], owner: model.me?.owner == true, group: next); model.side = s
                     }
-                }.onMove { from, to in
-                    var ids = shown.map(\.id)
-                    ids.move(fromOffsets: from, toOffset: to)
-                    var s = model.side; s.order = ids + all.map(\.id).filter { !ids.contains($0) }; model.side = s
                 }
             }
-            if !hidden.isEmpty {
+            if !lay.hidden.isEmpty {
                 Section("Hidden") {
-                    ForEach(all.filter { $0.id != "settings" && hidden.contains($0.id) }) { p in
-                        HStack { Label(p.title, systemImage: p.icon); Spacer(); Button("Show") { var s = model.side; s.hidden = hidden.filter { $0 != p.id }; model.side = s }.buttonStyle(.borderless) }
+                    ForEach(lay.hidden.compactMap { by[$0] }) { p in
+                        HStack { Label(p.title, systemImage: p.icon); Spacer(); Button("Show") { var s = model.side; s.hidden = hidden.filter { $0 != p.id }; model.side = s }.buttonStyle(.borderless).accessibilityLabel("Show " + p.title) }
                     }
                 }
             }
         }
         .safeAreaInset(edge: .bottom) {
             VStack(alignment: .leading, spacing: 8) {
-                HStack { Button("＋ Group") { add("group") }; Button("＋ Divider") { add("divider") } }
+                Text("Drag an entry to move it inside its group. Settings always stays at the bottom.").font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 HStack {
                     Toggle("Icons only", isOn: $sideNarrow)
-                    Button("Reset") { model.side = SideOrder(); sideNarrow = false }.help("Back to the way it came: groups, dividers, pins and names go")
+                    Button("Reset") { model.side = SideOrder(); sideNarrow = false }.help("Back to the way it came: your order, hidden entries, pins and names go")
                 }
                 Button("Done", action: done).keyboardShortcut(.defaultAction)
             }.padding(10)
         }
     }
-    private func rename(_ p: Model.Place, _ v: String) {
-        var s = model.side
-        if p.kind == "group" { s.extra = (s.extra ?? []).map { $0.id == p.id ? SideExtra(id: $0.id, kind: $0.kind, title: v) : $0 } }
-        else { var n = s.names ?? [:]; n[p.id] = v; s.names = n }
-        model.side = s
+    private func move(_ all: [Model.Place], _ id: String, _ target: String, _ after: Bool) {
+        guard let o = MenuGroups.moved(model.menuEntries(all), order: model.side.order ?? [], owner: model.me?.owner == true, id: id, target: target, after: after) else { return }
+        var s = model.side; s.order = o; model.side = s
     }
+    private func rename(_ p: Model.Place, _ v: String) { var s = model.side; var n = s.names ?? [:]; n[p.id] = v; s.names = n; model.side = s }
     private func remove(_ p: Model.Place) {
         var s = model.side
-        if !p.kind.isEmpty { s.extra = (s.extra ?? []).filter { $0.id != p.id } }
-        else if p.list != nil { s.pins = (s.pins ?? []).filter { $0.id != p.id } }
-        else { s.hidden = (s.hidden ?? []) + [p.id] }
+        if p.list != nil { s.pins = (s.pins ?? []).filter { $0.id != p.id } } else { s.hidden = (s.hidden ?? []) + [p.id] }
         model.side = s
-    }
-    private func add(_ kind: String) {
-        var s = model.side
-        let id = (kind == "group" ? "g:" : "d:") + String(UUID().uuidString.prefix(6)).lowercased()
-        s.extra = (s.extra ?? []) + [SideExtra(id: id, kind: kind, title: kind == "group" ? "New group" : "")]
-        let ids = model.allPlaces.map(\.id).filter { $0 != "settings" }
-        s.order = ids + [id, "settings"]
-        model.side = s
-        model.notice = kind == "group" ? "Group added at the bottom. Name it, then drag items under it." : "Divider added at the bottom. Drag it where you want it."
     }
 }

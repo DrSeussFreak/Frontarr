@@ -12,7 +12,7 @@ The lock makes Frontarr ask for a PIN, a password, a fingerprint or a passkey be
 
 ### Turning it on
 
-1. Open **Accounts** and choose **Lock…** (also under Customize on the web, and in settings on the Mac).
+1. Open **Accounts** and choose **Lock…** (also under Settings on the web, and in settings on the Mac).
 2. Choose **Turn on…**.
 3. Pick **PIN** or **Password** and type it.
 4. Choose **Turn the lock on**.

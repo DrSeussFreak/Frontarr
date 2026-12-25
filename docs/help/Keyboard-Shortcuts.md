@@ -43,7 +43,7 @@ On Android, the arrows and Space skip and pause only while the video's buttons a
 
 ## Changing the keys
 
-Web only: **Customize** → **Keyboard shortcuts**. Click a key and press the new one. **Use the usual keys** puts them back. You can change search, the list, play or pause, back, forward, sound, next, start again and full screen. Each must be one character. **G** is taken. Two actions cannot share a key.
+Web only: **Settings** → **Keyboard shortcuts**. Click a key and press the new one. **Use the usual keys** puts them back. You can change search, the list, play or pause, back, forward, sound, next, start again and full screen. Each must be one character. **G** is taken. Two actions cannot share a key.
 
 Your keys are saved with your settings, so they also work in the Mac and Android apps. **Space**, the arrows, **Esc** and the **G** pairs cannot be changed.
 

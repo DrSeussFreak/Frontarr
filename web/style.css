@@ -236,7 +236,19 @@ dialog h3{font-size:.9rem;margin:14px 0 6px;color:var(--dim)}
 .side-grip:hover{background:var(--line)}
 #side .side-edit-btn{opacity:.75}
 #side .side-div{border:0;border-top:1px solid var(--line);margin:8px 10px}
-#side .side-group{display:flex;gap:8px;align-items:center;background:none;border:0;color:var(--dim);font-size:.78rem;font-weight:600;padding:12px 10px 4px;text-align:left;width:100%;cursor:pointer}
+/* The menu's groups: a small heading that folds what's under it */
+#side .side-sec,#side .side-items{display:grid;gap:2px}
+#side .side-items[hidden]{display:none}
+#side .side-h{margin:10px 0 0;font-size:inherit}
+#side .side-h button{display:flex;gap:8px;align-items:center;background:none;border:0;color:var(--dim);font-size:.74rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;padding:8px 10px 4px;min-height:32px;text-align:left;width:100%;cursor:pointer;border-radius:8px}
+#side .side-h button:hover,#side .side-h button.on{color:var(--text)}
+#side .side-h .caret{width:1em;text-align:center}
+.side-foot{position:sticky;bottom:-18px;margin:8px 0 -18px;padding:6px 0 12px;background:var(--side,var(--bg));border-top:1px solid var(--line);display:grid;gap:2px}
+.side-tools{display:grid;gap:2px;margin-top:10px}
+.side-tools .who{margin:0;padding:8px 10px;min-height:40px;gap:12px;color:var(--dim);text-align:left;font:inherit}
+.side-tools .who:hover{color:var(--text);background:var(--panel)}
+body.side-narrow #side .side-h span:not(.caret),body.side-narrow #side .side-foot a>span,body.side-narrow #side .side-tools .who>span{display:none}
+body.side-narrow #side .side-foot a,body.side-narrow #side .side-tools .who,body.side-narrow #side .side-h button{justify-content:center}
 .side-editor{display:grid;gap:8px}
 .side-editor h2{margin:10px 4px 0!important}
 .side-list{list-style:none;margin:0;padding:0;display:grid;gap:2px}
@@ -256,7 +268,7 @@ dialog h3{font-size:.9rem;margin:14px 0 6px;color:var(--dim)}
 body.side-narrow #side{width:68px}
 body.side-narrow #side nav a>span:not(.count),body.side-narrow #side .brand span,body.side-narrow #side .who>span,body.side-narrow #side .side-group span:not(.caret){display:none}
 body.side-narrow #side nav a{justify-content:center}
-@media(max-width:700px){#side{width:auto!important}.side-grip{display:none}body.side-narrow #side nav a>span{display:inline}}
+@media(max-width:700px){#side{width:auto!important}.side-grip{display:none}body.side-narrow #side nav a>span,body.side-narrow #side .side-h span:not(.caret),body.side-narrow #side .side-foot a>span,body.side-narrow #side .side-tools .who>span{display:inline}body:not(.menu-open) .side-foot,body:not(.menu-open) .side-tools{display:none}.side-foot{position:static;margin:8px 0 0;padding-bottom:6px}}
 body.side-editing #side,body.side-editing.side-narrow #side{width:max(var(--side-w,224px),340px);overflow-x:hidden}
 body.side-editing.side-narrow #side nav a>span,body.side-editing.side-narrow #side .brand span{display:inline}
 /* making a theme */

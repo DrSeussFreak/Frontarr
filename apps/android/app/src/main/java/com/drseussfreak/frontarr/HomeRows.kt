@@ -104,64 +104,48 @@ private fun RowChoices(title: String, close: () -> Unit, got: (JSONObject?) -> U
 fun sideNow(): JSONObject = (Api.settings.optJSONObject("side") ?: JSONObject()).copy()
 fun keepSide(f: (JSONObject) -> Unit) = Api.keep("side", sideNow().also(f))
 
-/** What the menu shows: items under a folded group are left out. */
-fun shownPlaces(): List<Place> {
-    val shut = sideNow().strings("closed"); var closed = false
-    return places().filter { p -> when (p.kind) { "divider" -> { closed = false; true }; "group" -> { closed = p.id in shut; true }; else -> p.id == "settings" || !closed } }
-}
+// Which groups are folded is kept on this device, for each person apart.
+private var folds by mutableIntStateOf(0)
+private fun shutKey() = "menuShut:" + (Api.me?.s("name") ?: "")
+fun menuShut(): List<String> { folds; return MenuGroups.shut(Api.prefs.getString(shutKey(), null)) }
+fun menuFold(group: String) { Api.prefs.edit().putString(shutKey(), JSONArray(MenuGroups.folded(menuShut(), group)).toString()).apply(); folds++ }
 
-/** The menu while it's being arranged: long-press ⠿ and drag (a line shows where it lands), or use the arrows. */
+/** The menu while it's being arranged: an entry moves inside its own group. Long-press ⠿ and drag (a line shows where it lands), or use the arrows. */
 @Composable
 fun SideEditor(done: () -> Unit) {
-    val side = sideNow(); val all = allPlaces(); val hidden = side.strings("hidden")
-    val shown = all.filter { it.id == "settings" || it.id !in hidden }
+    val side = sideNow(); val all = allPlaces(); val lay = menuLayout(all); val by = all.associateBy { it.id }; val hidden = side.strings("hidden")
     var dragging by remember { mutableStateOf<String?>(null) }
     var dy by remember { mutableFloatStateOf(0f) }
     val rowPx = with(LocalDensity.current) { 56.dp.toPx() }
-    val from = shown.indexOfFirst { it.id == dragging }
-    val to = if (from < 0) -1 else (from + Math.round(dy / rowPx)).coerceIn(0, shown.size - 1)
-    fun move(id: String, at: Int) = keepSide { s ->
-        val ids = shown.map { it.id }.toMutableList(); val i = ids.indexOf(id); ids.removeAt(i); ids.add(at.coerceIn(0, ids.size), id)
-        s.put("order", JSONArray(ids + all.map { it.id }.filter { it !in ids }))
-    }
-    fun add(kind: String) = keepSide { s ->
-        val id = (if (kind == "group") "g:" else "d:") + java.util.UUID.randomUUID().toString().take(6)
-        val extra = s.optJSONArray("extra") ?: JSONArray(); extra.put(JSONObject().put("id", id).put("kind", kind).put("title", if (kind == "group") "New group" else ""))
-        s.put("extra", extra).put("order", JSONArray(all.map { it.id }.filter { it != "settings" } + id + "settings"))
-        Api.notice = if (kind == "group") "Group added at the bottom. Name it, then drag items under it." else "Divider added at the bottom. Drag it where you want it."
-    }
+    fun move(id: String, target: String, after: Boolean) { MenuGroups.moved(all.map { MenuGroups.Entry(it.id, it.list != null, it.kind) }, side.strings("order"), Api.me?.optBoolean("owner") == true, id, target, after)?.let { o -> keepSide { it.put("order", JSONArray(o)) } } }
     // The menu it sits in does the scrolling: a second scroller in there has no height to fill, and the app stopped.
     Column(Modifier.width(300.dp).padding(10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Text("Long-press ⠿ and drag, or use the arrows.", Modifier.padding(6.dp), style = MaterialTheme.typography.bodySmall)
-        shown.forEachIndexed { i, p ->
-            val line = MaterialTheme.colorScheme.primary
-            Row(Modifier.fillMaxWidth().height(54.dp).clip(MaterialTheme.shapes.medium).background(if (p.id == dragging) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface)
-                .border(2.dp, if (to == i && from != i) line else Color.Transparent, MaterialTheme.shapes.medium).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("⠿", Modifier.padding(8.dp).pointerInput(p.id) {
-                    detectDragGesturesAfterLongPress(onDragStart = { dragging = p.id; dy = 0f }, onDragEnd = { val t = to; val id = dragging; dragging = null; if (id != null && t >= 0) move(id, t) }, onDragCancel = { dragging = null }) { c, d -> c.consume(); dy += d.y }
-                }.semantics { contentDescription = "Drag to move" })
-                if (p.kind == "divider") Text("— divider —", Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                else {
+        Text("Long-press ⠿ and drag, or use the arrows, to move an entry inside its group. Settings always stays at the bottom.", Modifier.padding(6.dp), style = MaterialTheme.typography.bodySmall)
+        (listOf("At the top" to lay.top) + lay.groups.map { it.title to it.items }).filter { it.second.isNotEmpty() }.forEach { (title, ids) ->
+            Head(title, Modifier.padding(6.dp, 12.dp, 6.dp, 4.dp))
+            val from = ids.indexOf(dragging)
+            val to = if (from < 0) -1 else (from + Math.round(dy / rowPx)).coerceIn(0, ids.size - 1)
+            ids.forEachIndexed { i, id -> val p = by[id] ?: return@forEachIndexed
+                val line = MaterialTheme.colorScheme.primary
+                Row(Modifier.fillMaxWidth().height(54.dp).clip(MaterialTheme.shapes.medium).background(if (p.id == dragging) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface)
+                    .border(2.dp, if (to == i && from != i) line else Color.Transparent, MaterialTheme.shapes.medium).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("⠿", Modifier.padding(8.dp).pointerInput(p.id, ids) {
+                        detectDragGesturesAfterLongPress(onDragStart = { dragging = p.id; dy = 0f }, onDragEnd = { val f = ids.indexOf(dragging); val t = if (f < 0) -1 else (f + Math.round(dy / rowPx)).coerceIn(0, ids.size - 1); val d = dragging; dragging = null; if (d != null && t >= 0 && t != f) move(d, ids[t], t > f) }, onDragCancel = { dragging = null }) { c, d -> c.consume(); dy += d.y }
+                    }.semantics { contentDescription = "Drag to move" })
                     var name by remember(p.id, p.title) { mutableStateOf(p.title) }
-                    BasicTextFieldLine(name, Modifier.weight(1f)) { v -> name = v; keepSide { s ->
-                        if (p.kind == "group") { val e = s.optJSONArray("extra") ?: JSONArray(); for (j in 0 until e.length()) e.optJSONObject(j)?.let { if (it.s("id") == p.id) it.put("title", v) } }
-                        else s.put("names", (s.optJSONObject("names") ?: JSONObject()).put(p.id, v))
-                    } }
+                    BasicTextFieldLine(name, Modifier.weight(1f)) { v -> name = v; keepSide { s -> s.put("names", (s.optJSONObject("names") ?: JSONObject()).put(p.id, v)) } }
+                    TextButton({ move(p.id, ids[i - 1], false) }, Modifier.focusRing().semantics { contentDescription = "Move ${p.title} up" }, enabled = i > 0) { Text("↑") }
+                    TextButton({ move(p.id, ids[i + 1], true) }, Modifier.focusRing().semantics { contentDescription = "Move ${p.title} down" }, enabled = i < ids.size - 1) { Text("↓") }
+                    TextButton({ keepSide { s -> if (p.list != null) s.put("pins", JSONArray(s.list("pins").filter { it.s("id") != p.id })) else s.put("hidden", JSONArray(hidden + p.id)) } }, Modifier.focusRing().semantics { contentDescription = (if (p.list != null) "Remove " else "Hide ") + p.title }) { Text(if (p.list != null) "✕" else "Hide") }
                 }
-                TextButton({ move(p.id, i - 1) }, Modifier.focusRing(), enabled = i > 0) { Text("↑") }
-                TextButton({ move(p.id, i + 1) }, Modifier.focusRing(), enabled = i < shown.size - 1) { Text("↓") }
-                if (p.id != "settings") TextButton({ keepSide { s ->
-                    when { p.kind.isNotEmpty() -> s.put("extra", JSONArray(s.list("extra").filter { it.s("id") != p.id })); p.list != null -> s.put("pins", JSONArray(s.list("pins").filter { it.s("id") != p.id })); else -> s.put("hidden", JSONArray(hidden + p.id)) }
-                } }, Modifier.focusRing()) { Text(if (p.kind.isNotEmpty() || p.list != null) "✕" else "Hide") }
             }
         }
-        if (hidden.isNotEmpty()) {
+        if (lay.hidden.isNotEmpty()) {
             Head("Hidden", Modifier.padding(6.dp, 12.dp, 6.dp, 4.dp))
-            all.filter { it.id != "settings" && it.id in hidden }.forEach { p -> Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) { Text(p.title, Modifier.weight(1f)); TextButton({ keepSide { it.put("hidden", JSONArray(hidden - p.id)) } }, Modifier.focusRing()) { Text("Show") } } }
+            lay.hidden.mapNotNull { by[it] }.forEach { p -> Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) { Text(p.title, Modifier.weight(1f)); TextButton({ keepSide { it.put("hidden", JSONArray(hidden - p.id)) } }, Modifier.focusRing().semantics { contentDescription = "Show ${p.title}" }) { Text("Show") } } }
         }
-        Row { TextButton({ add("group") }, Modifier.focusRing()) { Text("＋ Group") }; TextButton({ add("divider") }, Modifier.focusRing()) { Text("＋ Divider") } }
         Row {
-            TextButton({ Api.keep("side", JSONObject()) }, Modifier.focusRing()) { Text("Reset") }
+            TextButton({ Api.keep("side", JSONObject()); Api.notice = "The menu is back the way it came." }, Modifier.focusRing()) { Text("Reset") }
             Button(done, Modifier.focusRing()) { Text("Done") }
         }
     }

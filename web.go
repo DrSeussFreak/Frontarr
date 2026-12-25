@@ -1862,7 +1862,7 @@ func versionedIndex(static fs.FS) []byte {
 	if err != nil {
 		return nil
 	}
-	for _, name := range []string{"app.js", "dvr.js", "arr.js", "explore.js", "reports.js", "together.js", "abs.js", "i18n.js", "keys.js", "lock.js", "theme.js", "player.js", "style.css"} {
+	for _, name := range []string{"app.js", "dvr.js", "arr.js", "explore.js", "reports.js", "together.js", "abs.js", "i18n.js", "keys.js", "menu.js", "lock.js", "theme.js", "player.js", "style.css"} {
 		b, err := fs.ReadFile(static, name)
 		if err != nil {
 			continue

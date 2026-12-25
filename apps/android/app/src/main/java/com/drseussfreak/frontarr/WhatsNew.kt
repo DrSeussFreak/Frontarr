@@ -34,9 +34,13 @@ import androidx.compose.ui.unit.dp
  * web/lang, like every other sentence on screen.
  */
 object WhatsNew {
-    const val VERSION = "0.2.55"
+    const val VERSION = "0.2.56"
     val ITEMS = listOf(
-        "An Audiobookshelf library that shares its name with a Plex library is now simply called Audiobookshelf in the menu, with nothing in brackets.",
+        "The menu is now in groups: Library, Lists, Discover, Yours and Manage. Tap a group’s heading to fold it or open it; this phone remembers which are folded, for each person.",
+        "Settings is always the last thing in the menu.",
+        "Edit menu moves an entry inside its group, hides it or renames it. What you hide can still be opened from Settings, under Menu.",
+        "The groups and dividers you could make yourself are gone: the fixed groups replace them. Your order, hidden entries, names and pinned lists are kept.",
+        "“Smart playlists” is now “Smart lists”, and BackTrackarr’s “Year in review” is now “Year in BackTrackarr”, so it isn’t mistaken for “Your year”.",
     )
 
     enum class After { SHOW, QUIET, FRESH }

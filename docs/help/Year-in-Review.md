@@ -19,7 +19,7 @@ It shows:
 
 "Hours leave out …" means some plays are of titles no longer in your libraries, so their length is not known. "The play history is still being copied from Plex." means wait a while. "Nothing played in … yet." means there is nothing for that year.
 
-**Year in review** is a different menu item. It is BackTrackarr's own page, for the owner.
+**Year in BackTrackarr** is a different menu item (it was called **Year in review** before Android 0.2.56 and Mac 0.2.22). It is BackTrackarr’s own page, for the owner.
 
 ## Details
 

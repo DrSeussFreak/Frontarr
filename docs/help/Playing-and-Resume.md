@@ -42,11 +42,11 @@ While the title is inside a part Plex has marked as intro or credits, a button s
 - A box **Up next** counts down 8 seconds, with **Play now** and **Stop here**.
 - After a few in a row with nobody touching anything, it asks **Still watching?** instead. You have 60 seconds to answer. Any click, key or touch starts the count again.
 
-On the web, under Customize → Playing you can turn off **Play the next one by itself**, and set **Ask “Still watching?”** to never, or after 2, 3, 4 or 6 in a row (3 to start with).
+On the web, under Settings → Playing you can turn off **Play the next one by itself**, and set **Ask “Still watching?”** to never, or after 2, 3, 4 or 6 in a row (3 to start with).
 
 ### Quality
 
-On the web the choices are **Best quality**, 1080p (8 Mbps), 720p (4 Mbps) and 480p (1.5 Mbps). The apps call the first one **Original**. **Video quality** under Customize → Playing sets your usual choice.
+On the web the choices are **Best quality**, 1080p (8 Mbps), 720p (4 Mbps) and 480p (1.5 Mbps). The apps call the first one **Original**. **Video quality** under Settings → Playing sets your usual choice.
 
 ### Subtitles and sound
 
@@ -66,7 +66,7 @@ Picture subtitles, and subtitles built into the file that your player cannot sho
 
 The sleep timer stops after 15, 30, 45, 60 or 90 minutes, or at the end of what is playing. The sound fades over 10 seconds (web and Mac).
 
-**Bedtime** is set by the owner for children in the Plex Home, on the web (Customize → Bedtime) or in the Mac app's server settings. Between those times a child cannot start anything. A warning comes 5 minutes before, then the player stops. The times follow the server's time zone and may run past midnight. The owner never has a bedtime. Downloads are also refused during bedtime.
+**Bedtime** is set by the owner for children in the Plex Home, on the web (Settings → Bedtime) or in the Mac app's server settings. Between those times a child cannot start anything. A warning comes 5 minutes before, then the player stops. The times follow the server's time zone and may run past midnight. The owner never has a bedtime. Downloads are also refused during bedtime.
 
 ## Details
 

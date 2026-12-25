@@ -13,7 +13,7 @@ You can change Frontarr's colours and the language of its own words. There are 1
 
 ### How to use it
 
-1. Open **Customize** (web) or **Settings** (Mac, Android).
+1. Open **Settings**.
 2. Open **Theme** and pick one. The web has a **Find a theme** box.
 
 The starting theme is **Plum**. Your own themes are listed first, under **Yours**.
@@ -54,7 +54,7 @@ You can have up to 30 of your own.
 
 ### Own CSS (web only)
 
-CSS is for people who know it. It is limited to 16,000 characters. It cannot load pictures, fonts or anything from elsewhere. It is never used on the sign-in, lock or Customize pages, so a mistake can be undone there. Putting `?safe` in the address (before the `#`) turns it off and shows Plum.
+CSS is for people who know it. It is limited to 16,000 characters. It cannot load pictures, fonts or anything from elsewhere. It is never used on the sign-in, lock or Settings pages, so a mistake can be undone there. Putting `?safe` in the address (before the `#`) turns it off and shows Plum.
 
 ## Language
 

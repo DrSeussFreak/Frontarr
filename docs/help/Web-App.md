@@ -23,13 +23,13 @@ Pages have addresses that start with `#/`, so Back, reload and bookmarks work.
 | Watchlist, Smart lists, Playlists, Collections | `#/lists/…`, `#/list/…`, `#/new`, `#/smart` | everyone |
 | Live TV, DVR | `#/live`, `#/dvr` | when available |
 | For you, Explore | `#/foryou`, `#/explore/…` | see [Watchlist and Explore](Watchlist-and-Explore.md) |
-| Reports, History, Calendar, Year in review | `#/reports`, `#/bt/…` | see [BackTrackarr](BackTrackarr.md) |
+| Reports, History, Calendar, Year in BackTrackarr | `#/reports`, `#/bt/…` | see [BackTrackarr](BackTrackarr.md) |
 | Notices, Requests | `#/notices`, `#/notice/…`, `#/requests` | when available |
 | Photos, audiobooks | `#/photos`, `#/shelf/…`, `#/book/…` | everyone |
 | Watch together, Remote, Your year | `#/together`, `#/remote`, `#/year` | everyone |
 | Downloads | `#/downloads` | everyone |
 | Plex copy | `#/copy` | everyone; one button is for the owner |
-| Customize | `#/settings` | everyone |
+| Settings | `#/settings` | everyone |
 | Libraries, Checkup, Activity, Connections, Add titles, Queue and calendar, Webhooks | `#/libraries`, `#/checkup`, `#/activity`, `#/arr`, `#/add`, `#/apps`, `#/hooks` | owner |
 
 In the player you also get speed, picture size, a sleep timer, picture in picture (**Small window**) and subtitle and sound options.

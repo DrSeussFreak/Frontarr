@@ -148,11 +148,11 @@ struct ListView: View {
                     let home = p.home == true
                     Button(home ? "Take off Home" : "Show on Home", systemImage: home ? "house.fill" : "house") { Task { if await model.showOnHome(id, l.name, !home) { page?.home = !home } } }
                     let pinID = "pin:list:\(id)", pinned = (model.side.pins ?? []).contains { $0.id == pinID }
-                    Button(pinned ? "Unpin from sidebar" : "Pin to sidebar", systemImage: pinned ? "pin.slash" : "pin") {
+                    Button(pinned ? "Unpin from menu" : "Pin to menu", systemImage: pinned ? "pin.slash" : "pin") {
                         var s = model.side
                         s.pins = pinned ? (s.pins ?? []).filter { $0.id != pinID } : (s.pins ?? []) + [SidePin(id: pinID, href: "#/list/\(id)", title: l.name, icon: l.kind == "collection" ? "stack" : l.rules != nil ? "smart" : "list")]
                         model.side = s
-                        model.notice = pinned ? "“\(l.name)” is off the sidebar." : "“\(l.name)” is in the sidebar. Move it with Edit sidebar."
+                        model.notice = pinned ? "“\(l.name)” is off the menu." : "“\(l.name)” is in the menu, under Lists."
                     }
                     if l.kind != "watchlist" && !l.inBT { Menu("More", systemImage: "ellipsis.circle") { Button("Rename") { newName = l.name; renaming = true }; Button(l.source == "own" ? "Delete" : "Delete from Plex", role: .destructive) { deleting = true } } }
                 }
@@ -487,7 +487,17 @@ struct SettingsView: View {
             DiscordStatus()
             Section("This Mac") { OpenAtLogin(); WhatsNewRow() }
             PictureSettings()
-            Section("Menu") { Text("Arrange the menu on the menu itself: Edit sidebar is at the bottom of it. Drag to move, rename, hide, and add groups and dividers. It’s the same on all your devices.").foregroundStyle(.secondary) }
+            Section("Menu") {
+                Text("The menu is in groups. Move an entry inside its group, hide it or rename it with Edit menu, at the bottom of the menu. It’s the same on all your devices.").foregroundStyle(.secondary)
+                // What was hidden from the menu can still be opened from here, and shown again.
+                let all = model.allPlaces, off = model.sideMenu(of: all).hidden.compactMap { id in all.first { $0.id == id } }
+                if !off.isEmpty { Text("Hidden from the menu:").foregroundStyle(.secondary) }
+                ForEach(off) { p in
+                    HStack { Label(p.title, systemImage: p.icon); Spacer()
+                        Button("Open") { Door.shared.ask(.page(p.id)) }.accessibilityLabel("Open " + p.title)
+                        Button("Show") { var s = model.side; s.hidden = (s.hidden ?? []).filter { $0 != p.id }; model.side = s }.accessibilityLabel("Show \(p.title) in the menu") }
+                }
+            }
           }
             if has(.home) && titles.isEmpty { Section("Home") { Text("Home has no rows to arrange yet.").foregroundStyle(.secondary) } }
             if has(.home) && !titles.isEmpty {

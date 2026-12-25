@@ -129,7 +129,7 @@ async function start() {
   if (me.backtrackarr) loadShelf(); // abs.js
   trackSoon();
 }
-const icons = { home: 'M3 11l9-8 9 8v10h-6v-6H9v6H3z', search: 'M10 3a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM15.5 15.5L21 21', movie: 'M3 5h18v14H3zM8 5v14M16 5v14M3 12h18', show: 'M3 6h18v12H3zM8 21h8M8 2l4 4 4-4', music: 'M9 18V5l11-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM20 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z', audiobook: 'M4 14v-2a8 8 0 0 1 16 0v2M4 14h3v6H4zM17 14h3v6h-3z', photo: 'M3 5h18v14H3zM3 16l5-5 4 4 3-3 6 6M15 9h.01', live: 'M12 12h.01M8 8a6 6 0 0 0 0 8M16 8a6 6 0 0 1 0 8M5 5a10 10 0 0 0 0 14M19 5a10 10 0 0 1 0 14', dvr: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z', star: 'M12 3l2.8 5.8 6.2.9-4.5 4.4 1 6.2-5.5-3-5.5 3 1-6.2L3 9.700l6.2-.9z', smart: 'M4 6h16M7 12h10M10 18h4', list: 'M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01', stack: 'M4 8h16v12H4zM7 4h10', copy: 'M4 12a8 8 0 0 1 14-5l2 2M20 4v5h-5M20 12a8 8 0 0 1-14 5l-2-2M4 20v-5h5', menu: 'M4 6h16M4 12h16M4 18h16', check: 'M5 12l5 5L20 7', pulse: 'M3 12h4l3-8 4 16 3-8h4', folder: 'M3 6h6l2 2h10v11H3z', bell: 'M6 9a6 6 0 0 1 12 0c0 6 3 8 3 8H3s3-2 3-8M10 21h4', ask: 'M4 5h16v11H9l-5 4z', down: 'M12 3v12M7 10l5 5 5-5M4 20h16', compass: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM15.500 8.500l-2 5-5 2 2-5z' };
+const icons = { home: 'M3 11l9-8 9 8v10h-6v-6H9v6H3z', search: 'M10 3a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM15.5 15.5L21 21', movie: 'M3 5h18v14H3zM8 5v14M16 5v14M3 12h18', show: 'M3 6h18v12H3zM8 21h8M8 2l4 4 4-4', music: 'M9 18V5l11-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM20 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z', audiobook: 'M4 14v-2a8 8 0 0 1 16 0v2M4 14h3v6H4zM17 14h3v6h-3z', photo: 'M3 5h18v14H3zM3 16l5-5 4 4 3-3 6 6M15 9h.01', live: 'M12 12h.01M8 8a6 6 0 0 0 0 8M16 8a6 6 0 0 1 0 8M5 5a10 10 0 0 0 0 14M19 5a10 10 0 0 1 0 14', dvr: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z', star: 'M12 3l2.8 5.8 6.2.9-4.5 4.4 1 6.2-5.5-3-5.5 3 1-6.2L3 9.700l6.2-.9z', smart: 'M4 6h16M7 12h10M10 18h4', list: 'M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01', stack: 'M4 8h16v12H4zM7 4h10', gear: 'M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7zM12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.2 2.2M16.9 16.9l2.2 2.2M4.9 19.1l2.2-2.2M16.9 7.1l2.2-2.2', copy: 'M4 12a8 8 0 0 1 14-5l2 2M20 4v5h-5M20 12a8 8 0 0 1-14 5l-2-2M4 20v-5h5', menu: 'M4 6h16M4 12h16M4 18h16', check: 'M5 12l5 5L20 7', pulse: 'M3 12h4l3-8 4 16 3-8h4', folder: 'M3 6h6l2 2h10v11H3z', bell: 'M6 9a6 6 0 0 1 12 0c0 6 3 8 3 8H3s3-2 3-8M10 21h4', ask: 'M4 5h16v11H9l-5 4z', down: 'M12 3v12M7 10l5 5 5-5M4 20h16', compass: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM15.500 8.500l-2 5-5 2 2-5z' };
 function icon(name) {
   const ns = 'http://www.w3.org/2000/svg', v = document.createElementNS(ns, 'svg'), p = document.createElementNS(ns, 'path');
   v.setAttribute('viewBox', '0 0 24 24'); v.setAttribute('aria-hidden', 'true'); v.setAttribute('class', 'icon'); p.setAttribute('d', icons[name]); v.append(p); return v;
@@ -210,28 +210,22 @@ function sideItems() {
     ...(me.backtrackarr ? [{ id: 'foryou', href: '#/foryou', icon: 'star', title: 'For you' }, { id: 'explore', href: '#/explore', icon: 'compass', title: 'Explore' }] : []),
     ...(center.notices ? [{ id: 'notices', href: '#/notices', icon: 'bell', title: 'Notices', badge: center.unread }] : []),
     ...(center.requests ? [{ id: 'requests', href: '#/requests', icon: 'ask', title: 'Requests' }] : []),
-    ...(me.backtrackarr && me.owner ? [{ id: 'bthistory', href: btLink('/history'), icon: 'list', title: 'History' }, { id: 'btcalendar', href: btLink('/calendar'), icon: 'dvr', title: 'Calendar' }, { id: 'btyear', href: btLink('/year'), icon: 'pulse', title: 'Year in review' }] : []),
+    ...(me.backtrackarr && me.owner ? [{ id: 'bthistory', href: btLink('/history'), icon: 'list', title: 'History' }, { id: 'btcalendar', href: btLink('/calendar'), icon: 'dvr', title: 'Calendar' }, { id: 'btyear', href: btLink('/year'), icon: 'pulse', title: 'Year in BackTrackarr' }] : []),
     ...(me.backtrackarr ? [{ id: 'reports', href: '#/reports', icon: 'pulse', title: 'Reports' }] : []),
     { id: 'year', href: '#/year', icon: 'pulse', title: 'Your year' }, { id: 'downloads', href: '#/downloads', icon: 'down', title: 'Downloads' },
-    { id: 'copy', href: '#/copy', icon: 'copy', title: 'Plex copy' }, { id: 'settings', href: '#/settings', icon: 'menu', title: 'Customize', fixed: true }];
+    { id: 'copy', href: '#/copy', icon: 'copy', title: 'Plex copy' }, { id: 'settings', href: '#/settings', icon: 'gear', title: 'Settings' }];
 }
-// ---- the sidebar: arranged in place with Edit ----
-// Per person (prefs.side): order, hidden, names, pins, extra (groups and
-// dividers) and closed groups. Per device: narrow and the width.
+// ---- the menu: in groups (menu.js), arranged in place with Edit ----
+// Per person (prefs.side): order, hidden, names and pins. Per device: which
+// groups are folded (each person's own), narrow and the width.
 let sideEditing = false;
-const sideCur = () => ({ order: [], hidden: [], names: {}, pins: [], extra: [], closed: [], ...(prefs().side || {}) });
-function sideAll() {
-  const n = sideCur();
-  return arrange([...sideItems(), ...n.pins.map(x => ({ ...x, pin: true })), ...n.extra], n.order);
-}
-const sideName = (x, n) => n.names[x.id] || x.title || '';
+const sideCur = () => ({ order: [], hidden: [], names: {}, pins: [], ...(prefs().side || {}) });
+const sideAll = () => [...sideItems(), ...sideCur().pins.map(x => ({ ...x, pin: true }))];
+const sideWho = () => String((here() || {}).id || me.name || '');
+const sideLayout = () => MENU.layout(sideAll(), sideCur(), !!me.owner, MENU.shut(localStorage, sideWho()));
 const sideSave = change => keep({ side: { ...sideCur(), ...change } });
-function sideMove(id, to) { // to: the place in the full order
-  const ids = sideAll().map(x => x.id), from = ids.indexOf(id);
-  if (from < 0) return;
-  ids.splice(from, 1); ids.splice(Math.max(0, Math.min(ids.length, to > from ? to - 1 : to)), 0, id);
-  sideSave({ order: ids });
-}
+// Before or after another entry of the same group.
+function sideMove(id, target, after) { const order = MENU.moved(sideAll(), sideCur(), !!me.owner, id, target, after); if (order) sideSave({ order }); }
 function sideLook() {
   const narrow = localStorage.sideNarrow === '1', w = +localStorage.sideW || 0;
   document.body.classList.toggle('side-narrow', narrow);
@@ -241,23 +235,27 @@ function drawTop() {
   topbar.hidden = false;
   sideLook();
   document.body.classList.toggle('side-editing', sideEditing);
-  const n = sideCur(), all = sideAll(), shown = all.filter(x => x.fixed || !n.hidden.includes(x.id));
+  const n = sideCur(), L = sideLayout(), now = location.hash || '#/';
+  const count = c => h('span', { className: 'count', 'aria-label': plural(c, 'new notice') }, c > 99 ? '99+' : c);
+  const link = x => h('a', { href: x.href, title: x.name, className: x.href === now ? 'on' : '' }, icon(x.icon), h('span', {}, x.name), x.badge ? count(x.badge) : null);
   let nav;
-  if (!sideEditing) {
-    let closed = false;
-    nav = h('nav', { 'aria-label': 'Sections' }, shown.map(x => {
-      if (x.kind === 'divider') { closed = false; return h('hr', { className: 'side-div' }); }
-      if (x.kind === 'group') { closed = n.closed.includes(x.id); const id = x.id; return h('button', { className: 'side-group', 'aria-expanded': String(!closed), onclick: () => sideSave({ closed: n.closed.includes(id) ? n.closed.filter(y => y !== id) : [...n.closed, id] }) }, h('span', { className: 'caret' }, closed ? '▸' : '▾'), h('span', {}, sideName(x, n))); }
-      if (closed && !x.fixed) return null;
-      return h('a', { href: x.href, title: sideName(x, n), className: x.href === (location.hash || '#/') ? 'on' : '' }, icon(x.icon), h('span', {}, sideName(x, n)), x.badge ? h('span', { className: 'count', 'aria-label': plural(x.badge, 'new notice') }, x.badge > 99 ? '99+' : x.badge) : null);
-    }));
-  } else nav = sideEditor(n, all);
+  if (!sideEditing) nav = h('nav', { 'aria-label': 'Menu' }, L.top.map(link), L.groups.map(g => {
+    // A folded group still says that the page you're on is in it, and how many notices wait.
+    const inside = g.shut && g.items.some(x => x.href === now), unread = g.shut ? g.items.reduce((t, x) => t + (x.badge || 0), 0) : 0;
+    const fold = () => { MENU.fold(localStorage, sideWho(), g.id); drawTop(); topbar.querySelector('#side-h-' + g.id)?.focus(); };
+    return h('section', { className: 'side-sec', 'aria-labelledby': 'side-h-' + g.id },
+      h('h2', { className: 'side-h' }, h('button', { id: 'side-h-' + g.id, className: inside ? 'on' : '', 'aria-expanded': String(!g.shut), 'aria-controls': 'side-g-' + g.id, title: g.title, onclick: fold }, h('span', { className: 'caret', 'aria-hidden': 'true' }, g.shut ? '▸' : '▾'), h('span', {}, g.title), unread ? count(unread) : null)),
+      h('div', { id: 'side-g-' + g.id, className: 'side-items', hidden: g.shut }, g.shut ? [] : g.items.map(link)));
+  }));
+  else nav = sideEditor(n, L);
   topbar.replaceChildren(h('div', { className: 'side-head' }, h('a', { className: 'brand', href: '#/' }, h('img', { src: 'icon.svg', alt: '' }), h('span', {}, 'Frontarr')),
     h('button', { className: 'who top', title: 'Accounts', 'aria-label': 'Accounts: ' + person(me.name), onclick: tryIt(accounts) }, face(here(), me.name)),
-    h('button', { className: 'menu', 'aria-label': 'Menu', onclick: () => document.body.classList.toggle('menu-open') }, icon('menu'))), nav,
-    sideEditing ? null : h('button', { className: 'who side-edit-btn', title: 'Move, hide, rename and group what’s here', onclick: () => { sideEditing = true; document.body.classList.add('menu-open'); drawTop(); topbar.querySelector('.side-list li button, .side-list li input')?.focus(); } }, icon('menu'), h('span', {}, 'Edit sidebar')),
-    ...(me.owner && !sideEditing ? [h('button', { className: 'who', title: 'Look for new files in the libraries you choose', onclick: () => refreshLibraries() }, icon('copy'), h('span', {}, 'Refresh libraries'))] : []),
-    h('div', { className: 'side-grip', title: 'Drag to make the sidebar wider or narrower', onpointerdown: sideGrip }));
+    h('button', { className: 'menu', 'aria-label': 'Menu', 'aria-expanded': String(document.body.classList.contains('menu-open')), onclick: e => e.currentTarget.setAttribute('aria-expanded', String(document.body.classList.toggle('menu-open'))) }, icon('menu'))), nav,
+    sideEditing ? null : h('div', { className: 'side-tools' },
+      h('button', { className: 'who side-edit-btn', title: 'Move, hide and rename what’s in the menu', onclick: () => { sideEditing = true; document.body.classList.add('menu-open'); drawTop(); topbar.querySelector('.side-list li button, .side-list li input')?.focus(); } }, icon('menu'), h('span', {}, 'Edit menu')),
+      me.owner ? h('button', { className: 'who', title: 'Look for new files in the libraries you choose', onclick: () => refreshLibraries() }, icon('copy'), h('span', {}, 'Refresh libraries')) : null),
+    sideEditing ? null : h('div', { className: 'side-foot' }, L.bottom.map(link)),
+    h('div', { className: 'side-grip', title: 'Drag to make the menu wider or narrower', onpointerdown: sideGrip }));
 }
 // Drag the right edge to change the width; kept on this device.
 function sideGrip(e) {
@@ -266,33 +264,33 @@ function sideGrip(e) {
   const up = () => { removeEventListener('pointermove', move); removeEventListener('pointerup', up); };
   addEventListener('pointermove', move); addEventListener('pointerup', up);
 }
-function sideEditor(n, all) {
-  const shown = all.filter(x => x.fixed || !n.hidden.includes(x.id)), hidden = all.filter(x => !x.fixed && n.hidden.includes(x.id));
-  const place = id => all.findIndex(x => x.id === id);
-  const label = x => x.kind === 'divider' ? 'Divider' : sideName(x, n);
+function sideEditor(n, L) {
   const focusAfter = (id, sel) => setTimeout(() => topbar.querySelector('[data-side="' + id + '"] ' + sel)?.focus());
-  const list = h('ol', { className: 'side-list', 'aria-label': 'Sidebar items. Drag, or use the arrows. Alt and an arrow key moves the one you’re on.' }, shown.map((x, i) => {
-    const gone = () => { if (x.kind) sideSave({ extra: n.extra.filter(y => y.id !== x.id) }); else if (x.pin) sideSave({ pins: n.pins.filter(y => y.id !== x.id) }); else sideSave({ hidden: [...n.hidden, x.id] }); };
-    const up = h('button', { 'aria-label': 'Move ' + label(x) + ' up', disabled: !i, onclick: () => { sideMove(x.id, place(shown[i - 1].id)); focusAfter(x.id, '.up:not(:disabled), .down'); } }, '↑');
-    const down = h('button', { 'aria-label': 'Move ' + label(x) + ' down', disabled: i === shown.length - 1, onclick: () => { sideMove(x.id, place(shown[i + 1].id) + 1); focusAfter(x.id, '.down:not(:disabled), .up'); } }, '↓');
-    up.className = 'up'; down.className = 'down';
-    const name = x.kind === 'divider' ? h('span', { className: 'dim' }, '— divider —') : field('Name for ' + (x.title || 'group'), h('input', { value: sideName(x, n), maxlength: 40, onchange: e => { const v = e.target.value.trim(); if (x.kind === 'group') sideSave({ extra: n.extra.map(y => y.id === x.id ? { ...y, title: v || 'Group' } : y) }); else sideSave({ names: { ...n.names, [x.id]: v && v !== x.title ? v : undefined } }); } }));
-    return h('li', { 'data-side': x.id, className: x.kind ? 'side-' + x.kind : '', onkeydown: e => { if (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) { e.preventDefault(); (e.key === 'ArrowUp' ? up : down).click(); } } },
-      h('span', { className: 'grip', title: 'Drag to move', 'aria-hidden': 'true', onpointerdown: e => sideDrag(e, x.id, list, place) }, '⠿'), x.icon ? icon(x.icon) : null, name, up, down,
-      x.fixed ? h('span', { className: 'side-keep', title: 'Always here, so the settings can be found' }) : h('button', { 'aria-label': (x.kind || x.pin ? 'Remove ' : 'Hide ') + label(x), title: x.kind || x.pin ? 'Remove' : 'Hide', onclick: gone }, x.kind || x.pin ? '✕' : 'Hide'));
-  }));
-  const uid = () => Math.random().toString(36).slice(2, 8);
-  const add = kind => { const id = (kind === 'group' ? 'g:' : 'd:') + uid(); sideSave({ extra: [...n.extra, { id, kind, title: kind === 'group' ? 'New group' : '' }], order: [...all.map(x => x.id).filter(x => x !== 'settings'), id, 'settings'] }); toast(kind === 'group' ? 'Group added at the bottom. Name it, then drag items under it.' : 'Divider added at the bottom. Drag it where you want it.'); focusAfter(id, 'input'); };
+  // One list for each group: an entry moves inside its own.
+  const rows = (title, list) => {
+    const ol = h('ol', { className: 'side-list', 'aria-label': title });
+    ol.append(...list.map((x, i) => {
+      const gone = () => x.pin ? sideSave({ pins: n.pins.filter(y => y.id !== x.id) }) : sideSave({ hidden: [...n.hidden, x.id] });
+      const up = h('button', { 'aria-label': 'Move ' + x.name + ' up', disabled: !i, onclick: () => { sideMove(x.id, list[i - 1].id, false); focusAfter(x.id, '.up:not(:disabled), .down'); } }, '↑');
+      const down = h('button', { 'aria-label': 'Move ' + x.name + ' down', disabled: i === list.length - 1, onclick: () => { sideMove(x.id, list[i + 1].id, true); focusAfter(x.id, '.down:not(:disabled), .up'); } }, '↓');
+      up.className = 'up'; down.className = 'down';
+      const name = field('Name for ' + x.title, h('input', { value: x.name, maxlength: 40, onchange: e => { const v = e.target.value.trim(); sideSave({ names: { ...n.names, [x.id]: v && v !== x.title ? v : undefined } }); } }));
+      return h('li', { 'data-side': x.id, onkeydown: e => { if (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) { e.preventDefault(); (e.key === 'ArrowUp' ? up : down).click(); } } },
+        h('span', { className: 'grip', title: 'Drag to move', 'aria-hidden': 'true', onpointerdown: e => sideDrag(e, x.id, ol) }, '⠿'), x.icon ? icon(x.icon) : null, name, up, down,
+        h('button', { 'aria-label': (x.pin ? 'Remove ' : 'Hide ') + x.name, title: x.pin ? 'Remove' : 'Hide', onclick: gone }, x.pin ? '✕' : 'Hide'));
+    }));
+    return [h('h2', {}, title), ol];
+  };
   const narrow = localStorage.sideNarrow === '1';
-  return h('div', { className: 'side-editor' }, h('p', { className: 'dim' }, 'Drag ⠿ to move. Items under a group fold with it.'), list,
-    hidden.length ? [h('h2', {}, 'Hidden'), h('ul', { className: 'side-list' }, hidden.map(x => h('li', { className: 'off' }, x.icon ? icon(x.icon) : null, h('span', {}, sideName(x, n)), h('button', { onclick: () => sideSave({ hidden: n.hidden.filter(y => y !== x.id) }) }, 'Show'))))] : null,
-    h('div', { className: 'bar' }, h('button', { onclick: () => add('group') }, '＋ Group'), h('button', { onclick: () => add('divider') }, '＋ Divider')),
+  return h('div', { className: 'side-editor' }, h('p', { className: 'dim' }, 'Drag ⠿ or use the arrows to move an entry inside its group. Settings always stays at the bottom.'),
+    L.top.length ? rows('At the top', L.top) : null, L.groups.map(g => rows(g.title, g.items)),
+    L.hidden.length ? [h('h2', {}, 'Hidden'), h('ul', { className: 'side-list' }, L.hidden.map(x => h('li', { className: 'off' }, x.icon ? icon(x.icon) : null, h('span', {}, x.name), h('button', { 'aria-label': 'Show ' + x.name, onclick: () => sideSave({ hidden: n.hidden.filter(y => y !== x.id) }) }, 'Show'))))] : null,
     h('div', { className: 'bar' }, h('button', { 'aria-pressed': String(narrow), onclick: () => { localStorage.sideNarrow = narrow ? '' : '1'; drawTop(); } }, narrow ? 'Full width' : 'Icons only'),
-      h('button', { onclick: () => { if (confirm('Put the sidebar back the way it came? Your groups, dividers, pins and names go.')) { localStorage.removeItem('sideW'); localStorage.removeItem('sideNarrow'); keep({ side: {} }); } } }, 'Reset')),
+      h('button', { onclick: () => { if (confirm('Put the menu back the way it came? Your order, hidden entries, pins and names go.')) { localStorage.removeItem('sideW'); localStorage.removeItem('sideNarrow'); localStorage.removeItem('menuShut:' + sideWho()); keep({ side: {} }); } } }, 'Reset')),
     h('button', { className: 'main-btn', onclick: () => { sideEditing = false; drawTop(); } }, 'Done'));
 }
 // Dragging with a mouse, a pen or a finger: a line shows where it will land.
-function sideDrag(e, id, list, place) {
+function sideDrag(e, id, list) {
   e.preventDefault();
   const me0 = list.querySelector('[data-side="' + id + '"]'); me0.classList.add('dragging');
   let target = null, after = false;
@@ -304,12 +302,12 @@ function sideDrag(e, id, list, place) {
     const r = li.getBoundingClientRect(); after = ev.clientY > r.top + r.height / 2; target = li.dataset.side;
     li.classList.add(after ? 'drop-after' : 'drop-before');
   };
-  const up = () => { removeEventListener('pointermove', move); removeEventListener('pointerup', up); removeEventListener('pointercancel', up); clear(); me0.classList.remove('dragging'); if (target) sideMove(id, place(target) + (after ? 1 : 0)); };
+  const up = () => { removeEventListener('pointermove', move); removeEventListener('pointerup', up); removeEventListener('pointercancel', up); clear(); me0.classList.remove('dragging'); if (target) sideMove(id, target, after); };
   addEventListener('pointermove', move); addEventListener('pointerup', up); addEventListener('pointercancel', up);
 }
-// pinSide puts a list or collection in the sidebar, or takes it off.
+// pinBtn puts a list or collection in the menu (under Lists), or takes it off.
 const pinned = id => sideCur().pins.some(x => x.id === id);
-const pinBtn = (id, href, title, ic) => h('button', { 'aria-pressed': String(pinned(id)), onclick: e => { const n = sideCur(), on = pinned(id); sideSave({ pins: on ? n.pins.filter(x => x.id !== id) : [...n.pins, { id, href, title, icon: ic }] }); e.currentTarget.setAttribute('aria-pressed', String(!on)); e.currentTarget.textContent = on ? 'Pin to sidebar' : 'Unpin from sidebar'; toast(on ? '“' + title + '” is off the sidebar.' : '“' + title + '” is in the sidebar. Move it with Edit sidebar.'); } }, pinned(id) ? 'Unpin from sidebar' : 'Pin to sidebar');
+const pinBtn = (id, href, title, ic) => h('button', { 'aria-pressed': String(pinned(id)), onclick: e => { const n = sideCur(), on = pinned(id); sideSave({ pins: on ? n.pins.filter(x => x.id !== id) : [...n.pins, { id, href, title, icon: ic }] }); e.currentTarget.setAttribute('aria-pressed', String(!on)); e.currentTarget.textContent = on ? 'Pin to menu' : 'Unpin from menu'; toast(on ? '“' + title + '” is off the menu.' : '“' + title + '” is in the menu, under Lists.'); } }, pinned(id) ? 'Unpin from menu' : 'Pin to menu');
 // Refresh libraries: tick one or more (remembered on this device), then Plex looks for new files in each.
 async function refreshLibraries() {
   const libs = await api('libraries'), kept = (() => { try { return JSON.parse(localStorage.refreshPicks || 'null'); } catch { return null; } })();
@@ -741,7 +739,7 @@ async function rowPanel(title, apply, hidden) {
     pick('Library', 'library', [['', 'Any library'], ...me.sections.filter(x => x.type !== 'photo').map(x => [x.id, x.title])]),
     h('h3', {}, 'Sorted by'), pick('Sorted by', 'sort', rowSortNames), h('label', { className: 'tick' }, desc, h('span', {}, 'Reverse the order')),
     h('div', { className: 'bar' }, h('button', { onclick: () => { for (const k in o) delete o[k]; d.close(); send(); } }, 'Put this row back as it was'),
-      h('button', { onclick: () => { const hp = prefs().home || {}; keep({ home: { ...hp, hidden: [...(hp.hidden || []), title] } }); d.close(); hidden(); toast('“' + title + '” is hidden. Bring it back under Customize → Home rows.'); } }, 'Hide this row')));
+      h('button', { onclick: () => { const hp = prefs().home || {}; keep({ home: { ...hp, hidden: [...(hp.hidden || []), title] } }); d.close(); hidden(); toast('“' + title + '” is hidden. Bring it back under Settings → Home rows.'); } }, 'Hide this row')));
   return d;
 }
 const pages = {
@@ -1331,6 +1329,8 @@ const pages = {
       draw(); return box;
     };
     const p = prefs(), sect = (t, ...k) => h('section', { className: 'set' }, h('h2', {}, t), ...k);
+    // What was hidden from the menu can still be opened from here, and shown again.
+    const menuHidden = () => { const box = h('div'); const draw = () => { const l = sideLayout().hidden; box.replaceChildren(...(l.length ? [h('p', { className: 'dim' }, 'Hidden from the menu:'), ...l.map(x => h('div', { className: 'plan' }, h('span'), h('a', { href: x.href }, x.name), h('button', { 'aria-label': 'Show ' + x.name + ' in the menu', onclick: () => { sideSave({ hidden: sideCur().hidden.filter(y => y !== x.id) }); draw(); } }, 'Show')))] : [])); }; draw(); return box; };
     const tick = (k, t, d) => h('label', { className: 'tick' }, h('input', { type: 'checkbox', checked: !!p[k], onchange: e => keep({ [k]: e.target.checked }) }), h('span', {}, t, h('small', { className: 'dim' }, d)));
     const tick2 = (k, t, d) => h('label', { className: 'tick' }, h('input', { type: 'checkbox', checked: p[k] !== false, onchange: e => keep({ [k]: e.target.checked }) }), h('span', {}, t, h('small', { className: 'dim' }, d)));
     const slide = (k, t, min, max, step, def, unit) => { const v = h('span', { className: 'time' }, (p[k] || def) + unit); return h('label', { className: 'slide' }, h('span', {}, t), h('input', { type: 'range', min, max, step, value: p[k] || def, oninput: e => { v.textContent = e.target.value + unit; keep({ [k]: +e.target.value }); } }), v); };
@@ -1371,7 +1371,7 @@ const pages = {
       said(zone);
       return [say, h('div', { className: 'bar' }, pick, here && here !== zone.zone && h('button', { onclick: tryIt(async e => { const btn = e.currentTarget; const d = await api('timezone', { zone: here }); btn.remove(); pick.value = here; if (pick.value !== here) pick.append(h('option', { value: here, selected: true }, here)); said(d); toast('Time zone saved.'); }) }, 'Use this device’s (' + here + ')'))];
     })();
-    return [h('h1', {}, 'Customize'), h('p', { className: 'dim' }, 'Changes save by themselves and follow you to every device.'),
+    return [h('h1', {}, 'Settings'), h('p', { className: 'dim' }, 'Changes save by themselves and follow you to every device.'),
       sect('Theme', themePart()),
       sect('Size', slide('text', 'Text', 80, 180, 5, 100, '%'), slide('posters', 'Posters', 90, 300, 10, 150, ' px')),
       sect('Language', h('p', { className: 'dim' }, 'The words on Frontarr’s own pages, on this device. Names of films and shows stay as they are.'), h('div', { className: 'bar' }, I18N.picker())),
@@ -1382,9 +1382,10 @@ const pages = {
         h('label', { className: 'slide' }, h('span', {}, 'Video quality'), pickList('Video quality', [['', 'Best'], ['1080', '1080p'], ['720', '720p'], ['480', '480p']], p.quality || '', e => keep({ quality: e.target.value })))),
       bedBox && sect('Bedtime', h('p', { className: 'dim' }, 'Children can’t play anything between these times. They get a warning 5 minutes before, then the player stops.'), bedBox),
       sect('Keyboard shortcuts', ...KEYS.section()),
-      sect('Sidebar', h('p', { className: 'dim' }, 'Arrange the sidebar on the sidebar itself: Edit sidebar is at the bottom of it.'), h('button', { onclick: () => { sideEditing = true; document.body.classList.add('menu-open'); drawTop(); scrollTo(0, 0); } }, 'Edit the sidebar now')), homeRows.length ? sect('Home rows', sorter(homeRows, 'home')) : null,
+      sect('Menu', h('p', { className: 'dim' }, 'The menu is in groups. Move an entry inside its group, hide it or rename it with Edit menu, at the bottom of the menu.'), h('div', { className: 'bar' }, h('button', { onclick: () => { sideEditing = true; document.body.classList.add('menu-open'); drawTop(); scrollTo(0, 0); } }, 'Edit the menu now')), menuHidden()), homeRows.length ? sect('Home rows', sorter(homeRows, 'home')) : null,
       plex && sect('Plex addresses', plexBox),
       me.owner && sect('BackTrackarr pairing and addresses', h('p', { className: 'dim' }, 'Pairing with BackTrackarr, and the home and away addresses the two use to reach each other, are under ', h('a', { href: '#/arr' }, 'Connections → BackTrackarr → Addresses'), '.')),
+      !me.owner && sect('Plex copy', h('p', { className: 'dim' }, 'What Frontarr has copied from Plex for you, and when it last looked.'), h('a', { className: 'btn', href: '#/copy' }, 'Open Plex copy')),
       zone && sect('Time zone', ...zoneBox),
       sect('Servers', h('p', { className: 'dim' }, 'Add servers other people share with you. Their libraries appear next to yours.'), servers),
       me.owner ? sect('Webhooks', h('p', { className: 'dim' }, 'Tell a Discord channel, ntfy, Home Assistant and others what happens here, and let Plex, Sonarr and Radarr tell Frontarr.'), h('a', { className: 'btn', href: '#/hooks' }, 'Set up webhooks')) : null,

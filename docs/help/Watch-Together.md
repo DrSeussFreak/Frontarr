@@ -41,7 +41,7 @@ The link uses the away address if the owner has set one, otherwise the home addr
 
 ### Discord status
 
-A separate extra: a line in a Discord channel saying what you are watching. It needs [BackTrackarr](BackTrackarr.md). The owner chooses the channel (on the web, under Customize), and each person turns it on for themselves. Only people who turn it on are shown. It goes away when you stop. Server routes: `GET` and `POST /api/status`.
+A separate extra: a line in a Discord channel saying what you are watching. It needs [BackTrackarr](BackTrackarr.md). The owner chooses the channel (on the web, under Settings), and each person turns it on for themselves. Only people who turn it on are shown. It goes away when you stop. Server routes: `GET` and `POST /api/status`.
 
 ## Limits
 

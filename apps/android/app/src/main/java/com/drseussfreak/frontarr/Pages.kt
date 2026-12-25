@@ -381,7 +381,11 @@ fun SettingsPage() {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { Text("Show BackTrackarr’s notices on this phone", Modifier.weight(1f)); Switch(phone, { phone = it; Api.prefs.edit().putBoolean("btNotices", it).putLong("btNoticeLast", -1).apply() }, Modifier.focusRing()) }
                 Dim("Off by default. Only new notices show, about every 15 minutes.")
             }
-            Head("Menu", pad); Dim("Arrange the menu on the menu itself: Edit menu is at the bottom of it. Long-press and drag to move, rename, hide, and add groups and dividers. It’s the same on all your devices.")
+            Head("Menu", pad); Dim("The menu is in groups. Move an entry inside its group, hide it or rename it with Edit menu, at the bottom of the menu. It’s the same on all your devices.")
+            // What was hidden from the menu can still be opened from here, and shown again.
+            val off = menuLayout(all).hidden.mapNotNull { id -> all.firstOrNull { it.id == id } }
+            if (off.isNotEmpty()) Dim("Hidden from the menu:")
+            off.forEach { p -> Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { Text(p.title, Modifier.weight(1f)); TextButton({ Keys.go = p.id }, Modifier.focusRing().semantics { contentDescription = "Open ${p.title}" }) { Text("Open") }; TextButton({ keepSide { it.put("hidden", JSONArray(hidden - p.id)) } }, Modifier.focusRing().semantics { contentDescription = "Show ${p.title} in the menu" }) { Text("Show") } } }
         }
         if (rows.isNotEmpty()) {
             item { Head("Home", pad); Dim("The rows on your Home page. Open any playlist or collection to add it here.") }

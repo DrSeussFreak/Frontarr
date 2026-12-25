@@ -76,7 +76,7 @@ Some Frontarr-only video lists (mixed, own order, Only unwatched, or with titles
 ### Limits
 
 - Up to 200 rules, and groups only a few levels deep.
-- Dates in rules use the time zone set in **Customize**.
+- Dates in rules use the time zone set in **Settings**.
 
 Routes: `GET /api/smart`, `GET /api/smart/values`, `POST /api/smart/preview`, `POST /api/lists`.
 

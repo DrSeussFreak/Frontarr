@@ -8,7 +8,7 @@ Frontarr works on its own. BackTrackarr adds more:
 
 - **For you** suggestions.
 - **Auto-delete**: files are deleted after the people you choose have watched them.
-- BackTrackarr's **History**, **Calendar** and **Year in review** inside Frontarr.
+- BackTrackarr's **History**, **Calendar** and **Year in BackTrackarr** inside Frontarr.
 - [Notices and requests](Notices-Requests-and-Notifications.md).
 - One shared set of [connections to Sonarr, Radarr and others](Connections-and-Arr-Apps.md).
 - Discord channels for [Webhooks](Webhooks.md).
@@ -99,7 +99,7 @@ Below, a list shows what is waiting to be deleted, with a date or "at the next c
 
 ## BackTrackarr's pages inside Frontarr
 
-The owner gets **History**, **Calendar** and **Year in review** in the sidebar (web, Mac, Android). They are read-only views of BackTrackarr's pages. Search boxes that only look things up work.
+The owner gets **History**, **Calendar** and **Year in BackTrackarr** in the sidebar (web, Mac, Android). They are read-only views of BackTrackarr's pages. Search boxes that only look things up work.
 
 The Calendar has **← Earlier**, **Today**, **Later →**, **Month**, **Week** and **★ Only mine**, and includes planned Plex recordings. The web draws a grid. The Mac and Android apps show a list of days that have something on them.
 

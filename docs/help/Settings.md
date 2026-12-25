@@ -10,7 +10,7 @@ There are three kinds of setting:
 - **This device:** kept only on the phone, Mac or browser you are using.
 - **Everyone:** set by the owner for the whole server.
 
-Settings save by themselves. On the web the page is called **Customize**. The Mac has a **Settings** page and a Settings window (Command-comma) with the tabs General, Home, Connection, Webhooks (owner) and Account. Android has **Settings**.
+Settings save by themselves. The page is called **Settings** in every app (the web called it **Customize** before); it is the last entry in [the menu](The-Menu.md). The Mac has a **Settings** page and a Settings window (Command-comma) with the tabs General, Home, Connection, Webhooks (owner) and Account. Android has **Settings**.
 
 ## Looks
 
@@ -55,8 +55,9 @@ See [Playing and resume](Playing-and-Resume.md) and [Music](Music.md).
 
 | Setting | What it does | Kept |
 |---|---|---|
-| Sidebar or menu | order, rename, hide, groups and dividers. Arrange it on the menu itself (**Edit sidebar**, or **Edit menu** on Android). | Yours |
-| Sidebar width, narrow or full (web) | how wide the sidebar is | This device |
+| Menu | order inside each group, rename, hide. Arrange it on the menu itself with **Edit menu**; **Settings** → **Menu** lists what is hidden. See [The menu](The-Menu.md). | Yours |
+| Folded groups of the menu | which groups are folded away | This device, for each person |
+| Menu width, icons only or full (web, Mac) | how wide the menu is | This device |
 | **Home rows** | order and show or hide the rows on Home. Web: arrows and Hide. Mac: drag and switches. Android: **Up**, **Down** and switches. | Yours |
 | **Keyboard shortcuts** (web) | change the letter keys. See [Keyboard shortcuts](Keyboard-Shortcuts.md) | Yours |
 | Library views and filters | how each library is sorted and shown | Yours |

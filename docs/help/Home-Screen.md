@@ -50,7 +50,7 @@ Choose **Not now** to hide one (for an episode, this hides the whole series). It
 
 ### Choosing, ordering and hiding rows
 
-- **Web:** open **Customize**, then **Home rows**. Use the arrows to move a row and **Hide** or **Show**. Only rows that have something in them are listed.
+- **Web:** open **Settings**, then **Home rows**. Use the arrows to move a row and **Hide** or **Show**. Only rows that have something in them are listed.
 - **Mac:** open Settings, then Home rows.
 - **Android:** open Settings, then **Home**. Use **Up**, **Down** and the switch.
 

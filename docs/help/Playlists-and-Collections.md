@@ -36,7 +36,7 @@ On a title page choose **Add to a list**. Or press **Select**, tick several, the
 - **Play all** and **Shuffle** play the whole list. Shuffle does not move your place.
 - **Only unwatched** is for lists with rules.
 - **Edit** (or **Arrange or leave out** for a smart list): drag or use the arrows, **Remove**, **Add titles**.
-- **Show on Home** puts it on your [Home screen](Home-Screen.md). On the web, **Pin to sidebar** adds it to the menu.
+- **Show on Home** puts it on your [Home screen](Home-Screen.md). On the web, **Pin to menu** adds it to the menu, under **Lists**.
 - **Rename** and **Delete**.
 
 ### Removing a list

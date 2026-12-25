@@ -714,8 +714,8 @@ struct Done: Codable { var id: Int? }
         var out = [Place(id: "home", title: "Home", icon: "house"), Place(id: "search", title: "Search", icon: "magnifyingglass")] + libs + shelf.enumerated().map { n, l in Place(id: "abs" + l.id, title: shelfNamed[n], icon: l.kind == "podcast" ? "mic" : "books.vertical") }
         if me?.live == true { out += [Place(id: "live", title: "Live TV", icon: "antenna.radiowaves.left.and.right"), Place(id: "dvr", title: "DVR", icon: "record.circle")] }
         if me?.backtrackarr == true { out.append(Place(id: "foryou", title: "For you", icon: "sparkles")) }
-        out += [Place(id: "watchlist", title: "Watchlist", icon: "bookmark"), Place(id: "smart", title: "Smart playlists", icon: "line.3.horizontal.decrease.circle"), Place(id: "fixed", title: "Playlists", icon: "list.bullet"), Place(id: "collection", title: "Collections", icon: "square.stack")]
-        if me?.owner == true && me?.backtrackarr == true { out += [Place(id: "bt/history", title: "History", icon: "clock.arrow.circlepath"), Place(id: "bt/calendar", title: "Calendar", icon: "calendar"), Place(id: "bt/year", title: "Year in review", icon: "chart.bar")] }
+        out += [Place(id: "watchlist", title: "Watchlist", icon: "bookmark"), Place(id: "smart", title: "Smart lists", icon: "line.3.horizontal.decrease.circle"), Place(id: "fixed", title: "Playlists", icon: "list.bullet"), Place(id: "collection", title: "Collections", icon: "square.stack")]
+        if me?.owner == true && me?.backtrackarr == true { out += [Place(id: "bt/history", title: "History", icon: "clock.arrow.circlepath"), Place(id: "bt/calendar", title: "Calendar", icon: "calendar"), Place(id: "bt/year", title: "Year in BackTrackarr", icon: "chart.bar")] }
         if me?.owner == true { out += [Place(id: "arr", title: "Connections", icon: "link"), Place(id: "apps", title: "Queue and calendar", icon: "tray.and.arrow.down"), Place(id: "checkup", title: "Checkup", icon: "checkmark.seal")] }
         if me?.backtrackarr == true { out.append(Place(id: "reports", title: "Reports", icon: "chart.bar.doc.horizontal")) }
         if !onCopy { out += [Place(id: "together", title: "Watch together", icon: "person.2"), Place(id: "remote", title: "Remote", icon: "av.remote")] }
@@ -726,24 +726,21 @@ struct Done: Codable { var id: Int? }
         let side = self.side
         let lists = ["smart": "line.3.horizontal.decrease.circle", "list": "list.bullet", "stack": "square.stack"]
         for p in side.pins ?? [] { if let n = Int(p.id.split(separator: ":").last ?? "") { out.append(Place(id: p.id, title: p.title, icon: lists[p.icon ?? ""] ?? "list.bullet", list: n)) } }
-        for x in side.extra ?? [] { out.append(Place(id: x.id, title: x.title ?? "", icon: "", kind: x.kind)) }
-        return out.enumerated().sorted { a, b in
-            let i = side.order?.firstIndex(of: a.element.id) ?? 999, j = side.order?.firstIndex(of: b.element.id) ?? 999
-            return (i, a.offset) < (j, b.offset)
-        }.map { var p = $0.element; if let n = side.names?[p.id], !n.isEmpty { p.title = n }; return p }
+        // In the menu's order: its groups one after the other (MenuGroups), each in the order this person chose.
+        let by = Dictionary(out.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        return sideMenu(of: out).all.compactMap { by[$0.id] }.map { var p = $0; if let n = side.names?[p.id], !n.isEmpty { p.title = n }; return p }
     }
     var side: SideOrder { get { prefs["side"]?.read(SideOrder.self) ?? SideOrder() } set { keep("side", .of(newValue)) } }
-    var places: [Place] { allPlaces.filter { $0.id == "settings" || !(side.hidden ?? []).contains($0.id) } }
-    /// What the sidebar shows: items under a folded group are left out, groups and dividers stay.
-    var shownPlaces: [Place] {
-        var closed = false
-        let shut = side.closed ?? []
-        return places.filter { p in
-            if p.kind == "divider" { closed = false; return true }
-            if p.kind == "group" { closed = shut.contains(p.id); return true }
-            return p.id == "settings" || !closed
-        }
-    }
+    var places: [Place] { let all = allPlaces, off = Set(sideMenu(of: all).hidden); return all.filter { !off.contains($0.id) } }
+    /// The menu as it is laid out for this person: top, groups, bottom and what is hidden (MenuGroups).
+    func menuEntries(_ all: [Place]) -> [MenuGroups.Entry] { all.map { MenuGroups.Entry(id: $0.id, pin: $0.list != nil, kind: $0.kind) } }
+    func sideMenu(of all: [Place]) -> MenuGroups.Layout { MenuGroups.layout(menuEntries(all), order: side.order ?? [], hidden: side.hidden ?? [], owner: me?.owner == true, shut: menuShut) }
+    var sideMenu: MenuGroups.Layout { sideMenu(of: allPlaces) }
+    /// Which groups are folded is kept on this Mac, for each person apart.
+    private var shutKey: String { "menuShut:" + (me?.name ?? "") }
+    var menuShut: [String] { _ = folds; return MenuGroups.shut(UserDefaults.standard.stringArray(forKey: shutKey)) }
+    func fold(_ group: String) { UserDefaults.standard.set(MenuGroups.folded(menuShut, group), forKey: shutKey); folds += 1 }
+    private var folds = 0
     func rowOpt(_ title: String) -> RowOpt { prefs["home"]?["rows"]?[title]?.read(RowOpt.self) ?? RowOpt() }
 
     struct Theme: Codable, Identifiable {

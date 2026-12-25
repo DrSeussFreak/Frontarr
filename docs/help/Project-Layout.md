@@ -92,6 +92,7 @@ Files ending `_test.go` are tests. See [Running the tests](Running-the-Tests.md)
 | `app.js` | The main app: pages, sidebar, player, settings. |
 | `player.js` | Subtitles, scrubbing pictures, sound, lyrics. |
 | `keys.js` | Keyboard and game controller keys. |
+| `menu.js` | The menu’s groups: which entry is in which group, and what a saved order or a hidden entry does. |
 | `lock.js` | The lock. |
 | `theme.js`, `themes.json` | Themes. |
 | `i18n.js`, `lang/es.json` | Translation; the Spanish dictionary. |
@@ -143,10 +144,10 @@ Unit tests are in `app/src/test/`.
 | Path | What it is |
 |---|---|
 | `apps/logo.png`, `apps/banner.png` | Icon and TV banner used by the builds. |
-| `apps/mac/` | `build.sh`, `check-kept.sh`, `check-autodelete.sh`, `check-names.sh`, `check-whatsnew.sh`, `lang.py`. |
+| `apps/mac/` | `build.sh`, `check-kept.sh`, `check-autodelete.sh`, `check-names.sh`, `check-menu.sh`, `check-whatsnew.sh`, `lang.py`. |
 | `deploy/portainer/stack.yml` | Portainer stack. |
 | `deploy/swag/frontarr.subdomain.conf.sample` | SWAG proxy setting. |
-| `tests/keys_test.js`, `tests/player_test.js` | Web tests. |
+| `tests/keys_test.js`, `tests/player_test.js`, `tests/menu_test.js` | Web tests. |
 | `Dockerfile`, `docker-compose.yml`, `docker-compose.build.yml` | The server image and how to run it. |
 
 ## See also

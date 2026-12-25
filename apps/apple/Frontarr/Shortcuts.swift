@@ -103,7 +103,7 @@ struct TitleQuery: EntityStringQuery {
 enum PageChoice: String, AppEnum {
     case home, live, dvr, watchlist, smart, fixed, collection, downloads, settings
     static let typeDisplayRepresentation: TypeDisplayRepresentation = "Page"
-    static let caseDisplayRepresentations: [PageChoice: DisplayRepresentation] = [.home: "Home", .live: "Live TV", .dvr: "Recordings", .watchlist: "Watchlist", .smart: "Smart playlists", .fixed: "Playlists", .collection: "Collections", .downloads: "Downloads", .settings: "Settings"]
+    static let caseDisplayRepresentations: [PageChoice: DisplayRepresentation] = [.home: "Home", .live: "Live TV", .dvr: "Recordings", .watchlist: "Watchlist", .smart: "Smart lists", .fixed: "Playlists", .collection: "Collections", .downloads: "Downloads", .settings: "Settings"]
 }
 
 // ---- what can be asked for ----
