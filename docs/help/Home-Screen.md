@@ -53,11 +53,11 @@ Choose **Not now** to hide one (for an episode, this hides the whole series). It
 
 - **Web:** open **Settings**, then **Home rows**. Use the arrows to move a row and **Hide** or **Show**. Only rows that have something in them are listed.
 - **Mac:** press **Change** on a row on Home and choose **Move this row up** or **Move this row down** (from 0.2.32). Or open Settings, then **Home rows** (under **Menu**): use the arrows beside a row or drag it, and the switch to show or hide it. Every row Home has is listed, new ones too. A row that is empty today keeps its place for when it is back.
-- **Android:** open Settings, then **Home**. Use **Up**, **Down** and the switch.
+- **Android:** press **Change** on a row on Home (on a TV, long press a poster and choose **Change this row**) and choose **Move this row up** or **Move this row down** (from 0.2.67). Or open Settings, then **Home**: use **Up**, **Down** and the switch.
 
 ### Changing one row
 
-Press **Change** on the row. On the Mac the same menu also moves the row up or down on Home. On a TV, long press a poster and choose **Change this row**.
+Press **Change** on the row. On the Mac and Android the same menu also moves the row up or down on Home. On a TV, long press a poster and choose **Change this row**.
 
 | Setting | Choices |
 | --- | --- |

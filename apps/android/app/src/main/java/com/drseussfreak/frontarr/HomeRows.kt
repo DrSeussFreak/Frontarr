@@ -31,6 +31,8 @@ import org.json.JSONObject
 val rowSizes = listOf(Triple("s", "Small", .7f), Triple("m", "Medium", 1f), Triple("l", "Large", 1.4f), Triple("xl", "Very large", 1.9f))
 val rowSorts = listOf("" to "As it comes", "added" to "Newest added", "title" to "Title", "year" to "Year", "released" to "Release date", "audienceRating" to "Rating", "lastWatched" to "Last watched", "runtime" to "Length")
 private var genreCache: List<String>? = null
+/** Every row the server sent for Home, so a row can be moved among them from its own Change sheet. */
+var homeTitles: List<String> = listOf()
 
 fun rowOpt(title: String): JSONObject = Api.settings.optJSONObject("home")?.optJSONObject("rows")?.optJSONObject(title) ?: JSONObject()
 
@@ -96,6 +98,14 @@ private fun RowChoices(title: String, close: () -> Unit, got: (JSONObject?) -> U
             Text("Sorted by", fontWeight = FontWeight.Bold)
             Choice("", rowSorts, o.s("sort"), show = true) { v -> apply { it.put("sort", v) } }
             Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(o.optBoolean("desc"), { on -> apply { it.put("desc", on) } }, Modifier.focusRing()); Text("Reverse the order") }
+            // Where it sits on Home: one place at a time, past the hidden rows. The sheet stays open for the next step.
+            val home = Api.settings.optJSONObject("home") ?: JSONObject()
+            fun to(by: Int) = HomeOrder.moved(homeTitles, home.strings("order"), title, by, home.strings("hidden"))
+            fun move(by: Int) { to(by)?.let { Api.keep("home", home.copy().put("order", JSONArray(it))) } }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton({ move(-1) }, Modifier.focusRing(), enabled = to(-1) != null) { Text("Move this row up") }
+                OutlinedButton({ move(1) }, Modifier.focusRing(), enabled = to(1) != null) { Text("Move this row down") }
+            }
             OutlinedButton({ apply { n -> n.keys().asSequence().toList().forEach { n.remove(it) } }; close() }, Modifier.focusRing()) { Text("Put this row back as it was") }
             OutlinedButton({
                 val h = (Api.settings.optJSONObject("home") ?: JSONObject()).copy()

@@ -34,10 +34,10 @@ import androidx.compose.ui.unit.dp
  * web/lang, like every other sentence on screen.
  */
 object WhatsNew {
-    const val VERSION = "0.2.66"
+    const val VERSION = "0.2.67"
     val ITEMS = listOf(
-        "The clean-up reaches the rest of the app: the same words on an empty Home, Lists and Downloads page in every Frontarr app.",
-        "In a library, the second sort and Manage library are under More on the web too.",
+        "A row on Home moves from the row itself: press Change, then Move this row up or Move this row down.",
+        "A row that is empty today keeps its place in your order for when it is back.",
     )
 
     enum class After { SHOW, QUIET, FRESH }

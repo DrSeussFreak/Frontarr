@@ -106,7 +106,9 @@ fun Shelf(title: String, cards: List<Card>) = CompositionLocalProvider(LocalRow 
 @Composable
 fun HomePage() = Loading("home" to Live.home, { Api.get("home") }) { h ->
     val o = Api.settings.optJSONObject("home") ?: JSONObject(); val order = o.strings("order"); val hide = o.strings("hidden")
-    val rows = h.list("rows").filter { it.s("title") !in hide }.sortedBy { r -> order.indexOf(r.s("title")).let { if (it < 0) 999 else it } }
+    val all = h.list("rows"); val by = all.associateBy { it.s("title") }
+    homeTitles = all.map { it.s("title") }
+    val rows = HomeOrder.shown(homeTitles, order, hide).mapNotNull { by[it] }
     if (rows.isEmpty()) Empty("Nothing here yet. Frontarr is still copying your library from Plex.")
     else LazyColumn(Modifier.fillMaxSize()) { items(rows, key = { it.s("title") }) { HomeShelf(it) } }
 }
@@ -346,7 +348,8 @@ private fun ArrForm(a: JSONObject, close: () -> Unit) {
 /** Things to move up and down and to show or hide: the menu, and the rows on Home. */
 private fun LazyListScope.arranger(setting: String, all: List<Pair<String, String>>, hidden: List<String>, always: Set<String> = setOf()) = itemsIndexed(all, key = { _, p -> setting + p.first }) { i, (id, title) ->
     fun keep(f: (JSONObject) -> Unit) = Api.keep(setting, (Api.settings.optJSONObject(setting) ?: JSONObject()).copy().also(f))
-    fun move(n: Int) = keep { val ids = all.map { it.first }.toMutableList(); ids.add(i + n, ids.removeAt(i)); it.put("order", JSONArray(ids)) }
+    // Home's rows keep the place of a row that is empty today (HomeOrder); the menu saves the list as it stands.
+    fun move(n: Int) = keep { val ids = all.map { p -> p.first }; it.put("order", JSONArray((if (setting == "home") HomeOrder.moved(ids, it.strings("order"), id, n) else null) ?: ids.toMutableList().also { l -> l.add(i + n, l.removeAt(i)) })) }
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text(title, Modifier.weight(1f))
         TextButton({ move(-1) }, Modifier.focusRing().semantics { contentDescription = "Move $title up" }, enabled = i > 0) { Text("Up") }
@@ -363,7 +366,7 @@ fun SettingsPage() {
     val home = st.optJSONObject("home") ?: JSONObject(); val homeOrder = home.strings("order")
     var titles by remember { mutableStateOf<List<String>>(listOf()) }
     LaunchedEffect(Unit) { runCatching { titles = Api.get("home").list("rows").map { it.s("title") } } }
-    val rows = titles.sortedBy { homeOrder.indexOf(it).let { n -> if (n < 0) 999 else n } }.map { it to it }
+    val rows = HomeOrder.arranged(titles, homeOrder).map { it to it }
     val all = allPlaces(); val hidden = (st.optJSONObject("side") ?: JSONObject()).strings("hidden")
     val owner = Api.me?.optBoolean("owner") == true
     LazyColumn(Modifier.widthIn(max = 720.dp), contentPadding = PaddingValues(16.dp)) {
@@ -399,7 +402,7 @@ fun SettingsPage() {
             off.forEach { p -> Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { Text(p.title, Modifier.weight(1f)); TextButton({ Keys.go = p.id }, Modifier.focusRing().semantics { contentDescription = "Open ${p.title}" }) { Text("Open") }; TextButton({ keepSide { it.put("hidden", JSONArray(hidden - p.id)) } }, Modifier.focusRing().semantics { contentDescription = "Show ${p.title} in the menu" }) { Text("Show") } } }
         }
         if (rows.isNotEmpty()) {
-            item { Head("Home", pad); Dim("The rows on your Home page. Open any playlist or collection to add it here.") }
+            item { Head("Home", pad); Dim("The rows on your Home page. A row on Home also has Move this row up and Move this row down under Change. Open any playlist or collection to add it here.") }
             arranger("home", rows, home.strings("hidden"))
         }
         item {
