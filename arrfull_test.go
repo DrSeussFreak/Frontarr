@@ -216,13 +216,43 @@ func TestBazarrFilmAndBooks(t *testing.T) {
 			t.Errorf("%d: %v, want %v", i, got, c.want)
 		}
 	}
-	if timeLeft("00:00:00") != "" || timeLeft("00:10:00") != "00:10:00" {
-		t.Error("the time left is wrong")
-	}
 	if k := arrKindsFor("artist", true); len(k) != 1 || k[0] != "readarr" {
 		t.Errorf("an author goes to %v", k)
 	}
 	if k := arrKindsFor("album", false); len(k) != 1 || k[0] != "lidarr" {
 		t.Errorf("an album goes to %v", k)
+	}
+}
+
+// The queue never says "00:00:00 left": a time when the app has one, else
+// nothing beside the status.
+func TestTimeLeft(t *testing.T) {
+	queue := func(rec string) jmap {
+		var r jmap
+		if err := json.Unmarshal([]byte(rec), &r); err != nil {
+			t.Fatal(err)
+		}
+		return r
+	}
+	for _, c := range []struct{ what, rec, want string }{
+		{"a real time", `{"status":"downloading","timeleft":"00:10:00"}`, "00:10:00"},
+		{"zeros while downloading", `{"status":"downloading","timeleft":"00:00:00"}`, ""},
+		{"zeros when completed", `{"status":"completed","timeleft":"00:00:00"}`, ""},
+		{"empty", `{"status":"queued","timeleft":""}`, ""},
+		{"missing", `{"status":"queued"}`, ""},
+		{"nothing given", `{"status":"warning","timeleft":null}`, ""},
+		{"over a day", `{"status":"downloading","timeleft":"1.02:03:04"}`, "1d 02:03:04"},
+		{"zero days", `{"status":"downloading","timeleft":"0.02:03:04"}`, "02:03:04"},
+		{"zeros with days", `{"status":"paused","timeleft":"0.00:00:00"}`, ""},
+		{"parts of a second", `{"status":"downloading","timeleft":"00:04:00.5000000"}`, "00:04:00"},
+		{"under a second", `{"status":"downloading","timeleft":"00:00:00.5000000"}`, ""},
+		{"already past", `{"status":"downloading","timeleft":"-00:00:05"}`, ""},
+	} {
+		if got := timeLeft(jstr(queue(c.rec), "timeleft")); got != c.want {
+			t.Errorf("%s: %q, want %q", c.what, got, c.want)
+		}
+		if got := timeLeft(jstr(queue(c.rec), "timeleft")) + " left"; strings.HasPrefix(got, "00:00:00") {
+			t.Errorf("%s: the queue would say %q", c.what, got)
+		}
 	}
 }

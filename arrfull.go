@@ -766,10 +766,24 @@ func (a *app) arrDo(c *call) (any, error) {
 	return nil, bad("Frontarr doesn't know that action.")
 }
 
-// timeLeft drops the zeros an app gives for a download that is already done.
+// timeLeft is how long a download still needs, for "… left" in the queue. An
+// app gives zeros (or nothing) when the download is done, and also while it is
+// stalled, waiting or has no estimate yet: those are all "", so no queue ever
+// says "00:00:00 left"; the status beside it says which it is. Past a day an
+// app writes "1.02:03:04", shown as "1d 02:03:04".
 func timeLeft(s string) string {
-	if strings.Trim(s, "0:.") == "" {
+	s = strings.TrimSpace(s)
+	if i := strings.LastIndex(s, "."); i > strings.LastIndex(s, ":") {
+		s = s[:i] // parts of a second
+	}
+	if strings.HasPrefix(s, "-") || strings.Trim(s, "0:.") == "" {
 		return ""
+	}
+	if d, rest, ok := strings.Cut(s, "."); ok {
+		if d = strings.TrimLeft(d, "0"); d == "" {
+			return rest
+		}
+		return d + "d " + rest
 	}
 	return s
 }
