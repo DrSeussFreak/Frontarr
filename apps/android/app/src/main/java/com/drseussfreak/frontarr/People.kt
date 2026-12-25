@@ -65,7 +65,7 @@ fun WhoList(home: Boolean = true, others: Boolean = false, done: (Boolean) -> Un
                 // What the person leaving listened to and watched is theirs: sent before the other one takes over.
                 if (!p.pin || pin.isNotEmpty()) { Sound.stop(); runCatching { Downloads.send() } }
                 val r = if (p.uuid.isNotEmpty()) Api.post("people/switch", "uuid" to p.uuid, "pin" to pin) else Api.post("accounts/switch", "id" to p.id, "pin" to pin)
-                if (r.optBoolean("pin")) { asking = p; note = "" } else { Sound.stop(); Api.opened = true; reload(); Api.changes++; done(true) }
+                if (r.optBoolean("pin")) { asking = p; note = "" } else { Sound.stop(); Downloads.leaving(); Api.opened = true; reload(); Api.changes++; done(true) }
             } catch (e: CancellationException) { throw e } catch (e: Exception) { note = e.message ?: "That didn’t work."; pin = "" }
         }
     }

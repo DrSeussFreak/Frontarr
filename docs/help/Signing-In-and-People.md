@@ -64,6 +64,7 @@ What a person may see is decided in Plex, and Frontarr keeps to it. This matters
 - **Ratings and labels.** If Plex limits a person by rating (nothing rated R or TV-MA, say) or by label, the same titles are kept from them in Frontarr.
 - **Everywhere.** A title Plex doesn't give a person is not in their Home rows, lists, search, filters, counts, notifications, Your year or downloads. Its poster is not handed to them, and opening it, playing it or casting it is refused.
 - **Nothing shared.** A person with no libraries shared sees no titles at all.
+- **Downloads on a shared device.** In the Mac and Android apps a download belongs to the person who made it (from Mac 0.2.33 and Android 0.2.68). Someone else who is switched in does not see it and cannot play it, with or without a connection. See [Downloads and offline play](Downloads-and-Offline-Play.md).
 - **Taken out of the Plex Home.** When Plex stops accepting a person, their copy here is emptied at the next look.
 
 How soon a change you make in Plex shows in Frontarr:
@@ -106,6 +107,8 @@ Choose **Sign out …** in **Accounts** (or **Sign out** in settings or on the *
 - Frontarr asks Plex whether the account has a PIN. If Plex can't be asked, only an account already known to have no PIN can be switched to.
 - Five wrong Plex PINs in five minutes: **Too many wrong PINs. Wait five minutes.**
 - The Android app stops the music and sends waiting download progress before switching.
+- In the Mac and Android apps, the downloads shown change with the person. The files of the person who left stay on the device for when they are back, and a download of theirs that was running waits until then.
+- The device's own copy for reading offline is emptied when another person signs in, and filled again for them.
 
 ### Server routes
 

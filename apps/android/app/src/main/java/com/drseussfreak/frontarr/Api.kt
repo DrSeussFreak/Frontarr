@@ -406,6 +406,7 @@ object Api {
             if (m.optBoolean("signedIn") && !m.optBoolean("locked")) menu = runCatching { get("smart") }.getOrDefault(JSONObject())
             device = runCatching { get("accounts") }.getOrDefault(JSONObject()) // nothing from a server from before accounts
             me = m
+            if (Downloads.opened) Downloads.signedIn(m) // whose downloads show, before anything of theirs is sent
             if (m.optBoolean("backtrackarr")) { Center.refresh(); Shelf.refresh() } else { Center.info = JSONObject(); Shelf.libraries = listOf() }
     }
     /** Runs something and says what went wrong, if anything did. */

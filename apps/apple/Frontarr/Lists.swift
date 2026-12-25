@@ -813,6 +813,7 @@ struct WhoGrid: View {
             if let u = p.uuid { a = try await model.post("people/switch", ByUUID(uuid: u, pin: pin)) } else { a = try await model.post("accounts/switch", ByID(id: p.id, pin: pin)) }
             if a.pin == true { asking = p; note = ""; return }
             model.sound.stop()
+            Downloads.shared.leaving()
             model.opened = true
             await model.load()
             model.changes += 1

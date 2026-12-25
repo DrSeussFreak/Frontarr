@@ -34,10 +34,11 @@ import androidx.compose.ui.unit.dp
  * web/lang, like every other sentence on screen.
  */
 object WhatsNew {
-    const val VERSION = "0.2.67"
+    const val VERSION = "0.2.68"
     val ITEMS = listOf(
-        "A row on Home moves from the row itself: press Change, then Move this row up or Move this row down.",
-        "A row that is empty today keeps its place in your order for when it is back.",
+        "Downloads belong to the person who made them: on a phone several people use, each person sees and plays only their own.",
+        "Downloads made before this update now belong to whoever was signed in when it first opened.",
+        "Other people’s downloads stay on this phone and are back when that person signs in. Downloads says how much room they take.",
     )
 
     enum class After { SHOW, QUIET, FRESH }

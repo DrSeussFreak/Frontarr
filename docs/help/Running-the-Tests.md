@@ -66,6 +66,7 @@ The first checks keyboard and game controller keys. The second checks subtitle a
 ```
 apps/mac/check-whatsnew.sh
 apps/mac/check-kept.sh
+apps/mac/check-downloads.sh
 apps/mac/check-autodelete.sh
 apps/mac/check-names.sh
 apps/mac/check-menu.sh
@@ -95,6 +96,7 @@ The copy is made again on each build, so it holds your latest code only after a 
 | Test | Covers |
 |---|---|
 | `KeptTest` | The phone's own copy and changes made offline. |
+| `DownloadsTest` | Downloads belong to the person who made them. |
 | `KeysTest` | Remote, controller and keyboard keys. |
 | `LiveTest` | Reading live update messages. |
 | `TvRowsTest` | The rows on the TV's home screen. |
@@ -137,7 +139,7 @@ When the server changes, GitHub runs `go vet`, `go test ./...`, and then starts 
 
 - `*_test.go`
 - `tests/`
-- `apps/mac/check-kept.sh`, `check-autodelete.sh`, `check-names.sh`, `check-menu.sh`, `check-home.sh`, `check-daytext.sh`, `check-whatsnew.sh`
+- `apps/mac/check-kept.sh`, `check-downloads.sh`, `check-autodelete.sh`, `check-names.sh`, `check-menu.sh`, `check-home.sh`, `check-daytext.sh`, `check-whatsnew.sh`
 - `apps/android/app/src/test/`
 - `.github/workflows/image.yml`
 

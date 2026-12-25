@@ -658,6 +658,7 @@ struct Done: Codable { var id: Int? }
             // It opened by itself, with what was given while the server was away: now it says everything.
             if m.locked == true, !Lock.shared.shut { m = try await send("GET", "me", [:], nil as Int?, direct: true) }
             me = m
+            Downloads.shared.signedIn(m) // whose downloads show, before anything of theirs is sent
             // Signed out here: what the Mac kept for reading is forgotten too.
             if !m.signedIn, m.locked != true { let k = kept; Task.detached { k?.wipe() } }
             if m.signedIn { Servers.shared.note(home, away, m.server) }

@@ -72,6 +72,7 @@ The first run makes a signing key in `~/.frontarr-signing`. **Back that folder u
 1. Checks that `OUT` ends in `/Frontarr.app`.
 2. Runs `check-whatsnew.sh`: the build stops if the What's new card is for a different version than the app.
 3. Runs `check-kept.sh`: tries the Mac's own offline copy with made-up data.
+   Then `check-downloads.sh`: tries whose a download is (each person only their own, older downloads to whoever is signed in, once).
    Then `check-autodelete.sh`: tries what the auto-delete box counts as not saved, and what it says after a save.
    Then `check-names.sh`: tries what an Audiobookshelf library is called beside the Plex libraries.
    Then `check-menu.sh`: tries the menu’s groups (every entry in one group, an old saved order keeps everything, owner-only entries stay owner-only).
@@ -124,7 +125,7 @@ Script variables: `ANDROID_HOME` (default `~/Library/Android/sdk`), `KEYS` (defa
 ## Where it is in the code
 
 - `go.mod`, `Dockerfile`, `docker-compose.build.yml`
-- `apps/mac/build.sh`, `check-kept.sh`, `check-autodelete.sh`, `check-names.sh`, `check-menu.sh`, `check-home.sh`, `check-daytext.sh`, `check-whatsnew.sh`, `lang.py`
+- `apps/mac/build.sh`, `check-kept.sh`, `check-downloads.sh`, `check-autodelete.sh`, `check-names.sh`, `check-menu.sh`, `check-home.sh`, `check-daytext.sh`, `check-whatsnew.sh`, `lang.py`
 - `apps/android/build.sh`, `build.gradle.kts`, `app/build.gradle.kts`, `settings.gradle.kts`
 
 ## See also

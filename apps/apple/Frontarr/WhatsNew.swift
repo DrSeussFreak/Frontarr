@@ -9,11 +9,11 @@ import Foundation
 // web/lang, like every other sentence on screen.
 
 enum WhatsNew {
-    static let version = "0.2.32"
+    static let version = "0.2.33"
     static let items = [
-        "A row on Home moves from the row itself: press Change, then Move this row up or Move this row down.",
-        "Settings has arrows beside every row on Home, under Home rows, as well as dragging.",
-        "A row that is empty today keeps its place in your order for when it is back.",
+        "Downloads belong to the person who made them: on a Mac several people use, each person sees and plays only their own.",
+        "Downloads made before this update now belong to whoever was signed in when it first opened.",
+        "Other people’s downloads stay on this Mac and are back when that person signs in. Downloads says how much room they take.",
     ]
 
     enum After { case show, quiet, fresh }

@@ -50,7 +50,32 @@ import java.io.File
  * background. (Android's download manager can't reach a server on the home
  * network, so it isn't used.) Where it was left, and whether it was watched, is kept here
  * and sent to Plex once there is a connection again.
+ *
+ * A download belongs to the person who made it ("owner": the account's name and
+ * the server, as the phone's own copy has it). Everything here that lists, plays,
+ * marks or reports downloads covers the signed-in person's own only. Another
+ * person's files stay where they are, untouched, for when that person is back.
  */
+
+/** Which person's downloads show now. Signed out: nobody's. Locked: still theirs, when it is the same person. */
+fun downloadsPerson(now: String, me: JSONObject): String = when {
+    !me.optBoolean("signedIn") -> ""
+    me.optBoolean("locked") -> if (now.substringBefore('\n') == me.s("name")) now else ""
+    me.s("name").isEmpty() -> now
+    else -> keptWho(me)
+}
+fun downloadOwner(d: JSONObject) = d.s("owner")
+/** This person's downloads, by Plex key. Nobody signed in has none. */
+fun downloadsOf(all: List<JSONObject>, person: String): Map<String, JSONObject> = if (person.isEmpty()) mapOf() else all.filter { downloadOwner(it) == person }.associateBy { it.s("key") }
+/** Downloads from before they had an owner go to this person, once: after it none is left without. */
+fun downloadsClaimed(all: List<JSONObject>, person: String): List<JSONObject> = if (person.isEmpty() || all.none { downloadOwner(it).isEmpty() }) all else all.map { if (downloadOwner(it).isEmpty()) it.copy().put("owner", person) else it }
+/** The list with this person's downloads replaced by these; everyone else's as they were. */
+fun downloadsWith(all: List<JSONObject>, person: String, theirs: Collection<JSONObject>): List<JSONObject> = all.filter { downloadOwner(it) != person } + theirs
+/** A folder name for a person's files that tells nothing about them. */
+fun downloadsTag(person: String): String = java.security.MessageDigest.getInstance("SHA-256").digest(person.toByteArray()).take(8).joinToString("") { "%02x".format(it) }
+/** Bytes taken by complete downloads that aren't this person's. */
+fun downloadsOthers(all: List<JSONObject>, person: String): Long = all.filter { downloadOwner(it) != person && it.optBoolean("done") }.sumOf { it.optLong("size") }
+
 object Downloads {
     private lateinit var app: Context
     private val list get() = File(app.filesDir, "downloads.json")
@@ -59,15 +84,52 @@ object Downloads {
     private val folder get() = File(app.filesDir, "downloads").apply { mkdirs() }
     private val sending = Mutex()
 
-    /** Each download, by its Plex key. */
+    /** Every download on this phone, whoever made it. Never shown: [items] is what the pages read. */
+    private var all by mutableStateOf<List<JSONObject>>(listOf())
+    /** Whose downloads show: the person signed in, or the last one while the server can't be reached. */
+    var person by mutableStateOf("")
+        private set
+    /** The signed-in person's downloads, by Plex key. */
     var items by mutableStateOf<Map<String, JSONObject>>(mapOf())
         private set
+    /** Set while one person is leaving and the next isn't known yet: nothing shows and nothing is sent. */
+    private var between = false
+
+    /** The server said who is signed in. Their downloads show; anyone else's wait on the phone, untouched. */
+    fun signedIn(me: JSONObject) { val was = between; between = false; be(downloadsPerson(person, me)); if (was && !me.optBoolean("locked")) go() }
+    /** Someone is switching or signing out: nobody's downloads until the server says who it is now. */
+    fun leaving() { between = true; items = mapOf() }
+    private fun be(who: String) {
+        val changed = who != person
+        if (changed) { person = who; Api.prefs.edit().putString("downloadsPerson", who).apply() }
+        val claimed = downloadsClaimed(all, who)
+        if (claimed !== all) { all = claimed; write() }
+        items = downloadsOf(all, who)
+        if (changed) { progress = mapOf(); speed = mapOf(); since.clear(); Tracked.person(who); go() }
+    }
+    /** Someone is signed in and known: there is a list to report and to add to. */
+    val settled get() = !between && person.isNotEmpty()
+    /** This very download is still the signed-in person's (not deleted, and nobody else has taken over). */
+    fun still(d: JSONObject) = !between && items[d.s("key")]?.let { downloadOwner(it) == downloadOwner(d) } == true
+    /** It is still on the phone, though perhaps not this person's to see now. */
+    fun kept(d: JSONObject) = all.any { it.s("key") == d.s("key") && downloadOwner(it) == downloadOwner(d) }
+    /** What other people's finished downloads take on this phone. */
+    fun others() = downloadsOthers(all, person)
+    /** The owner clears away what others left here, such as after a person or the server was renamed. */
+    fun deleteOthers() {
+        all.filter { downloadOwner(it) != person }.forEach { File(it.s("file")).delete(); File(it.s("file") + ".part").delete(); File(it.s("poster")).delete() }
+        all = all.filter { downloadOwner(it) == person }; write()
+    }
 
     val opened get() = ::app.isInitialized
     fun context(): Context = app
     fun open(c: Context) {
         app = c.applicationContext
-        items = runCatching { JSONArray(list.readText()).objects().associateBy { it.s("key") } }.getOrDefault(mapOf())
+        all = runCatching { JSONArray(list.readText()).objects() }.getOrDefault(listOf())
+        // The last person known, so their downloads show with no connection too. Before downloads had owners: whose copy the phone kept.
+        person = Api.prefs.getString("downloadsPerson", null) ?: Kept.who
+        be(person)
+        Tracked.person(person)
         quality = Api.prefs.getString("downloadQuality", "auto") ?: "auto"
         go()
         Tracked.start()
@@ -99,8 +161,13 @@ object Downloads {
     private fun save(m: Map<String, JSONObject>, track: Boolean = true) {
         // A download started, ended or went: the server hears soon.
         if (track && (m.keys != items.keys || m.values.zip(items.values).any { (a, b) -> a.optBoolean("done") != b.optBoolean("done") || a.optBoolean("failed") != b.optBoolean("failed") })) Tracked.soon()
+        if (person.isEmpty() || between) return // nobody is signed in: nothing of anyone's changes
+        all = downloadsWith(all, person, m.values)
         items = m
-        val text = JSONArray(m.values.map { it }).toString()
+        write()
+    }
+    private fun write() {
+        val text = JSONArray(all).toString()
         runCatching { File(app.filesDir, "downloads.json.new").apply { writeText(text) }.renameTo(list) }
     }
     private fun change(key: String, f: (JSONObject) -> Unit) { val d = items[key]?.copy() ?: return; f(d); save(items + (key to d)) }
@@ -145,18 +212,21 @@ object Downloads {
             throw Failure("To download “${c.title}”, update Frontarr on the server first.")
         }
         val kind = path.substringBefore('?').substringAfterLast('/').substringAfterLast('.', "mkv").lowercase().takeIf { it.length in 2..4 && it.all(Char::isLetterOrDigit) } ?: "mkv"
-        val file = File(folder, "${c.key}.$kind")
+        // Each person's files in a folder of their own: two people can keep the same film.
+        val mine = person; if (mine.isEmpty() || between) throw Failure("Sign in to download.")
+        val file = File(File(folder, downloadsTag(mine)).apply { mkdirs() }, "${c.key}.$kind")
         file.delete()
         val name = if (c.type == "episode") "${c.show} · ${c.number} · ${c.title}" else c.title
         // The poster, so the Downloads page looks right with no connection.
-        val poster = File(posters, c.key + ".jpg")
+        val poster = File(File(posters, downloadsTag(mine)).apply { mkdirs() }, c.key + ".jpg")
         withContext(Dispatchers.IO) {
             runCatching { Api.image(c.picture)?.let { u -> Api.http.newCall(Request.Builder().url(u).build()).execute().use { r -> if (r.isSuccessful) poster.outputStream().use { o -> r.body!!.byteStream().copyTo(o) } } } }
         }
         i.remove("url"); i.remove("offset"); i.remove("next")
         val d = obj("key" to c.key, "type" to c.type, "title" to c.title, "show" to c.show, "showKey" to c.showKey, "season" to c.season, "episode" to c.episode, "year" to c.year,
             "duration" to (c.duration.takeIf { it > 0 } ?: i.optLong("duration")), "summary" to summary, "poster" to poster.path, "file" to file.path, "path" to path, "name" to name, "done" to false, "converted" to i.optBoolean("converted"), "asked" to quality, "expect" to i.optLong("size"),
-            "position" to c.offset, "watched" to c.watched, "pending" to false, "info" to i, "added" to System.currentTimeMillis())
+            "position" to c.offset, "watched" to c.watched, "pending" to false, "info" to i, "added" to System.currentTimeMillis(), "owner" to mine)
+        if (person != mine || between) return // someone else took over while the server was asked
         save(items + (c.key to d))
         go()
     }
@@ -181,7 +251,8 @@ object Downloads {
     /** quiet: the server asked for it, and hears it's gone straight away. */
     fun delete(key: String, quiet: Boolean = false) {
         val d = items[key] ?: return
-        File(d.s("file")).delete(); File(d.s("poster")).delete()
+        if (!settled) return
+        File(d.s("file")).delete(); File(d.s("file") + ".part").delete(); File(d.s("poster")).delete()
         // What was watched still reaches Plex.
         if (d.optBoolean("pending")) Api.scope.launch { sendOne(d) }
         save(items - key, track = !quiet)
@@ -297,11 +368,12 @@ fun DownloadsPage(offline: Boolean = false) {
     var removing by remember { mutableStateOf<JSONObject?>(null) }
     LaunchedEffect(Unit) { Downloads.send(); while (true) { Downloads.check(); delay(1000) } }
     val all = Downloads.items.values.sortedWith(compareBy({ it.s("show").ifEmpty { it.s("title") }.lowercase() }, { it.optInt("season") }, { it.optInt("episode") }))
-    if (all.isEmpty()) return Column(Modifier.fillMaxSize().padding(16.dp)) { TrackedNotes(); QualityLink(); Empty("Nothing is downloaded yet.\n\nOpen a film or an episode and choose Download to watch it with no connection.") }
+    if (all.isEmpty()) return Column(Modifier.fillMaxSize().padding(16.dp)) { TrackedNotes(); QualityLink(); OthersNote(); Empty("Nothing is downloaded yet.\n\nOpen a film or an episode and choose Download to watch it with no connection.") }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         item { Dim((if (offline) "You’re offline, so only downloads can be played.\n" else "") + "Downloads use ${bytes(context, Downloads.used())} · ${bytes(context, Downloads.free())} free on this phone", Modifier.padding(4.dp, 4.dp, 4.dp, 10.dp)) }
         item { TrackedNotes() }
         item { QualityLink() }
+        item { OthersNote() }
         items(all, key = { it.s("key") }) { d ->
             val key = d.s("key"); val done = d.optBoolean("done"); val failed = d.optBoolean("failed"); val c = d.kept(); val p = Downloads.progress[key]
             Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
@@ -330,6 +402,19 @@ fun DownloadsPage(offline: Boolean = false) {
     }
     removing?.let { d -> AlertDialog({ removing = null }, { TextButton({ removing = null; Downloads.delete(d.s("key")) }, Modifier.focusRing()) { Text("Delete") } },
         dismissButton = { TextButton({ removing = null }, Modifier.focusRing()) { Text("Keep it") } }, text = { Text("Delete the download of “${d.s("title")}” from this phone? It stays in Plex.") }) }
+}
+
+/** Other people's downloads are never listed, only that they take room. The owner can clear them away. */
+@Composable
+fun OthersNote() {
+    val n = Downloads.others(); if (n <= 0) return
+    val context = LocalContext.current; var asking by remember { mutableStateOf(false) }
+    Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Dim("Other people’s downloads on this phone use ${bytes(context, n)}. They show when that person is signed in.", Modifier.weight(1f), lines = 3)
+        if (Api.me?.optBoolean("owner") == true && !Api.onCopy) TextButton({ asking = true }, Modifier.focusRing()) { Text("Delete them") }
+    }
+    if (asking) AlertDialog({ asking = false }, { TextButton({ asking = false; Downloads.deleteOthers() }, Modifier.focusRing()) { Text("Delete") } },
+        dismissButton = { TextButton({ asking = false }, Modifier.focusRing()) { Text("Keep them") } }, text = { Text("Delete every download on this phone that other people made? They stay in Plex.") })
 }
 
 /** Downloads the owner removed from this phone, and downloads turned off. */
@@ -434,7 +519,7 @@ class Fetcher : Service() {
             val ok = try { fetch(d); true } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Failure) { if (e.locked) Downloads.held = true; why = e.message ?: ""; false } catch (e: Exception) {
                 why = "${e.javaClass.simpleName}: ${e.message ?: "no detail"}"; android.util.Log.w("FrontarrDownload", "${d.s("key")}: $why"); false }
             withContext(Dispatchers.Main) { busy -= key }
-            if (!withContext(Dispatchers.Main) { Downloads.has(key) }) continue // deleted meanwhile
+            if (!withContext(Dispatchers.Main) { Downloads.still(d) }) continue // deleted meanwhile, or someone else is signed in now
             if (Downloads.held && !ok) continue // kept as it is, for when the lock is opened
             if (ok) withContext(Dispatchers.Main) { Downloads.finished(key, true) }
             else {
@@ -442,7 +527,7 @@ class Fetcher : Service() {
                 // With no network at all it waits, however long, without counting it as a try.
                 if (!online()) {
                     nm.notify(7, note("Waiting for the connection… ${d.s("name")}", -1))
-                    while (!online() && withContext(Dispatchers.Main) { Downloads.has(key) }) delay(3000)
+                    while (!online() && withContext(Dispatchers.Main) { Downloads.still(d) }) delay(3000)
                     delay(3000); continue
                 }
                 val t = (tries[key] ?: 0) + 1; tries[key] = t
@@ -484,7 +569,8 @@ class Fetcher : Service() {
                     val now = System.currentTimeMillis()
                     if (now - shown > 1000) {
                         shown = now; tries.remove(key) // it's coming in again, so earlier trouble no longer counts
-                        if (!withContext(Dispatchers.Main) { Downloads.moved(key, done, total); Downloads.has(key) }) { file.delete(); return }
+                        // Deleted: the part goes too. Another person signed in: it waits as it is for its owner.
+                        if (!withContext(Dispatchers.Main) { if (Downloads.still(d)) { Downloads.moved(key, done, total); true } else false }) { if (!withContext(Dispatchers.Main) { Downloads.kept(d) }) file.delete(); return }
                         nm.notify(7, note(d.s("name") + Downloads.pace(this@Fetcher, key), if (total > 0) minOf(99, (done * 100 / total).toInt()) else -1))
                     }
                 }

@@ -10,6 +10,7 @@ You can save films and episodes to your device and watch them with no connection
 | Watch it with no connection | In any video player | In Frontarr | In Frontarr |
 | Your place is sent back to Plex | No | Yes, when you reconnect | Yes, when you reconnect |
 | A whole season at once | No | No | **Download season** button |
+| Whose it is | Whoever uses the computer | The person who made it | The person who made it |
 
 Only films and episodes can be downloaded here.
 
@@ -45,6 +46,26 @@ If your account has [the lock](The-Lock.md) on, you still have to unlock (with w
 
 Press **Delete**, **Remove** or **Cancel**. The title stays in Plex.
 
+## Downloads belong to the person who made them
+
+This is for a phone, tablet, TV or Mac that several people use (from Android 0.2.68 and Mac 0.2.33).
+
+- A download is remembered with the person who made it: the account's name and the server.
+- You see and play only your own downloads. The Downloads page, the **Downloaded** marks on films and episodes, playing with no connection, and what the app tells the server all cover your own downloads only.
+- When someone else is switched in, your files stay on the device, untouched. They are back when you are signed in again. A download that was still running stops and carries on then.
+- So a child who is switched in does not see, and cannot play, a film a parent downloaded. This keeps to [Plex's limits](Signing-In-and-People.md).
+- Two people can each download the same film. Each has their own file.
+- If other people's downloads take room, the Downloads page says how much: **Other people's downloads on this phone use …** (or **on this Mac**). It does not say whose they are or what they are.
+- The owner of the server also gets **Delete them** there, which removes every download on the device that other people made. Nobody else can remove another person's downloads.
+- With the server out of reach, the device shows the downloads of the person who was signed in last. Signed out, it shows none.
+- The note **The owner removed … from this phone** is shown only to the person whose download it was.
+
+**Downloads from before this.** Older versions kept downloads for the device, not for a person. The first time the new version opens, those downloads go to whoever is signed in then, once. The What's new card says so. If that was the wrong person, that person can delete them, and the right person can download again.
+
+**If a name changes.** A person is known by the account's name and the server's name. If either is renamed in Plex, earlier downloads count as someone else's. The owner can clear them with **Delete them** and download again.
+
+The web app is different: the browser saves the file in the computer's own Downloads folder, where anyone using that computer can open it.
+
 ## Who has downloaded what
 
 This needs [BackTrackarr](BackTrackarr.md). Without it, downloads still work but nothing is tracked.
@@ -73,12 +94,13 @@ This needs [BackTrackarr](BackTrackarr.md). Without it, downloads still work but
 
 ## Not yet checked on real devices
 
+- Downloads for each person (Android 0.2.68, Mac 0.2.33) were checked with the apps' own tests, not by two people switching on a real phone or Mac.
 - Background downloads on Android were not checked on a real phone when they were added.
 - Sending your place back after watching a download offline has not been watched happening on screen in the newest build.
 
 ## Where it is in the code
 
-`offline.go`, `offline_test.go`, `web.go` and `media.go` (choosing original, repackaged or smaller), `web/app.js`, `Downloads.swift`, `Tracked.swift`, `Downloads.kt`, `Tracked.kt`.
+`offline.go`, `offline_test.go`, `web.go` and `media.go` (choosing original, repackaged or smaller), `web/app.js`, `Downloads.swift`, `DownloadsWho.swift` (whose a download is; tried by `apps/mac/check-downloads.sh`), `Tracked.swift`, `Downloads.kt` (`DownloadsTest.kt`), `Tracked.kt`.
 
 ## See also
 

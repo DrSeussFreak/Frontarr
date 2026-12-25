@@ -118,7 +118,7 @@ Files ending `_test.go` are tests. See [Running the tests](Running-the-Tests.md)
 | `Browse.swift`, `Folders.swift`, `Strip.swift`, `HomeRows.swift`, `Lists.swift` | Browsing, folders, letter strip, Home rows, lists and settings. |
 | `Players.swift`, `PlayerMore.swift`, `PlayOn.swift`, `Cast.swift`, `Together.swift` | Playing, casting, watch together. |
 | `Live.swift`, `Way.swift`, `Connection.swift`, `PlexAddresses.swift`, `Kept.swift` | Live updates, which way in, addresses, the Mac's own copy. |
-| `DVR.swift`, `Downloads.swift`, `Tracked.swift`, `WhoHas.swift` | Recording and downloads. |
+| `DVR.swift`, `Downloads.swift`, `DownloadsWho.swift`, `Tracked.swift`, `WhoHas.swift` | Recording and downloads. |
 | `Edit.swift`, `Libraries.swift`, `Refresh.swift`, `Activity.swift`, `Checkup.swift` | Owner tools. |
 | `Arrs.swift`, `BackTrackarr.swift`, `ForYou.swift`, `Shelf.swift`, `Reports.swift`, `Year.swift` | Connections, BackTrackarr, suggestions, books, reports. |
 | `Lock.swift`, `ServerSettings.swift`, `Webhooks.swift`, `Notify.swift` | Lock, server settings, webhooks and backup, notifications. |
@@ -151,7 +151,7 @@ Unit tests are in `app/src/test/`.
 | Path | What it is |
 |---|---|
 | `apps/logo.png`, `apps/banner.png` | Icon and TV banner used by the builds. |
-| `apps/mac/` | `build.sh`, `check-kept.sh`, `check-autodelete.sh`, `check-names.sh`, `check-menu.sh`, `check-home.sh`, `check-daytext.sh`, `check-whatsnew.sh`, `lang.py`. |
+| `apps/mac/` | `build.sh`, `check-kept.sh`, `check-downloads.sh`, `check-autodelete.sh`, `check-names.sh`, `check-menu.sh`, `check-home.sh`, `check-daytext.sh`, `check-whatsnew.sh`, `lang.py`. |
 | `deploy/portainer/stack.yml` | Portainer stack. |
 | `deploy/swag/frontarr.subdomain.conf.sample` | SWAG proxy setting. |
 | `tests/keys_test.js`, `tests/player_test.js`, `tests/menu_test.js` | Web tests. |

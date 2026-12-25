@@ -128,6 +128,8 @@ object Kept {
     private var has by androidx.compose.runtime.mutableStateOf(false)
     /** "Who am I", as last answered by the server and cut down to what can be read here. */
     fun me(): JSONObject? = json("me")?.let(::keptMe)
+    /** Whose copy this is ([keptWho]); empty when there is none. */
+    val who: String get() = runCatching { kv("who") }.getOrDefault("")
     fun menu(): JSONObject = json("smart") ?: JSONObject()
 
     /** Forgets everything: signed out, or someone else signed in. */

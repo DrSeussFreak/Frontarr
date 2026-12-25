@@ -13,8 +13,24 @@ import Foundation
     /// Set when the owner has turned downloads off for this person.
     private(set) var stopped = ""
     /// Titles the owner removed from this device, to say so once on Downloads. Kept until seen.
-    var removed: [String] = UserDefaults.standard.stringArray(forKey: "ownerRemoved") ?? [] {
-        didSet { UserDefaults.standard.set(removed, forKey: "ownerRemoved") }
+    /// Kept for each person apart: what the owner took from one person's downloads is not told to the next.
+    var removed: [String] = [] {
+        didSet { if !whose.isEmpty { UserDefaults.standard.set(removed, forKey: Self.slot(whose)) } }
+    }
+    @ObservationIgnored private var whose = ""
+    private static func slot(_ who: String) -> String { "ownerRemoved:" + downloadsTag(who) }
+    /// Whose downloads show now (Downloads.person). A note from before notes had a person goes, once, with the downloads from then.
+    func person(_ who: String) {
+        whose = ""
+        stopped = ""
+        guard !who.isEmpty else { removed = []; return }
+        let old = UserDefaults.standard.stringArray(forKey: "ownerRemoved") ?? []
+        var mine = UserDefaults.standard.stringArray(forKey: Self.slot(who)) ?? []
+        for t in old where !mine.contains(t) { mine.append(t) }
+        whose = who
+        removed = mine
+        if !old.isEmpty { UserDefaults.standard.removeObject(forKey: "ownerRemoved") }
+        if loop != nil { soon() }
     }
 
     @ObservationIgnored private var loop: Task<Void, Never>?
@@ -63,7 +79,9 @@ import Foundation
     /// Sends the whole list; deletes what the server says to, then says so.
     func check() async {
         let dl = Downloads.shared
-        guard !checking, let model = dl.model, model.me?.signedIn == true else { return }
+        // Only a known, signed-in person's own list is sent: never one person's downloads under another's sign-in.
+        guard !checking, dl.settled, let model = dl.model, model.me?.signedIn == true, model.me?.locked != true else { return }
+        let who = dl.person
         checking = true
         defer { checking = false }
         for _ in 0..<2 {
@@ -72,6 +90,7 @@ import Foundation
                      converted: d.asked == "smaller", status: d.failed ? "failed" : d.done ? "done" : "downloading", started: Int(d.added.timeIntervalSince1970))
             }
             guard let a: Answer = try? await model.post("offline/sync", Sync(device: Device(id: device, name: deviceName, app: app), items: items)) else { return }
+            guard dl.settled, dl.person == who else { return } // someone else signed in while the server was asked
             stopped = a.allowed == false ? (a.message ?? "Downloads are turned off for you.") : ""
             let gone = (a.remove ?? []).filter { dl.has($0) }
             if gone.isEmpty { return }
