@@ -119,10 +119,11 @@ struct HomeView: View {
     @Environment(Model.self) private var model
     var body: some View {
         Loading(id: Live.shared.home) { try await model.get("home") as Home } show: { h in
-            let o = model.prefs["home"]?.read(SideOrder.self)
-            let rows = h.rows.filter { !(o?.hidden ?? []).contains($0.title) }.enumerated().sorted { (o?.order?.firstIndex(of: $0.element.title) ?? 999, $0.offset) < (o?.order?.firstIndex(of: $1.element.title) ?? 999, $1.offset) }.map(\.element)
+            let titles = h.rows.map(\.title)
+            let by = Dictionary(h.rows.map { ($0.title, $0) }, uniquingKeysWith: { a, _ in a })
+            let rows = HomeOrder.shown(titles, order: model.homeOrder, hidden: model.homeHidden).compactMap { by[$0] }
             if rows.isEmpty { ContentUnavailableView("Nothing here yet", systemImage: "tray", description: Text("Frontarr is still copying your library from Plex.")) }
-            ScrollView { LazyVStack(alignment: .leading, spacing: 28) { ForEach(rows) { HomeShelf(row: $0) } }.padding(.vertical) }
+            ScrollView { LazyVStack(alignment: .leading, spacing: 28) { ForEach(rows) { HomeShelf(row: $0, titles: titles) } }.padding(.vertical) }
                 .refreshable { model.changes += 1 }
         }
     }

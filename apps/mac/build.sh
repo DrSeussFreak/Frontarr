@@ -15,6 +15,7 @@ case "$OUT" in */Frontarr.app) ;; *) echo "OUT must end in /Frontarr.app" >&2; e
 ./check-autodelete.sh
 ./check-names.sh
 ./check-menu.sh
+./check-home.sh
 ./check-daytext.sh
 WORK="$(mktemp -d)"
 trap 'rm -rf -- "$WORK"' EXIT
@@ -58,8 +59,8 @@ cat > "$APP/Contents/Info.plist" <<'P'
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleDevelopmentRegion</key><string>en</string>
   <key>CFBundleLocalizations</key><array><string>en</string><string>es</string></array>
-  <key>CFBundleShortVersionString</key><string>0.2.31</string>
-  <key>CFBundleVersion</key><string>32</string>
+  <key>CFBundleShortVersionString</key><string>0.2.32</string>
+  <key>CFBundleVersion</key><string>33</string>
   <key>LSMinimumSystemVersion</key><string>15.0</string>
   <key>NSHighResolutionCapable</key><true/>
   <key>NSLocalNetworkUsageDescription</key><string>Frontarr connects to your Plex server on your home network, and to a Chromecast when you choose one.</string>

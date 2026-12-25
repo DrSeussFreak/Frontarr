@@ -9,11 +9,11 @@ import Foundation
 // web/lang, like every other sentence on screen.
 
 enum WhatsNew {
-    static let version = "0.2.31"
+    static let version = "0.2.32"
     static let items = [
-        "A film or show page has Ask for this, under More, when requests are on.",
-        "The DVR page has Open the guide.",
-        "The clean-up reaches the rest of the app: the same words on an empty Home, Lists and Downloads page in every Frontarr app.",
+        "A row on Home moves from the row itself: press Change, then Move this row up or Move this row down.",
+        "Settings has arrows beside every row on Home, under Home rows, as well as dragging.",
+        "A row that is empty today keeps its place in your order for when it is back.",
     ]
 
     enum After { case show, quiet, fresh }

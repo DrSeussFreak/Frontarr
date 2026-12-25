@@ -11,6 +11,8 @@ let rowSorts: [(String, String)] = [("", "As it comes"), ("added", "Newest added
 struct HomeShelf: View {
     @Environment(Model.self) private var model
     let row: Row
+    /// Every row the server sends for Home, so this one can be moved among them.
+    var titles: [String] = []
     @State private var cards: [Card] = []
     @State private var total = 0
     @State private var loading = false
@@ -67,6 +69,9 @@ struct HomeShelf: View {
         let ask = Ask(title: row.title, size: o.size, sort: o.sort, genre: o.genre, decade: o.decade, library: o.library, desc: o.desc, unwatched: o.unwatched)
         Task { await model.attempt { let r: Answer = try await model.post("home/row", ask); model.me?.prefs = r.prefs; cards = r.row?.cards ?? []; total = r.row?.total ?? 0 } }
     }
+    private func move(_ by: Int) {
+        if let o = HomeOrder.moved(titles, order: model.homeOrder, past: model.homeHidden, title: row.title, by: by) { model.keepHome(order: o) }
+    }
     private func pick(_ v: String?) -> String? { v?.isEmpty == false ? v : nil }
     private var change: some View {
         Menu {
@@ -78,15 +83,16 @@ struct HomeShelf: View {
             Picker("Sorted by", selection: Binding(get: { opt.sort ?? "" }, set: { v in apply { $0.sort = pick(v) } })) { ForEach(rowSorts, id: \.0) { Text($0.1).tag($0.0) } }
             Toggle("Reverse the order", isOn: Binding(get: { opt.desc == true }, set: { v in apply { $0.desc = v ? true : nil } }))
             Divider()
+            Button("Move this row up", systemImage: "arrow.up") { move(-1) }.disabled(!HomeOrder.canMove(titles, order: model.homeOrder, past: model.homeHidden, title: row.title, by: -1))
+            Button("Move this row down", systemImage: "arrow.down") { move(1) }.disabled(!HomeOrder.canMove(titles, order: model.homeOrder, past: model.homeHidden, title: row.title, by: 1))
+            Divider()
             Button("Put this row back as it was") { apply { $0 = RowOpt() } }
             Button("Hide this row") {
-                var h = model.prefs["home"] ?? .object([:])
-                h["hidden"] = .of((h["hidden"]?.read([String].self) ?? []) + [row.title])
-                model.keep("home", h)
+                model.keepHome(hidden: HomeOrder.hiding(model.homeHidden, title: row.title, hide: true))
                 model.notice = "“\(row.title)” is hidden. Bring it back in Settings, under Home rows."
             }
         } label: { Label("Change", systemImage: "slider.horizontal.3") }
-        .menuStyle(.borderlessButton).fixedSize().help("Poster size, filters and sorting for this row")
+        .menuStyle(.borderlessButton).fixedSize().help("Poster size, filters and sorting for this row, and where it sits on Home")
         .task { if genreCache == nil, let g: [String] = try? await model.get("home/genres") { genreCache = g }; genres = genreCache ?? [] }
     }
 }

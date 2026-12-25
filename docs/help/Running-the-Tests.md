@@ -69,6 +69,7 @@ apps/mac/check-kept.sh
 apps/mac/check-autodelete.sh
 apps/mac/check-names.sh
 apps/mac/check-menu.sh
+apps/mac/check-home.sh
 apps/mac/check-daytext.sh
 ```
 
@@ -135,7 +136,7 @@ When the server changes, GitHub runs `go vet`, `go test ./...`, and then starts 
 
 - `*_test.go`
 - `tests/`
-- `apps/mac/check-kept.sh`, `check-autodelete.sh`, `check-names.sh`, `check-menu.sh`, `check-daytext.sh`, `check-whatsnew.sh`
+- `apps/mac/check-kept.sh`, `check-autodelete.sh`, `check-names.sh`, `check-menu.sh`, `check-home.sh`, `check-daytext.sh`, `check-whatsnew.sh`
 - `apps/android/app/src/test/`
 - `.github/workflows/image.yml`
 

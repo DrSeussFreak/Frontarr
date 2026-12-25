@@ -754,6 +754,15 @@ struct Done: Codable { var id: Int? }
         if let l = MenuGroups.carry(kept, serverHas: prefs["menuShut"] != nil) { keep("menuShut", .of(MenuGroups.Folds(at: 1, shut: l))) }
         UserDefaults.standard.removeObject(forKey: key)
     }
+    /// Home's rows: the order this person gave them and the ones they hid (HomeOrder.swift).
+    var homeOrder: [String] { prefs["home"]?["order"]?.read([String].self) ?? [] }
+    var homeHidden: [String] { prefs["home"]?["hidden"]?.read([String].self) ?? [] }
+    /// Saves a new order, or what is hidden, at once on this Mac and then on the server. Each row's own choices stay.
+    func keepHome(order: [String]? = nil, hidden: [String]? = nil) {
+        var h = prefs["home"] ?? .object([:])
+        for (k, v) in HomeOrder.saved(order: order, hidden: hidden) { h[k] = .of(v) }
+        keep("home", h)
+    }
     func rowOpt(_ title: String) -> RowOpt { prefs["home"]?["rows"]?[title]?.read(RowOpt.self) ?? RowOpt() }
 
     struct Theme: Codable, Identifiable {

@@ -522,11 +522,8 @@ struct SettingsView: View {
     @State private var titles: [String] = []
     @State private var accounts = false
     @State private var locking = false
-    private var home: SideOrder { get { model.prefs["home"]?.read(SideOrder.self) ?? SideOrder() } nonmutating set {
-        // Only the order and what's hidden: each row's own choices stay.
-        var h = model.prefs["home"] ?? .object([:]); h["order"] = .of(newValue.order); h["hidden"] = .of(newValue.hidden); model.keep("home", h)
-    } }
-    private var rows: [String] { let o = home.order ?? []; return titles.enumerated().sorted { (o.firstIndex(of: $0.element) ?? 999, $0.offset) < (o.firstIndex(of: $1.element) ?? 999, $1.offset) }.map(\.element) }
+    /// Every row the server sends for Home, in this person's order (HomeOrder.swift).
+    private var rows: [String] { HomeOrder.arranged(titles, order: model.homeOrder) }
     var body: some View {
         List {
           if has(.account) {
@@ -584,19 +581,20 @@ struct SettingsView: View {
                         Button("Show") { var s = model.side; s.hidden = (s.hidden ?? []).filter { $0 != p.id }; model.side = s }.accessibilityLabel("Show \(p.title) in the menu") }
                 }
             }
-            if titles.isEmpty { Section("Home") { Text("Home has no rows to arrange yet.").foregroundStyle(.secondary) } }
+            if titles.isEmpty { Section("Home rows") { Text("Home has no rows to arrange yet.").foregroundStyle(.secondary) } }
             if !titles.isEmpty {
                 Section {
                     ForEach(rows, id: \.self) { t in
-                        HStack {
+                        HStack(spacing: 6) {
+                            Image(systemName: "line.3.horizontal").foregroundStyle(.secondary).accessibilityHidden(true)
                             Text(t)
                             Spacer()
-                            Toggle("Show \(t)", isOn: Binding(get: { !(home.hidden ?? []).contains(t) }, set: { on in var h = home; h.hidden = (h.hidden ?? []).filter { $0 != t } + (on ? [] : [t]); home = h })).labelsHidden()
+                            Button { move(t, -1) } label: { Image(systemName: "chevron.up") }.buttonStyle(.borderless).disabled(!HomeOrder.canMove(titles, order: model.homeOrder, title: t, by: -1)).help("Move up").accessibilityLabel("Move \(t) up")
+                            Button { move(t, 1) } label: { Image(systemName: "chevron.down") }.buttonStyle(.borderless).disabled(!HomeOrder.canMove(titles, order: model.homeOrder, title: t, by: 1)).help("Move down").accessibilityLabel("Move \(t) down")
+                            Toggle("Show \(t)", isOn: Binding(get: { !model.homeHidden.contains(t) }, set: { on in model.keepHome(hidden: HomeOrder.hiding(model.homeHidden, title: t, hide: !on)) })).labelsHidden()
                         }
-                        .accessibilityAction(named: "Move up") { move(t, -1) }
-                        .accessibilityAction(named: "Move down") { move(t, 1) }
-                    }.onMove { a, b in var r = rows; r.move(fromOffsets: a, toOffset: b); var h = home; h.order = r; home = h }
-                } header: { Text("Home") } footer: { Text("Drag to change the order of the rows on Home. Open any playlist or collection to add it here.") }
+                    }.onMove { a, b in model.keepHome(order: HomeOrder.dragged(titles, order: model.homeOrder, from: a, to: b)) }
+                } header: { Text("Home rows") } footer: { Text("Use the arrows to move a row on Home, or drag it. The switch shows or hides it. A row on Home also has Move this row up and Move this row down under Change. Open any playlist or collection to add it here.") }
             }
           }
           if has(.notices) {
@@ -634,12 +632,11 @@ struct SettingsView: View {
           }
         }
         .task { servers = try? await model.get("servers") }
-        .task { if let h: Home = try? await model.get("home") { titles = h.rows.map(\.title) } }
+        // Asked again whenever Home changes, so a row that has just appeared is listed too.
+        .task(id: "\(Live.shared.home) \(model.changes)") { if let h: Home = try? await model.get("home") { titles = h.rows.map(\.title) } }
     }
     func move(_ t: String, _ by: Int) {
-        var r = rows
-        guard let i = r.firstIndex(of: t), r.indices.contains(i + by) else { return }
-        r.swapAt(i, i + by); var h = home; h.order = r; home = h
+        if let o = HomeOrder.moved(titles, order: model.homeOrder, title: t, by: by) { model.keepHome(order: o) }
     }
     func text(_ k: String, _ d: String) -> Binding<String> { Binding(get: { model.prefs[k]?.text ?? d }, set: { model.keep(k, .string($0)); if k == "theme" { model.keep("accent", .string("")) } }) }
     static var lan: String? {
