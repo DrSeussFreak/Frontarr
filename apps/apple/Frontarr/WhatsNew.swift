@@ -9,13 +9,13 @@ import Foundation
 // web/lang, like every other sentence on screen.
 
 enum WhatsNew {
-    static let version = "0.2.23"
+    static let version = "0.2.24"
     static let items = [
-        "The menu is now grouped by kind: Movies, TV, Live TV, Books, Music and Photos each have their own group, and audiobooks from Plex and Audiobookshelf sit together under Books.",
-        "Watchlist, Playlists, Smart lists, Collections and the lists you pinned are together in one group, Playlists.",
-        "After those come Discover, Yours and Manage, with Settings always last.",
-        "A group with only one thing in it shows just that thing, with no heading over it. Click any other heading to fold its group or open it; this Mac remembers which are folded, for each person.",
-        "Your order, hidden entries, names and pinned lists are kept. Edit menu moves an entry inside its group.",
+        "Settings is now one page in nine sections, the same in every Frontarr app: Account and sign-in, Appearance, Playback, Downloads and offline copy, Menu, Notifications, Lock and PIN, Connections and About.",
+        "Download quality moved from the Downloads page into Settings. The Downloads page shows what is chosen and has a button to change it.",
+        "The Settings window (Command-comma) has the same nine sections as its tabs.",
+        "The lock is in Settings under Lock and PIN, and the version, What’s new and Open at login are under About.",
+        "Nothing you had set was changed.",
     ]
 
     enum After { case show, quiet, fresh }

@@ -24,7 +24,7 @@ Enter your server's address, for example `192.168.1.20:8788`. You can give a hom
 ### What it does
 
 - **Stays current by itself.** Pages follow changes made elsewhere, catch up when you come back to the app, and can be refreshed by pulling down from the top or with **↻ Refresh** in the menu. See [Live updates](Live-Updates.md).
-- **Downloads** for offline play, with a **Download quality** choice. See [Downloads and offline play](Downloads-and-Offline-Play.md).
+- **Downloads** for offline play, with a **Download quality** choice in **Settings**. See [Downloads and offline play](Downloads-and-Offline-Play.md).
 - **Casting** to a Chromecast. The **Cast** button appears when one is near.
 - **Picture in picture**, and sound that keeps playing in the background.
 - **Lock** with PIN or password, plus fingerprint or face if the device has it.

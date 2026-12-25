@@ -10,7 +10,25 @@ There are three kinds of setting:
 - **This device:** kept only on the phone, Mac or browser you are using.
 - **Everyone:** set by the owner for the whole server.
 
-Settings save by themselves. The page is called **Settings** in every app (the web called it **Customize** before); it is the last entry in [the menu](The-Menu.md). The Mac has a **Settings** page and a Settings window (Command-comma) with the tabs General, Home, Connection, Webhooks (owner) and Account. Android has **Settings**.
+Settings save by themselves. The page is called **Settings** in every app (the web called it **Customize** before); it is the last entry in [the menu](The-Menu.md). The Mac has a **Settings** page and a Settings window (Command-comma); the window has the nine sections below as its tabs. Android has **Settings**.
+
+## The nine sections
+
+Since Android 0.2.58 and Mac 0.2.24 the page has the same nine sections, in the same order, in every app. On the web, the buttons at the top of the page jump to a section.
+
+| Section | What is in it |
+|---|---|
+| **Account and sign-in** | who is signed in, **Accounts**, **Sign out**, the Plex servers shared with you, saving your settings to a file and loading them (web, Mac), **Reset everything** (web), **Use another server** (Android) |
+| **Appearance** | theme, your own themes, text and poster size, language, the **Easier to use** ticks (web) |
+| **Playback** | play the next one by itself, **Still watching?**, video quality, sleep timer, music quality and loudness (Android), bedtime for children (owner; web, Mac), keyboard shortcuts (web), keys and remote (Android) |
+| **Downloads and offline copy** | **Download quality**, a way to the Downloads page, **Plex copy** (web), how much room kept pictures may take (Mac) |
+| **Menu** | what is hidden from the menu, the way to **Edit menu**, the rows on Home |
+| **Notifications** | the way to Notices, BackTrackarr's notices on the phone (Android), **Discord status**, webhooks (owner) |
+| **Lock and PIN** | the lock: PIN, password, fingerprint or passkey |
+| **Connections** | Frontarr's own addresses (Mac, Android), Plex's addresses (owner), the way to the Connections page (owner), time zone and backup (owner; web, Mac) |
+| **About** | the app's version and **What's new** (Mac, Android), **Open at login** (Mac), and the address Frontarr is reached at, home or away |
+
+What moved: **Download quality** was on the Downloads page. That page now shows what is chosen, with a way to Settings. On the web, **Discord status** was at the very bottom and is now under Notifications. On the Mac, the lock was under Account and the time zone under General. No saved value was changed.
 
 ## Looks
 
@@ -69,7 +87,7 @@ See [Playing and resume](Playing-and-Resume.md) and [Music](Music.md).
 |---|---|---|
 | **Open at login, quietly** | the Mac app starts with no window when you log in, so downloads the owner removes are still deleted. macOS may ask you to allow it under Login Items. | Mac |
 | **Keep pictures up to** | 250 MB, 500 MB, 1 GB (to start), 2 GB or 5 GB of posters. The oldest go first. **Clear** empties it. | Mac |
-| Download quality | original or a smaller copy | Downloads page, all |
+| Download quality | original or a smaller copy | **Settings**, under Downloads and offline copy, all |
 | **Show BackTrackarr's notices on this phone** | off to start | Android |
 | Audiobook speed, TV guide filter | remembered choices | where you use them |
 | **What's new** | shows the news card again | Mac, Android |

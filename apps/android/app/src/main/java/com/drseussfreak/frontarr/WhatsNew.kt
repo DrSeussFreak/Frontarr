@@ -34,13 +34,13 @@ import androidx.compose.ui.unit.dp
  * web/lang, like every other sentence on screen.
  */
 object WhatsNew {
-    const val VERSION = "0.2.57"
+    const val VERSION = "0.2.58"
     val ITEMS = listOf(
-        "The menu is now grouped by kind: Movies, TV, Live TV, Books, Music and Photos each have their own group, and audiobooks from Plex and Audiobookshelf sit together under Books.",
-        "Watchlist, Playlists, Smart lists, Collections and the lists you pinned are together in one group, Playlists.",
-        "After those come Discover, Yours and Manage, with Settings always last.",
-        "A group with only one thing in it shows just that thing, with no heading over it. Tap any other heading to fold its group or open it; this phone remembers which are folded, for each person.",
-        "Your order, hidden entries, names and pinned lists are kept. Edit menu moves an entry inside its group.",
+        "Settings is now one page in nine sections, the same in every Frontarr app: Account and sign-in, Appearance, Playback, Downloads and offline copy, Menu, Notifications, Lock and PIN, Connections and About.",
+        "Download quality moved from the Downloads page into Settings. The Downloads page shows what is chosen and has a button to change it.",
+        "Music quality and loudness can be set in Settings too, under Playback. They are still in the music player.",
+        "The lock is in Settings under Lock and PIN, and the version and What’s new are under About.",
+        "Nothing you had set was changed.",
     )
 
     enum class After { SHOW, QUIET, FRESH }

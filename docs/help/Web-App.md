@@ -36,7 +36,7 @@ In the player you also get speed, picture size, a sleep timer, picture in pictur
 
 ### Downloads in the browser
 
-The browser saves the file to your computer. **Download quality** offers "Original, biggest and best (fastest)" or "Smaller copy, about 1 GB an hour (Plex converts it, slower)". Frontarr cannot delete files your browser saved. If the owner removes a download, you are asked to delete it yourself.
+The browser saves the file to your computer. **Download quality**, in **Settings** under Downloads and offline copy, offers "Original, biggest and best (fastest)" or "Smaller copy, about 1 GB an hour (Plex converts it, slower)". Frontarr cannot delete files your browser saved. If the owner removes a download, you are asked to delete it yourself.
 
 ## Details
 

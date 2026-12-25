@@ -30,6 +30,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -359,26 +360,34 @@ fun SettingsPage() {
     LaunchedEffect(Unit) { runCatching { titles = Api.get("home").list("rows").map { it.s("title") } } }
     val rows = titles.sortedBy { homeOrder.indexOf(it).let { n -> if (n < 0) 999 else n } }.map { it to it }
     val all = allPlaces(); val hidden = (st.optJSONObject("side") ?: JSONObject()).strings("hidden")
+    val owner = Api.me?.optBoolean("owner") == true
     LazyColumn(Modifier.widthIn(max = 720.dp), contentPadding = PaddingValues(16.dp)) {
         item {
-            Head("Look", pad)
+            SettingsGroup("Account and sign-in", first = true)
+            Text("Signed in as " + (Api.me?.s("name")?.let(Api::person) ?: "") + " on " + (Api.me?.s("server") ?: ""))
+            Row(pad, Arrangement.spacedBy(8.dp)) { OutlinedButton({ Api.who = true }, Modifier.focusRing()) { Text("Accounts") }; OutlinedButton({ Api.signOut() }, Modifier.focusRing()) { Text("Sign out") } }
+            Row(pad, Arrangement.spacedBy(8.dp)) { OutlinedButton({ Api.moving = true }, Modifier.focusRing()) { Text("Use another server") } }
+            Head("Servers", pad)
+            servers?.forEach { s -> Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { Text(s.s("name"), Modifier.weight(1f)); if (s.optBoolean("main")) Dim("Main") else OutlinedButton({ Api.run { Api.post("servers", "id" to s.s("id"), "add" to !s.optBoolean("added")); servers = Api.getAll("servers").objects() } }, Modifier.focusRing()) { Text(if (s.optBoolean("added")) "Remove" else "Add") } } } ?: Dim("Asking Plex…")
+            SettingsGroup("Appearance")
             ThemePicker(st.s("theme").ifEmpty { "plum" })
             OwnThemeRows()
             Choice("Poster size", listOf("100" to "Small", "150" to "Medium", "200" to "Large", "260" to "Very large"), "${st.optInt("posters", 150)}", show = true) { Api.keep("posters", it.toInt()) }
-            Head("Playing", pad)
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { Text("Play the next one by itself", Modifier.weight(1f)); Switch(st.optBoolean("autoplay", true), { Api.keep("autoplay", it) }, Modifier.focusRing()) }
-            Choice("Video quality", qualities, st.s("quality"), show = true) { Api.keep("quality", it) }
             Choice("Language", listOf("auto" to "Same as this device") + Tr.langs, Tr.choice, show = true) { Tr.choose(it) }
             Dim("The words in Frontarr’s own screens. Names of films and shows stay as they are.")
+            SettingsGroup("Playback")
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { Text("Play the next one by itself", Modifier.weight(1f)); Switch(st.optBoolean("autoplay", true), { Api.keep("autoplay", it) }, Modifier.focusRing()) }
+            Choice("Video quality", qualities, st.s("quality"), show = true) { Api.keep("quality", it) }
+            Choice("Music quality", musicQualities, st.s("musicQuality"), show = true) { Api.keep("musicQuality", it) }
+            Choice("Music loudness", musicLoudness, st.s("evenMusic").ifEmpty { "off" }, show = true) { Api.keep("evenMusic", it) }
             Choice("Sleep timer", Sleep.choices, Sleep.choice, show = true) { Sleep.set(it) }
-            DiscordStatus(pad)
-            if (Center.notices) {
-                Head("Notices", pad)
-                var phone by remember { mutableStateOf(Center.phoneOn()) }
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { Text("Show BackTrackarr’s notices on this phone", Modifier.weight(1f)); Switch(phone, { phone = it; Api.prefs.edit().putBoolean("btNotices", it).putLong("btNoticeLast", -1).apply() }, Modifier.focusRing()) }
-                Dim("Off by default. Only new notices show, about every 15 minutes.")
-            }
-            Head("Menu", pad); Dim("The menu is in groups. Move an entry inside its group, hide it or rename it with Edit menu, at the bottom of the menu. It’s the same on all your devices.")
+            Row(pad, Arrangement.spacedBy(8.dp)) { OutlinedButton({ Keys.help = true }, Modifier.focusRing()) { Text("Keys, remote and controller") } }
+            SettingsGroup("Downloads and offline copy")
+            Dim("For films and episodes you keep on this phone to watch with no connection.")
+            QualityChoice()
+            Row(pad, Arrangement.spacedBy(8.dp)) { OutlinedButton({ Keys.go = "downloads" }, Modifier.focusRing()) { Text("Open Downloads") } }
+            SettingsGroup("Menu")
+            Dim("The menu is in groups. Move an entry inside its group, hide it or rename it with Edit menu, at the bottom of the menu. It’s the same on all your devices.")
             // What was hidden from the menu can still be opened from here, and shown again.
             val off = menuLayout(all).hidden.mapNotNull { id -> all.firstOrNull { it.id == id } }
             if (off.isNotEmpty()) Dim("Hidden from the menu:")
@@ -388,16 +397,38 @@ fun SettingsPage() {
             item { Head("Home", pad); Dim("The rows on your Home page. Open any playlist or collection to add it here.") }
             arranger("home", rows, home.strings("hidden"))
         }
-        item { FrontarrAddresses(pad) }
-        if (Api.me?.optBoolean("owner") == true) item { PlexAddresses(pad) }
         item {
-            Head("Servers", pad)
-            servers?.forEach { s -> Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { Text(s.s("name"), Modifier.weight(1f)); if (s.optBoolean("main")) Dim("Main") else OutlinedButton({ Api.run { Api.post("servers", "id" to s.s("id"), "add" to !s.optBoolean("added")); servers = Api.getAll("servers").objects() } }, Modifier.focusRing()) { Text(if (s.optBoolean("added")) "Remove" else "Add") } } } ?: Dim("Asking Plex…")
-            Head("Account", pad)
-            Text("Signed in as " + (Api.me?.s("name")?.let(Api::person) ?: "") + " on " + (Api.me?.s("server") ?: "")); Dim("Frontarr at " + Api.server)
-            Row(pad, Arrangement.spacedBy(8.dp)) { OutlinedButton({ Api.who = true }, Modifier.focusRing()) { Text("Accounts") }; OutlinedButton({ Keys.help = true }, Modifier.focusRing()) { Text("Keys, remote and controller") } }
+            SettingsGroup("Notifications")
+            if (Center.notices) {
+                var phone by remember { mutableStateOf(Center.phoneOn()) }
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { Text("Show BackTrackarr’s notices on this phone", Modifier.weight(1f)); Switch(phone, { phone = it; Api.prefs.edit().putBoolean("btNotices", it).putLong("btNoticeLast", -1).apply() }, Modifier.focusRing()) }
+                Dim("Off by default. Only new notices show, about every 15 minutes.")
+                Row(pad, Arrangement.spacedBy(8.dp)) { OutlinedButton({ Keys.go = "notices" }, Modifier.focusRing()) { Text("Open Notices") } }
+            } else Dim("Notices come from BackTrackarr. There are none to set up while it isn’t connected.")
+            if (owner) Row(pad, Arrangement.spacedBy(8.dp)) { OutlinedButton({ Keys.go = "hooks" }, Modifier.focusRing()) { Text("Set up webhooks") } }
+            DiscordStatus(pad)
+            SettingsGroup("Lock and PIN")
+            if (Lock.info != null) {
+                Dim("A PIN or password before anyone can use Frontarr as you. " + if (Lock.on) "It’s on." else "It’s off.")
+                Row(pad, Arrangement.spacedBy(8.dp)) { OutlinedButton({ Lock.settings = true }, Modifier.focusRing()) { Text("Lock…") } }
+            } else Dim("The lock can’t be set up while Frontarr can’t be reached.")
+            SettingsGroup("Connections")
+            if (owner) { Dim("Sonarr, Radarr, BackTrackarr and the other apps Frontarr talks to."); Row(pad, Arrangement.spacedBy(8.dp)) { OutlinedButton({ Keys.go = "arr" }, Modifier.focusRing()) { Text("Open Connections") } } }
+        }
+        item { FrontarrAddresses(pad) }
+        if (owner) item { PlexAddresses(pad) }
+        item {
+            SettingsGroup("About")
+            Text("Frontarr for Android " + WhatsNew.VERSION)
+            Dim("Frontarr at " + Api.server + when (Api.server) { "" -> ""; Api.home -> " (the home address)"; Api.away -> " (the away address)"; else -> "" })
             Row(pad, Arrangement.spacedBy(8.dp)) { OutlinedButton({ WhatsNew.open = true }, Modifier.focusRing()) { Text("What’s new") } }
-            Row(pad, Arrangement.spacedBy(8.dp)) { OutlinedButton({ Api.moving = true }, Modifier.focusRing()) { Text("Use another server") }; OutlinedButton({ Api.signOut() }, Modifier.focusRing()) { Text("Sign out") } }
         }
     }
+}
+
+/** The heading of one of the nine sections of Settings: a line above it, except over the first. */
+@Composable
+private fun SettingsGroup(title: String, first: Boolean = false) {
+    if (!first) HorizontalDivider(Modifier.padding(top = 18.dp))
+    Text(title, Modifier.padding(top = if (first) 0.dp else 14.dp, bottom = 6.dp).semantics { heading() }, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
 }

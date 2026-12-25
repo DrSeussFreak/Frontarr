@@ -1169,7 +1169,7 @@ const pages = {
       gone.length && h('div', { className: 'notice' }, h('div', {}, h('b', {}, gone.length === 1 ? 'The owner removed “' + gone[0] + '”.' : 'The owner removed ' + gone.length + ' downloads: ' + gone.join(', ') + '.'), h('div', { className: 'dim' }, 'Your browser saved ' + (gone.length === 1 ? 'the file' : 'the files') + ' on this computer, where Frontarr can’t reach. Please delete ' + (gone.length === 1 ? 'it' : 'them') + ' from your Downloads folder.')), h('button', { onclick: () => { delete localStorage.removedFiles; note.replaceChildren(); } }, 'OK')),
       trackState.stopped && h('p', { className: 'bad' }, trackState.stopped)].filter(Boolean)); });
     return [h('h1', {}, 'Downloads'), trackTabs(''), note, h('p', { className: 'dim' }, 'Download saves a film or an episode to this computer, to watch in any player with no connection. The Mac and Android apps keep downloads inside Frontarr instead, and send where you got to back to Plex.'),
-      h('div', { className: 'bar' }, pickList('Download quality', [['original', 'Original, biggest and best (fastest)'], ['smaller', 'Smaller copy, about 1 GB an hour (Plex converts it, slower)']], q, e => { localStorage.downloadQuality = e.target.value; })), h('h2', {}, 'Downloaded from this browser'), list];
+      h('p', { className: 'dim' }, 'Download quality: ' + (q === 'smaller' ? 'Smaller copy' : 'Original') + '. ', h('a', { href: '#/settings' }, 'Change it in Settings')), h('h2', {}, 'Downloaded from this browser'), list];
   },
   async checkup(kind, sec) {
     const kinds = [['duplicates', 'Duplicates'], ['missing', 'Missing episodes'], ['quality', 'Low quality'], ['subtitles', 'No subtitles']];
@@ -1310,7 +1310,9 @@ const pages = {
       };
       draw(); return box;
     };
-    const p = prefs(), sect = (t, ...k) => h('section', { className: 'set' }, h('h2', {}, t), ...k);
+    const p = prefs(), sect = (t, ...k) => h('section', { className: 'set' }, h('h3', {}, t), ...k);
+    // sub turns a ready-made section's heading into a part's heading, for use inside a group.
+    const sub = el => { const t = el.querySelector(':scope > h2'); if (t) t.replaceWith(h('h3', {}, ...t.childNodes)); return el; };
     // What was hidden from the menu can still be opened from here, and shown again.
     const menuHidden = () => { const box = h('div'); const draw = () => { const l = sideLayout().hidden; box.replaceChildren(...(l.length ? [h('p', { className: 'dim' }, 'Hidden from the menu:'), ...l.map(x => h('div', { className: 'plan' }, h('span'), h('a', { href: x.href }, x.name), h('button', { 'aria-label': 'Show ' + x.name + ' in the menu', onclick: () => { sideSave({ hidden: sideCur().hidden.filter(y => y !== x.id) }); draw(); } }, 'Show')))] : [])); }; draw(); return box; };
     const tick = (k, t, d) => h('label', { className: 'tick' }, h('input', { type: 'checkbox', checked: !!p[k], onchange: e => keep({ [k]: e.target.checked }) }), h('span', {}, t, h('small', { className: 'dim' }, d)));
@@ -1353,27 +1355,47 @@ const pages = {
       said(zone);
       return [say, h('div', { className: 'bar' }, pick, here && here !== zone.zone && h('button', { onclick: tryIt(async e => { const btn = e.currentTarget; const d = await api('timezone', { zone: here }); btn.remove(); pick.value = here; if (pick.value !== here) pick.append(h('option', { value: here, selected: true }, here)); said(d); toast('Time zone saved.'); }) }, 'Use this device’s (' + here + ')'))];
     })();
+    const dq = localStorage.downloadQuality || 'original';
+    const groups = [
+      ['account', 'Account and sign-in', [
+        sect('Signed in', h('div', { className: 'bar' }, h('span', { className: 'dim' }, 'Signed in as ' + person(me.name) + ' on ' + me.server), h('button', { onclick: tryIt(accounts) }, 'Accounts'), h('button', { onclick: tryIt(signOut) }, 'Sign out'))),
+        sect('Servers', h('p', { className: 'dim' }, 'Add servers other people share with you. Their libraries appear next to yours.'), servers),
+        sect('Keep a copy', h('div', { className: 'bar' }, h('button', { onclick: () => { const a = h('a', { href: URL.createObjectURL(new Blob([JSON.stringify(prefs(), null, 1)], { type: 'application/json' })), download: 'frontarr-settings.json' }); a.click(); URL.revokeObjectURL(a.href); } }, 'Save my settings to a file'), h('label', { className: 'btn' }, 'Load settings', h('input', { type: 'file', accept: '.json', className: 'sr', onchange: tryIt(async e => { let v; try { v = JSON.parse(await e.target.files[0].text()); } catch { } if (!v || typeof v !== 'object' || Array.isArray(v)) throw new Error('That isn’t a Frontarr settings file.'); me.prefs = {}; keep(v); route(); }) })))),
+        sect('Start again', h('p', { className: 'dim' }, 'Puts the look, the menu and the Home rows back the way they came.'), h('button', { onclick: () => { if (confirm('Go back to the original look and order? Themes you made stay in the list.')) { me.prefs = { themes: ownThemes() }; keep({}); route(); } } }, 'Reset everything'))]],
+      ['look', 'Appearance', [
+        sect('Theme', themePart()),
+        sect('Size', slide('text', 'Text', 80, 180, 5, 100, '%'), slide('posters', 'Posters', 90, 300, 10, 150, ' px')),
+        sect('Language', h('p', { className: 'dim' }, 'The words on Frontarr’s own pages, on this device. Names of films and shows stay as they are.'), h('div', { className: 'bar' }, I18N.picker())),
+        sect('Easier to use', tick('spaced', 'Easier-to-read text', 'More space between letters, words and lines'), tick('bigfocus', 'Bigger highlight', 'A thicker outline on what’s selected, for remotes and keyboards'), tick('underline', 'Underline links', 'So links don’t depend on colour'), tick('calm', 'Less motion', 'Turns off fades and smooth movement'))]],
+      ['play', 'Playback', [
+        sect('Playing', tick2('autoplay', 'Play the next one by itself', 'Episodes and playlists carry on after a short countdown'),
+          h('label', { className: 'slide' }, h('span', {}, 'Ask “Still watching?”', h('small', { className: 'dim', style: 'display:block' }, 'When nobody has touched anything, before the next one starts')), pickList('Ask “Still watching?”', [['off', 'Never'], ['2', 'After 2 in a row'], ['3', 'After 3 in a row'], ['4', 'After 4 in a row'], ['6', 'After 6 in a row']], String(p.stillWatching || 3), e => keep({ stillWatching: e.target.value === 'off' ? 'off' : +e.target.value }))),
+          h('label', { className: 'slide' }, h('span', {}, 'Video quality'), pickList('Video quality', [['', 'Best'], ['1080', '1080p'], ['720', '720p'], ['480', '480p']], p.quality || '', e => keep({ quality: e.target.value })))),
+        bedBox && sect('Bedtime', h('p', { className: 'dim' }, 'Children can’t play anything between these times. They get a warning 5 minutes before, then the player stops.'), bedBox),
+        sect('Keyboard shortcuts', ...KEYS.section())]],
+      ['downloads', 'Downloads and offline copy', [
+        sect('Downloads', h('p', { className: 'dim' }, 'For films and episodes you save from this browser.'), h('div', { className: 'bar' }, pickList('Download quality', [['original', 'Original, biggest and best (fastest)'], ['smaller', 'Smaller copy, about 1 GB an hour (Plex converts it, slower)']], dq, e => { localStorage.downloadQuality = e.target.value; toast('Saved.'); }), h('a', { className: 'btn', href: '#/downloads' }, 'Open Downloads'))),
+        sect('Plex copy', h('p', { className: 'dim' }, 'What Frontarr has copied from Plex for you, and when it last looked.'), h('a', { className: 'btn', href: '#/copy' }, 'Open Plex copy'))]],
+      ['menu', 'Menu', [
+        sect('Menu', h('p', { className: 'dim' }, 'The menu is in groups. Move an entry inside its group, hide it or rename it with Edit menu, at the bottom of the menu.'), h('div', { className: 'bar' }, h('button', { onclick: () => { sideEditing = true; document.body.classList.add('menu-open'); drawTop(); scrollTo(0, 0); } }, 'Edit the menu now')), menuHidden()), homeRows.length ? sect('Home rows', sorter(homeRows, 'home')) : null]],
+      ['notices', 'Notifications', [
+        sect('Notices', h('p', { className: 'dim' }, 'What Frontarr and its apps have to tell you is on the Notices page. Open a notice to turn its kind off or on.'), h('a', { className: 'btn', href: '#/notices' }, 'Open Notices')),
+        me.owner ? sect('Webhooks', h('p', { className: 'dim' }, 'Tell a Discord channel, ntfy, Home Assistant and others what happens here, and let Plex, Sonarr and Radarr tell Frontarr.'), h('a', { className: 'btn', href: '#/hooks' }, 'Set up webhooks')) : null]],
+      ['lock', 'Lock and PIN', [
+        sect('Lock', h('p', { className: 'dim' }, 'A PIN, password or passkey before anyone can use Frontarr as you. ' + (lockIs.on ? 'It’s on.' : 'It’s off.')), h('button', { onclick: tryIt(lockSettings) }, 'Lock…'))]],
+      ['links', 'Connections', [
+        me.owner && sect('Apps and services', h('p', { className: 'dim' }, 'Sonarr, Radarr, BackTrackarr and the other apps Frontarr talks to.'), h('a', { className: 'btn', href: '#/arr' }, 'Open Connections')),
+        plex && sect('Plex addresses', plexBox),
+        me.owner && sect('BackTrackarr pairing and addresses', h('p', { className: 'dim' }, 'Pairing with BackTrackarr, and the home and away addresses the two use to reach each other, are under ', h('a', { href: '#/arr' }, 'Connections → BackTrackarr → Addresses'), '.')),
+        zone && sect('Time zone', ...zoneBox),
+        me.owner ? sub(backupBox()) : null]],
+      ['about', 'About', [
+        sect('This server', h('p', {}, 'Signed in as ' + person(me.name) + ' on ' + me.server + '.'), h('p', { className: 'dim' }, 'You reach Frontarr at ' + location.host + '.' + (plex ? ' ' + plexNow(plex) : '')), h('p', { className: 'dim' }, 'The Mac and Android apps show their version and What’s new on their own Settings pages.'))]],
+    ].map(([id, t, kids]) => [id, t, kids.filter(Boolean)]).filter(g => g[2].length);
+    const go = id => () => { const el = document.getElementById('set-' + id); el.scrollIntoView({ block: 'start' }); el.querySelector('h2').focus(); };
     return [h('h1', {}, 'Settings'), h('p', { className: 'dim' }, 'Changes save by themselves and follow you to every device.'),
-      sect('Theme', themePart()),
-      sect('Size', slide('text', 'Text', 80, 180, 5, 100, '%'), slide('posters', 'Posters', 90, 300, 10, 150, ' px')),
-      sect('Language', h('p', { className: 'dim' }, 'The words on Frontarr’s own pages, on this device. Names of films and shows stay as they are.'), h('div', { className: 'bar' }, I18N.picker())),
-      sect('Lock', h('p', { className: 'dim' }, 'A PIN, password or passkey before anyone can use Frontarr as you. ' + (lockIs.on ? 'It’s on.' : 'It’s off.')), h('button', { onclick: tryIt(lockSettings) }, 'Lock…')),
-      sect('Easier to use', tick('spaced', 'Easier-to-read text', 'More space between letters, words and lines'), tick('bigfocus', 'Bigger highlight', 'A thicker outline on what’s selected, for remotes and keyboards'), tick('underline', 'Underline links', 'So links don’t depend on colour'), tick('calm', 'Less motion', 'Turns off fades and smooth movement')),
-      sect('Playing', tick2('autoplay', 'Play the next one by itself', 'Episodes and playlists carry on after a short countdown'),
-        h('label', { className: 'slide' }, h('span', {}, 'Ask “Still watching?”', h('small', { className: 'dim', style: 'display:block' }, 'When nobody has touched anything, before the next one starts')), pickList('Ask “Still watching?”', [['off', 'Never'], ['2', 'After 2 in a row'], ['3', 'After 3 in a row'], ['4', 'After 4 in a row'], ['6', 'After 6 in a row']], String(p.stillWatching || 3), e => keep({ stillWatching: e.target.value === 'off' ? 'off' : +e.target.value }))),
-        h('label', { className: 'slide' }, h('span', {}, 'Video quality'), pickList('Video quality', [['', 'Best'], ['1080', '1080p'], ['720', '720p'], ['480', '480p']], p.quality || '', e => keep({ quality: e.target.value })))),
-      bedBox && sect('Bedtime', h('p', { className: 'dim' }, 'Children can’t play anything between these times. They get a warning 5 minutes before, then the player stops.'), bedBox),
-      sect('Keyboard shortcuts', ...KEYS.section()),
-      sect('Menu', h('p', { className: 'dim' }, 'The menu is in groups. Move an entry inside its group, hide it or rename it with Edit menu, at the bottom of the menu.'), h('div', { className: 'bar' }, h('button', { onclick: () => { sideEditing = true; document.body.classList.add('menu-open'); drawTop(); scrollTo(0, 0); } }, 'Edit the menu now')), menuHidden()), homeRows.length ? sect('Home rows', sorter(homeRows, 'home')) : null,
-      plex && sect('Plex addresses', plexBox),
-      me.owner && sect('BackTrackarr pairing and addresses', h('p', { className: 'dim' }, 'Pairing with BackTrackarr, and the home and away addresses the two use to reach each other, are under ', h('a', { href: '#/arr' }, 'Connections → BackTrackarr → Addresses'), '.')),
-      !me.owner && sect('Plex copy', h('p', { className: 'dim' }, 'What Frontarr has copied from Plex for you, and when it last looked.'), h('a', { className: 'btn', href: '#/copy' }, 'Open Plex copy')),
-      zone && sect('Time zone', ...zoneBox),
-      sect('Servers', h('p', { className: 'dim' }, 'Add servers other people share with you. Their libraries appear next to yours.'), servers),
-      me.owner ? sect('Webhooks', h('p', { className: 'dim' }, 'Tell a Discord channel, ntfy, Home Assistant and others what happens here, and let Plex, Sonarr and Radarr tell Frontarr.'), h('a', { className: 'btn', href: '#/hooks' }, 'Set up webhooks')) : null,
-      sect('Keep a copy', h('div', { className: 'bar' }, h('button', { onclick: () => { const a = h('a', { href: URL.createObjectURL(new Blob([JSON.stringify(prefs(), null, 1)], { type: 'application/json' })), download: 'frontarr-settings.json' }); a.click(); URL.revokeObjectURL(a.href); } }, 'Save my settings to a file'), h('label', { className: 'btn' }, 'Load settings', h('input', { type: 'file', accept: '.json', className: 'sr', onchange: tryIt(async e => { let v; try { v = JSON.parse(await e.target.files[0].text()); } catch { } if (!v || typeof v !== 'object' || Array.isArray(v)) throw new Error('That isn’t a Frontarr settings file.'); me.prefs = {}; keep(v); route(); }) })))),
-      h('button', { onclick: () => { if (confirm('Go back to the original look and order? Themes you made stay in the list.')) { me.prefs = { themes: ownThemes() }; keep({}); route(); } } }, 'Reset everything'),
-      me.owner ? backupBox() : null].filter(Boolean);
+      h('nav', { className: 'set-jump', 'aria-label': 'Sections of Settings' }, groups.map(([id, t]) => h('button', { onclick: go(id) }, t))),
+      ...groups.map(([id, t, kids]) => h('section', { className: 'set-group', id: 'set-' + id }, h('h2', { tabIndex: -1 }, t), kids))];
   },
   async activity() {
     // Live: looks again every 5 seconds while this page is open.

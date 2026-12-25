@@ -264,11 +264,7 @@ struct SettingsWindow: View {
             if model.me?.signedIn == true, !Lock.shared.shut {
                 Proved {
                     TabView {
-                        Tab("General", systemImage: "gearshape") { SettingsView(part: .general) }
-                        Tab("Home", systemImage: "house") { SettingsView(part: .home) }
-                        Tab("Connection", systemImage: "network") { SettingsView(part: .connection) }
-                        if model.me?.owner == true { Tab("Webhooks", systemImage: "bell") { SettingsView(part: .webhooks) } }
-                        Tab("Account", systemImage: "person.crop.circle") { SettingsView(part: .account) }
+                        ForEach(SettingsView.parts, id: \.1) { p in Tab(LocalizedStringKey(p.1), systemImage: p.2) { SettingsView(part: p.0) } }
                     }
                 }
             } else {

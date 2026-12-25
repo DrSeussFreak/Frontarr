@@ -19,6 +19,8 @@ Open a film or an episode and press **Download**. The **Downloads** page lists w
 
 ### Download quality
 
+The choice is in **Settings**, under **Downloads and offline copy**. The Downloads page shows what is chosen.
+
 | App | Choices |
 |---|---|
 | Web | **Original, biggest and best (fastest)** (usual), or **Smaller copy, about 1 GB an hour** |

@@ -274,11 +274,11 @@
     return out;
   };
 
-  // ---- Discord status, in Customize ----
+  // ---- Discord status, in Settings, under Notifications ----
   async function statusBox() {
     const s = await api('status');
-    if (!s.paired) return s.owner ? [h('h2', {}, 'Discord status'), h('p', { className: 'dim' }, 'Connect BackTrackarr under Connections, and Frontarr can show what you’re watching in a Discord channel.')] : [];
-    const out = [h('h2', {}, 'Discord status'), h('p', { className: 'dim' }, 'A line in Discord saying what you’re watching now. It changes when you pause or pick something else, and goes away when you stop. Only people who turn it on are shown.')];
+    if (!s.paired) return s.owner ? [h('h3', {}, 'Discord status'), h('p', { className: 'dim' }, 'Connect BackTrackarr under Connections, and Frontarr can show what you’re watching in a Discord channel.')] : [];
+    const out = [h('h3', {}, 'Discord status'), h('p', { className: 'dim' }, 'A line in Discord saying what you’re watching now. It changes when you pause or pick something else, and goes away when you stop. Only people who turn it on are shown.')];
     const on = h('input', { type: 'checkbox', checked: s.on, disabled: !s.channel, onchange: tryIt(async e => { const r = await api('status', { on: e.target.checked }); toast(r.on ? 'Your watching now shows in ' + (r.channelName || 'Discord') + '.' : 'Your watching is no longer shown in Discord.'); }) });
     out.push(h('p', {}, h('label', { style: 'display:inline-flex;align-items:center;gap:8px' }, on, 'Show what I’m watching in Discord')), !s.channel && h('p', { className: 'dim' }, s.owner ? 'Choose a channel first.' : 'The owner hasn’t chosen a Discord channel yet.'), s.owner && s.problem && h('p', { className: 'bad' }, s.problem));
     if (s.owner) {
@@ -298,7 +298,11 @@
   const settingsPage = pages.settings;
   pages.settings = async (...a) => {
     const [out, extra] = await Promise.all([settingsPage(...a), statusBox().catch(() => [])]);
-    return [...[out].flat(), ...extra];
+    // It belongs with the other things Frontarr tells people: the Notifications section.
+    const all = [out].flat(), home = all.find(x => x && x.id === 'set-notices');
+    if (!home || !extra.length) return [...all, ...extra];
+    home.append(h('section', { className: 'set' }, ...extra));
+    return all;
   };
 
   // ---- the sidebar ----

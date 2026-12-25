@@ -555,7 +555,8 @@ struct DownloadsView: View {
             if !Tracked.shared.stopped.isEmpty { Text(Tracked.shared.stopped).foregroundStyle(.red) }
             Section {
                 Text((offline ? "You’re offline, so only downloads can be played.\n" : "") + "Downloads use \(fileSize(dl.used)) · \(fileSize(dl.free)) free on this Mac").foregroundStyle(.secondary)
-                Picker("Download quality", selection: $dl.quality) { ForEach(Downloads.qualities, id: \.0) { Text($0.1).tag($0.0) } }
+                LabeledContent("Download quality", value: Downloads.qualities.first { $0.0 == dl.quality }?.1 ?? "")
+                Button("Change in Settings") { Door.shared.ask(.page("settings")) }
             }
             if all.isEmpty { Text("Nothing is downloaded yet.\n\nOpen a film or an episode and choose Download to watch it with no connection.").foregroundStyle(.secondary).padding(.vertical) }
             ForEach(all) { d in row(d) }

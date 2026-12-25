@@ -500,7 +500,13 @@ struct SmartEditor: View {
 struct SettingsView: View {
     @Environment(Model.self) private var model
     /// The sidebar's page shows everything; the Settings window shows one part in each tab.
-    enum Part { case all, general, home, connection, webhooks, account }
+    enum Part: CaseIterable { case all, account, look, playback, downloads, menu, notices, lock, connections, about }
+    /// The nine sections, in the same order and words as on the web and Android.
+    static let parts: [(Part, String, String)] = [(.account, "Account and sign-in", "person.crop.circle"), (.look, "Appearance", "paintbrush"), (.playback, "Playback", "play.circle"), (.downloads, "Downloads and offline copy", "arrow.down.circle"), (.menu, "Menu", "sidebar.left"), (.notices, "Notifications", "bell"), (.lock, "Lock and PIN", "lock"), (.connections, "Connections", "network"), (.about, "About", "info.circle")]
+    /// A section's heading on the page that shows them all; a tab of the Settings window already carries the name.
+    @ViewBuilder private func group(_ title: String) -> some View {
+        if part == .all { Section { EmptyView() } header: { Text(LocalizedStringKey(title)).font(.title2.bold()).foregroundStyle(.primary).textCase(nil).accessibilityAddTraits(.isHeader) } }
+    }
     var part = Part.all
     private func has(_ p: Part) -> Bool { part == .all || part == p }
     private struct ServerEntry: Codable, Identifiable { var id, name: String; var main, owned, added: Bool }
@@ -516,23 +522,50 @@ struct SettingsView: View {
     private var rows: [String] { let o = home.order ?? []; return titles.enumerated().sorted { (o.firstIndex(of: $0.element) ?? 999, $0.offset) < (o.firstIndex(of: $1.element) ?? 999, $1.offset) }.map(\.element) }
     var body: some View {
         List {
-          if has(.general) {
+          if has(.account) {
+            group("Account and sign-in")
+            Section("Account") {
+                LabeledContent("Signed in as", value: model.me?.name.map(model.person) ?? "")
+                LabeledContent("Plex server", value: model.me?.server ?? "")
+                Button("Accounts…") { accounts = true }
+                Button("Sign out", role: .destructive) { Task { await model.signOut() } }
+            }
+            .sheet(isPresented: $accounts) { WhoIsWatching() }
+            FrontarrServers()
+            Section("Plex servers") {
+                if let servers { ForEach(servers) { s in LabeledContent(s.name) { if s.main { Text("Main") } else { Button(s.added ? "Remove" : "Add") { Task { await model.attempt { try await model.tell("servers", SetServer(id: s.id, add: !s.added)); self.servers = try await model.get("servers"); model.notice = s.added ? "\(s.name) was removed." : "\(s.name) was added. Its libraries appear as they’re copied." } } } } } } } else { Text("Asking Plex…").foregroundStyle(.secondary) }
+            }
+            KeepACopy()
+          }
+          if has(.look) {
+            group("Appearance")
             Section("Look") {
                 ThemePicker()
                 OwnThemeRows()
                 LabeledContent("Poster size") { Slider(value: Binding(get: { model.posterSize }, set: { model.keep("posters", .number($0.rounded())) }), in: 90...300, step: 10).frame(maxWidth: 260).accessibilityLabel("Poster size") }
                 LanguagePicker()
             }
+          }
+          if has(.playback) {
+            group("Playback")
             Section("Playing") {
                 Toggle("Play the next one by itself", isOn: Binding(get: { model.prefs["autoplay"]?.flag != false }, set: { model.keep("autoplay", .bool($0)) }))
                 Picker("Video quality", selection: text("quality", "")) { Text("Original").tag(""); Text("1080p").tag("1080"); Text("720p").tag("720"); Text("480p").tag("480") }
                 StillWatchingPicker()
                 SleepPicker()
             }
-            if model.me?.owner == true { BedtimeSettings(); TimeZoneSettings() }
-            DiscordStatus()
-            Section("This Mac") { OpenAtLogin(); WhatsNewRow() }
+            if model.me?.owner == true { BedtimeSettings() }
+          }
+          if has(.downloads) {
+            group("Downloads and offline copy")
+            Section("Downloads") {
+                Picker("Download quality", selection: Binding(get: { Downloads.shared.quality }, set: { Downloads.shared.quality = $0 })) { ForEach(Downloads.qualities, id: \.0) { Text($0.1).tag($0.0) } }
+                Button("Open Downloads") { Door.shared.ask(.page("downloads")) }
+            }
             PictureSettings()
+          }
+          if has(.menu) {
+            group("Menu")
             Section("Menu") {
                 Text("The menu is in groups. Move an entry inside its group, hide it or rename it with Edit menu, at the bottom of the menu. It’s the same on all your devices.").foregroundStyle(.secondary)
                 // What was hidden from the menu can still be opened from here, and shown again.
@@ -544,9 +577,8 @@ struct SettingsView: View {
                         Button("Show") { var s = model.side; s.hidden = (s.hidden ?? []).filter { $0 != p.id }; model.side = s }.accessibilityLabel("Show \(p.title) in the menu") }
                 }
             }
-          }
-            if has(.home) && titles.isEmpty { Section("Home") { Text("Home has no rows to arrange yet.").foregroundStyle(.secondary) } }
-            if has(.home) && !titles.isEmpty {
+            if titles.isEmpty { Section("Home") { Text("Home has no rows to arrange yet.").foregroundStyle(.secondary) } }
+            if !titles.isEmpty {
                 Section {
                     ForEach(rows, id: \.self) { t in
                         HStack {
@@ -559,29 +591,38 @@ struct SettingsView: View {
                     }.onMove { a, b in var r = rows; r.move(fromOffsets: a, toOffset: b); var h = home; h.order = r; home = h }
                 } header: { Text("Home") } footer: { Text("Drag to change the order of the rows on Home. Open any playlist or collection to add it here.") }
             }
-          if has(.connection) {
+          }
+          if has(.notices) {
+            group("Notifications")
+            Section { Text("Frontarr tells you on this Mac about a new episode of a show you watch and a film from your watchlist that has arrived. Turn these off or on in System Settings, under Notifications.").foregroundStyle(.secondary) }
+            DiscordStatus()
+            if model.me?.owner == true { WebhookSettings() }
+          }
+          if has(.lock) {
+            group("Lock and PIN")
+            Section {
+                Text("A PIN or password before anyone can use Frontarr as you.").foregroundStyle(.secondary)
+                LabeledContent("Lock") { Button(Lock.shared.info?.on == true ? "On…" : "Off…") { locking = true } }
+            }
+            .sheet(isPresented: $locking) { LockSettings() }
+          }
+          if has(.connections) {
+            group("Connections")
+            if model.me?.owner == true { Section { Text("Sonarr, Radarr, BackTrackarr and the other apps Frontarr talks to.").foregroundStyle(.secondary); Button("Open Connections") { Door.shared.ask(.page("arr")) } } }
             FrontarrAddresses()
             if model.onThisMac { Section { LabeledContent("Address for other devices", value: Self.lan.map { "\($0):8788" } ?? "Not on a network").textSelection(.enabled) } }
             if model.me?.owner == true { PlexAddresses() }
-            Section("Plex servers") {
-                if let servers { ForEach(servers) { s in LabeledContent(s.name) { if s.main { Text("Main") } else { Button(s.added ? "Remove" : "Add") { Task { await model.attempt { try await model.tell("servers", SetServer(id: s.id, add: !s.added)); self.servers = try await model.get("servers"); model.notice = s.added ? "\(s.name) was removed." : "\(s.name) was added. Its libraries appear as they’re copied." } } } } } } } else { Text("Asking Plex…").foregroundStyle(.secondary) }
-            }
             if !model.onThisMac && model.me?.owner == true { Section { BringSetup() } }
+            if model.me?.owner == true { TimeZoneSettings(); ServerBackup() }
           }
-          if has(.webhooks) && model.me?.owner == true { WebhookSettings() }
-          if has(.account) {
-            Section("Account") {
-                LabeledContent("Signed in as", value: model.me?.name.map(model.person) ?? "")
-                LabeledContent("Plex server", value: model.me?.server ?? "")
-                Button("Accounts…") { accounts = true }
-                LabeledContent("Lock") { Button(Lock.shared.info?.on == true ? "On…" : "Off…") { locking = true } }
-                Button("Sign out", role: .destructive) { Task { await model.signOut() } }
+          if has(.about) {
+            group("About")
+            Section {
+                LabeledContent("Frontarr for Mac", value: WhatsNew.version)
+                LabeledContent("Frontarr at", value: model.onThisMac ? "This Mac" : model.address).textSelection(.enabled)
+                WhatsNewRow()
+                OpenAtLogin()
             }
-            .sheet(isPresented: $accounts) { WhoIsWatching() }
-            .sheet(isPresented: $locking) { LockSettings() }
-            FrontarrServers()
-            KeepACopy()
-            if model.me?.owner == true { ServerBackup() }
           }
         }
         .task { servers = try? await model.get("servers") }

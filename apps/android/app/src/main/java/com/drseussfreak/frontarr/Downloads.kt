@@ -297,11 +297,11 @@ fun DownloadsPage(offline: Boolean = false) {
     var removing by remember { mutableStateOf<JSONObject?>(null) }
     LaunchedEffect(Unit) { Downloads.send(); while (true) { Downloads.check(); delay(1000) } }
     val all = Downloads.items.values.sortedWith(compareBy({ it.s("show").ifEmpty { it.s("title") }.lowercase() }, { it.optInt("season") }, { it.optInt("episode") }))
-    if (all.isEmpty()) return Column(Modifier.fillMaxSize().padding(16.dp)) { TrackedNotes(); QualityChoice(); Empty("Nothing is downloaded yet.\n\nOpen a film or an episode and choose Download to watch it with no connection.") }
+    if (all.isEmpty()) return Column(Modifier.fillMaxSize().padding(16.dp)) { TrackedNotes(); QualityLink(); Empty("Nothing is downloaded yet.\n\nOpen a film or an episode and choose Download to watch it with no connection.") }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         item { Dim((if (offline) "You’re offline, so only downloads can be played.\n" else "") + "Downloads use ${bytes(context, Downloads.used())} · ${bytes(context, Downloads.free())} free on this phone", Modifier.padding(4.dp, 4.dp, 4.dp, 10.dp)) }
         item { TrackedNotes() }
-        item { QualityChoice() }
+        item { QualityLink() }
         items(all, key = { it.s("key") }) { d ->
             val key = d.s("key"); val done = d.optBoolean("done"); val failed = d.optBoolean("failed"); val c = d.kept(); val p = Downloads.progress[key]
             Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
@@ -550,5 +550,12 @@ internal class FilmClock(private val length: Long) {
 }
 
 /** How big downloads are. Automatic copies the original at home, where that is quickest, unless it is huge. */
+/** Where the choice used to be on the Downloads page: what is chosen, and the way to Settings, where it lives now. */
+@Composable
+fun QualityLink() = Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+    Dim("Download quality: " + (Downloads.qualities.firstOrNull { it.first == Downloads.quality }?.second ?: ""), Modifier.weight(1f))
+    TextButton({ Keys.go = "settings" }, Modifier.focusRing()) { Text("Change in Settings") }
+}
+
 @Composable
 fun QualityChoice() = Choice("Download quality", Downloads.qualities, Downloads.quality, show = true, modifier = Modifier.padding(bottom = 8.dp)) { Downloads.pickQuality(it) }
