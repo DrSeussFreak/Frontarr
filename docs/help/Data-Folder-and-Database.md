@@ -61,6 +61,7 @@ The `images/` folder can be deleted while the server is stopped. Pictures are fe
 | `list_place` | Where each person is in a list. |
 | `list_mirror` | Smart playlists that are also kept on Plex. |
 | `list_gen`, `list_changed` | Counters for all lists and for each list, so the lists page knows which to work out again. |
+| `lists_page` | Each person's lists page as last worked out, so it is quick after a restart. |
 | `watch_gen` | The same for Up next: it moves when something is watched or an episode changes. |
 
 **Waiting and syncing**

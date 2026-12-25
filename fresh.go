@@ -206,7 +206,7 @@ func (a *app) freshen(u *user) {
 	}
 	// What the server kept for a while is asked for anew.
 	a.continues.Delete(u.ID)
-	listsKept.Delete(fmt.Sprintf("%p|%d", a, u.ID))
+	a.forgetLists(u)
 	hiddenLibs.Lock()
 	delete(hiddenLibs.by, a.hiddenKey(u))
 	hiddenLibs.Unlock()

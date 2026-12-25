@@ -91,7 +91,7 @@ Pictures are resized by Plex and kept in the `images` folder: posters 400×600, 
 
 ### Lists kept ready
 
-The answer for the lists page is kept ready. When a list changes, only that list is worked out again, at once. The rest is refreshed in the background after 30 seconds. All of it is worked out again when you refresh the page, or when a library is hidden or shown.
+The answer for the lists page is kept ready. When a list changes, only that list is worked out again, at once. The rest is refreshed in the background after 30 seconds. All of it is worked out again when you refresh the page, or when a library is hidden or shown. It is also kept in the database, so a restart doesn't mean working out every list again.
 
 ### Other answers kept ready
 
