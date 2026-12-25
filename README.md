@@ -68,3 +68,7 @@ files, refresh all metadata, analyze, empty the trash, stop a running job,
 rename it, and change Plex's own settings for it. When Plex is done, Frontarr
 copies what changed by itself. Libraries shared by somebody else can't be
 managed. Folders are still changed in Plex.
+
+## Licence
+
+Frontarr is free software under the GNU General Public License, version 3. See [LICENSE](LICENSE).
