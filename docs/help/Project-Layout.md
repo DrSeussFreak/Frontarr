@@ -29,7 +29,8 @@ There is no iPhone or iPad app. `apps/apple` is Mac only.
 | `accounts.go` | The accounts used on one device. |
 | `people.go` | Switching between the people of a Plex Home. |
 | `lock.go` | The PIN, password or passkey lock. |
-| `hide.go` | Keeps libraries hidden by BackTrackarr out of every answer. |
+| `guard.go` | What a person may see: the titles Plex gave them. The one check every list uses. |
+| `hide.go` | The filter every request and answer passes through: keeps out titles Plex doesn't give that person, and libraries hidden by BackTrackarr. |
 | `bedtime.go` | Children's bedtimes. |
 | `timezone.go` | The server's time zone. |
 | `hello.go` | Lets an app find the server again at another address. |

@@ -101,6 +101,9 @@ func (a *app) feedFor(u *user, f feedItem) (feedItem, bool) {
 	if f.Event != "added" {
 		return f, u.Owner // the DVR is the owner's
 	}
+	if !u.Owner && !a.st.has(u.ID, f.Key) {
+		return f, false // not a title Plex gives them
+	}
 	switch f.Type {
 	case "episode":
 		var n int

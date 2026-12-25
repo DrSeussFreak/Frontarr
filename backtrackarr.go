@@ -353,7 +353,7 @@ func (a *app) btkRecs(c *call) (any, error) {
 		default:
 			continue
 		}
-		a.st.db.QueryRow(`SELECT key,thumb FROM items WHERE type=? AND `+cond+` LIMIT 1`, typ, arg).Scan(&r.Key, &r.Thumb)
+		a.st.db.QueryRow(`SELECT key,thumb FROM items WHERE `+theirs("items.key")+` AND type=? AND `+cond+` LIMIT 1`, c.u.ID, typ, arg).Scan(&r.Key, &r.Thumb)
 	}
 	return map[string]any{"user": in.User, "items": in.Items, "add_to": in.AddTo, "can_add": c.u.Owner}, nil
 }

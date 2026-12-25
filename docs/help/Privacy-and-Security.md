@@ -29,7 +29,8 @@ Things worth doing:
 | Session codes | Only a hash |
 | Lock PIN or password | Only a salted hash |
 | *arr app keys | On the server. Pages are told only that a key is saved. |
-| Pictures | A picture cache in the `images` folder of the data folder |
+| Pictures | A picture cache in the `images` folder of the data folder. A kept picture is handed only to someone Plex gives that title to. |
+| What each person may see | Decided by Plex, per person. See [Plex's limits apply here](Signing-In-and-People.md#plexs-limits-apply-here). |
 
 Outside Docker the data folder is by default in the computer's own app folder, not next to the program. See [Data folder and database](Data-Folder-and-Database.md).
 

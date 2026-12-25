@@ -261,7 +261,7 @@ func firstOf(items []seen, series func(string) []string) int {
 // ---- reading the history ----
 
 func (a *app) showEpisodes(u *user, show string) ([]seen, error) {
-	return scanSeen(a.st.db.Query(`SELECT `+seenCols+` FROM items i LEFT JOIN state s ON s.key=i.key AND s.user_id=? WHERE i.show_key=? AND i.type='episode'`, u.ID, show))
+	return scanSeen(a.st.db.Query(`SELECT `+seenCols+` FROM items i CROSS JOIN state s ON s.key=i.key AND s.user_id=? WHERE i.show_key=? AND i.type='episode'`, u.ID, show))
 }
 
 func (a *app) listSeen(u *user, l *list) ([]seen, error) {
@@ -280,7 +280,7 @@ func (a *app) listSeen(u *user, l *list) ([]seen, error) {
 			if c.Type == "season" {
 				col = "parent_key"
 			}
-			rows, err := a.st.db.Query(`SELECT key FROM items WHERE `+col+`=? AND type='episode' ORDER BY season=0,season,episode`, c.Key)
+			rows, err := a.st.db.Query(`SELECT key FROM items WHERE `+col+`=? AND type='episode' AND `+theirs("items.key")+` ORDER BY season=0,season,episode`, c.Key, u.ID)
 			if err != nil {
 				return nil, err
 			}
@@ -301,7 +301,7 @@ func (a *app) seenByKeys(u *user, keys []any) ([]seen, error) {
 	if len(keys) == 0 {
 		return nil, nil
 	}
-	return scanSeen(a.st.db.Query(`SELECT `+seenCols+` FROM json_each(?) j JOIN items i ON i.key=j.value LEFT JOIN state s ON s.key=i.key AND s.user_id=? ORDER BY j.key`, jsonList(keys), u.ID))
+	return scanSeen(a.st.db.Query(`SELECT `+seenCols+` FROM json_each(?) j CROSS JOIN items i ON i.key=j.value CROSS JOIN state s ON s.key=i.key AND s.user_id=? ORDER BY j.key`, jsonList(keys), u.ID))
 }
 
 // filmSeries gives, for a film, the films sharing a film series with it: a

@@ -197,8 +197,8 @@ func (a *app) api(signedIn bool, fn func(*call) (any, error)) http.HandlerFunc {
 			writeJSON(w, 401, map[string]string{"error": "Sign in first."})
 			return
 		}
-		// Libraries BackTrackarr hides from this person: refused when opened,
-		// left out of every answer.
+		// What Plex doesn't give this person, and libraries BackTrackarr hides
+		// from them: refused when opened, left out of every answer (hide.go).
 		var hide *hider
 		if c.u != nil && !c.u.Owner {
 			if hide = a.hiderFor(c.u); hide != nil && hide.refuses(r) {
@@ -257,7 +257,7 @@ func (a *app) api(signedIn bool, fn func(*call) (any, error)) http.HandlerFunc {
 			return
 		}
 		if v != nil {
-			if hide != nil {
+			if hide != nil && !cleanOff {
 				v = hide.clean(r, v)
 			}
 			writeJSON(w, 200, v)

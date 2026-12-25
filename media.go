@@ -777,7 +777,7 @@ func (a *app) recordings(c *call) (any, error) {
 	for _, x := range rules {
 		titles = append(titles, x.Title)
 	}
-	return map[string]any{"now": now, "scheduled": plan, "rules": rules, "failed": failed, "recorded": a.recentlyRecorded(ctx, titles), "tuners": tuners, "canRecord": a.dvrMay(c.u), "owner": c.u.Owner}, nil
+	return map[string]any{"now": now, "scheduled": plan, "rules": rules, "failed": failed, "recorded": a.recentlyRecorded(ctx, c.u, titles), "tuners": tuners, "canRecord": a.dvrMay(c.u), "owner": c.u.Owner}, nil
 }
 
 var channelRE = regexp.MustCompile(`^[A-Za-z0-9._-]{1,120}$`)

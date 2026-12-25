@@ -92,6 +92,7 @@ func (a *app) enter(c *call, uid int64, fresh bool) error {
 		return err
 	}
 	a.cookie(c, t, cookieAge(exp))
+	a.limitsSoon(uid)
 	return nil
 }
 

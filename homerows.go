@@ -406,7 +406,7 @@ func (a *app) setHomeRow(c *call) (any, error) {
 // this person can see.
 func (a *app) homeGenres(c *call) (any, error) {
 	hid := a.hiddenFor(c.u)
-	rows, err := a.st.db.Query(`SELECT DISTINCT t.value, i.section FROM tags t JOIN items i ON i.key=t.key WHERE t.kind='genre' AND i.type IN('movie','show','artist','album') ORDER BY t.value COLLATE NOCASE`)
+	rows, err := a.st.db.Query(`SELECT DISTINCT t.value, i.section FROM tags t JOIN items i ON i.key=t.key WHERE t.kind='genre' AND i.type IN('movie','show','artist','album') AND `+theirs("i.key")+` ORDER BY t.value COLLATE NOCASE`, c.u.ID)
 	if err != nil {
 		return nil, err
 	}

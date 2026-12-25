@@ -104,7 +104,8 @@ So Home, Up next and Search do not wait for Plex or BackTrackarr once each has a
 ## Limits
 
 - The copy is not instant for changes made elsewhere.
-- Copying uses each person's own Plex access, so people see only what Plex lets them see.
+- Copying uses each person's own Plex access, so people see only what Plex lets them see. A limit changed in Plex holds here from that person's next copy: see [Signing in and people](Signing-In-and-People.md#plexs-limits-apply-here).
+- For anyone but the owner, an empty list of libraries from Plex is believed (nothing is shared with them any more) and their copy empties. For the owner it is treated as a fault at Plex and nothing is changed.
 - Frontarr needs Plex to play.
 
 ## Where it is in the code

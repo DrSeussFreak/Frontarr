@@ -115,6 +115,14 @@ func (c *copier) copy(ctx context.Context, u *user, full bool) error {
 		}
 	}
 	secs, err := c.libraries(ctx, p, u, run)
+	if errors.Is(err, errUnauthorized) && !u.Owner {
+		// Plex no longer accepts this person (taken out of the Home, say):
+		// what it once gave them isn't theirs to see. Signing in again
+		// brings a new copy.
+		if err := c.forget(u); err != nil {
+			return err
+		}
+	}
 	if err != nil {
 		return err
 	}
@@ -231,6 +239,21 @@ func (c *copier) copy(ctx context.Context, u *user, full bool) error {
 	return err
 }
 
+// forget empties one person's copy: every title Plex gave them, and their
+// libraries. The titles stay for whoever else has them.
+func (c *copier) forget(u *user) error {
+	if err := c.st.setKV(fmt.Sprintf("sections:%d", u.ID), "[]"); err != nil {
+		return err
+	}
+	return c.st.tx(func(tx *sql.Tx) error {
+		if _, err := tx.Exec(`DELETE FROM state WHERE user_id=?`, u.ID); err != nil {
+			return err
+		}
+		_, err := tx.Exec(`UPDATE users SET copied_at=0 WHERE id=?`, u.ID)
+		return err
+	})
+}
+
 // counts notes that this person's libraries are in, as of now.
 func (c *copier) counts(u *user) (int64, error) {
 	at := time.Now().Unix()
@@ -264,7 +287,10 @@ func (c *copier) libraries(ctx context.Context, p *plexClient, u *user, run int6
 	if err != nil {
 		return nil, err
 	}
-	if len(mc.Directory) == 0 {
+	// For the owner an empty list is a fault at Plex, and nothing is changed.
+	// For anyone else it is an answer: nothing is shared with them any more,
+	// and their copy empties.
+	if len(mc.Directory) == 0 && u.Owner {
 		return nil, fmt.Errorf("Plex listed no libraries, so nothing was changed")
 	}
 	return mc.Directory, nil

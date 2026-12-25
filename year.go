@@ -54,8 +54,16 @@ func (a *app) yearReview(c *call) (any, error) {
 	if len(accounts) > 1 {
 		in = "?,?"
 	}
+	// Someone looking at their own year sees only what Plex still gives them:
+	// a title since taken from them by a limit isn't named or counted. What
+	// has left the server altogether is theirs to remember.
+	still := ""
+	args := append(accounts, from.Unix(), to.Unix())
+	if !c.u.Owner {
+		still, args = ` AND (i.key IS NULL OR `+theirs("i.key")+`)`, append(args, c.u.ID)
+	}
 	rows, err := a.st.db.Query(`SELECT p.key, ifnull(p.type,''), ifnull(p.title,''), ifnull(p.show_title,''), p.viewed_at, ifnull(i.duration,0), ifnull(i.show_key,'')
-		FROM plays p LEFT JOIN items i ON i.key=p.key WHERE p.account IN (`+in+`) AND p.viewed_at>=? AND p.viewed_at<? ORDER BY p.viewed_at`, append(accounts, from.Unix(), to.Unix())...)
+		FROM plays p LEFT JOIN items i ON i.key=p.key WHERE p.account IN (`+in+`) AND p.viewed_at>=? AND p.viewed_at<?`+still+` ORDER BY p.viewed_at`, args...)
 	if err != nil {
 		return nil, err
 	}

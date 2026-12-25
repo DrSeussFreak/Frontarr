@@ -137,6 +137,7 @@ func TestRemoteControl(t *testing.T) {
 // knows whether a change was their own.
 func TestWatchTogether(t *testing.T) {
 	a, device := tgDevices(t)
+	plexGave(a, 8) // Plex shares everything with the guest
 	key := someKey(t, a)
 	host, guest := device(7, "Mac"), device(8, "Pixel")
 
@@ -353,6 +354,7 @@ func TestTogetherDemo(t *testing.T) {
 		t.Skip("only on request")
 	}
 	a, _, _, _ := setup(t)
+	plexGave(a, 8, 9) // Plex shares everything with them
 	film := os.Getenv("FRONTARR_TG_VIDEO")
 	second := int64(7)
 	if os.Getenv("FRONTARR_TG_SECOND") == "8" {

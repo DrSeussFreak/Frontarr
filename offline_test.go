@@ -20,6 +20,7 @@ func TestDownloadsThroughBackTrackarr(t *testing.T) {
 		t.Fatal("not paired:", code, b)
 	}
 	a.st.db.Exec(`INSERT INTO items(key,type,title,show_key,show_title,guid,section) VALUES('71','show','Show','','','g-s','4'),('72','episode','Pilot','71','Show','g-e',''),('73','movie','Film','','','g-m','2')`)
+	plexGave(a, 8) // Plex shares everything with the guest
 
 	var mu sync.Mutex
 	var got []string // viewer method path body

@@ -634,8 +634,9 @@ func clashes(l []airing, tuners int) []bool {
 	return out
 }
 
-// recentlyRecorded lists what came into the library lately for the rules.
-func (a *app) recentlyRecorded(ctx context.Context, titles []string) []map[string]any {
+// recentlyRecorded lists what came into the library lately for the rules: of
+// it, what Plex gave this person.
+func (a *app) recentlyRecorded(ctx context.Context, u *user, titles []string) []map[string]any {
 	out := []map[string]any{}
 	if len(titles) == 0 {
 		return out
@@ -643,7 +644,7 @@ func (a *app) recentlyRecorded(ctx context.Context, titles []string) []map[strin
 	b, _ := json.Marshal(titles)
 	rows, err := a.st.db.QueryContext(ctx, `SELECT key,type,ifnull(title,''),ifnull(show_title,''),ifnull(season,0),ifnull(episode,0),ifnull(added_at,0),ifnull(thumb,'') FROM items
 		WHERE type IN ('episode','movie') AND added_at>?1 AND (CASE type WHEN 'episode' THEN show_title ELSE title END) COLLATE NOCASE IN (SELECT value FROM json_each(?2))
-		ORDER BY added_at DESC LIMIT 5000`, time.Now().Unix()-30*86400, string(b))
+		AND EXISTS(SELECT 1 FROM state g WHERE g.user_id=?3 AND g.key=items.key) ORDER BY added_at DESC LIMIT 5000`, time.Now().Unix()-30*86400, string(b), u.ID)
 	if err != nil {
 		return out
 	}

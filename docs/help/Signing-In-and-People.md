@@ -56,6 +56,28 @@ If your Plex account is in a Plex Home, the Accounts area also lists the people 
 - If the person has a PIN, Frontarr asks for it. It does this even where Plex itself would let the Home owner skip it.
 - The server must be shared with that person in Plex. Otherwise Frontarr says they can't open it and to share it with them first.
 
+### Plex's limits apply here
+
+What a person may see is decided in Plex, and Frontarr keeps to it. This matters most for a managed or child account.
+
+- **Libraries.** A person sees only the libraries shared with them in Plex.
+- **Ratings and labels.** If Plex limits a person by rating (nothing rated R or TV-MA, say) or by label, the same titles are kept from them in Frontarr.
+- **Everywhere.** A title Plex doesn't give a person is not in their Home rows, lists, search, filters, counts, notifications, Your year or downloads. Its poster is not handed to them, and opening it, playing it or casting it is refused.
+- **Nothing shared.** A person with no libraries shared sees no titles at all.
+- **Taken out of the Plex Home.** When Plex stops accepting a person, their copy here is emptied at the next look.
+
+How soon a change you make in Plex shows in Frontarr:
+
+| When | What happens |
+|---|---|
+| The person is switched to, or signs in, on a device | Their copy is read from Plex again if it is more than 10 minutes old. It takes from seconds to a few minutes, by the size of the libraries. |
+| The person presses **Refresh Frontarr** | Their copy is read again at once. |
+| Otherwise | Within 6 hours, at the next full copy. |
+
+Until then a title you have just taken away may still be listed with its name and poster. Plex itself refuses to play it from the moment you change the limit.
+
+The owner is not limited: Plex gives the owner everything on their own server.
+
 ### Signing out
 
 Choose **Sign out …** in **Accounts** (or **Sign out** in settings or on the **Plex copy** page). That account is taken off this device. If other accounts remain, you can pick one of them.
@@ -91,6 +113,8 @@ Choose **Sign out …** in **Accounts** (or **Sign out** in settings or on the *
 
 ## Limits
 
+- A limit changed in Plex shows here when that person's copy is next read: see **Plex's limits apply here** above. It is not instant.
+- Audiobookshelf is not part of Plex. Who may open which audiobooks there is decided by BackTrackarr and Audiobookshelf, not by Plex's limits.
 - Signing out takes the account off the device. No code was found that erases the person's stored Plex sign-in from the server, and the 6-hour copy still runs for every person the server knows.
 - There is a server route for removing another account from a device, but no button for it was found in the apps.
 - The Mac and Android apps have only the code way of signing in.

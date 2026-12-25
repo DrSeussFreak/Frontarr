@@ -2615,6 +2615,7 @@ func TestFoldersSeasonsNetworksAndPhotoFilters(t *testing.T) {
 // for that child inside them, crossing midnight too.
 func TestBedtime(t *testing.T) {
 	a, _, _, do := setup(t)
+	plexGave(a, 8, 9) // Plex shares everything with them
 	tv := httptest.NewServer(fakePlexTV())
 	defer tv.Close()
 	oldTV, oldClock, oldZone := plexTV, bedClock, time.Local

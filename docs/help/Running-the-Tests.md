@@ -110,6 +110,7 @@ The copy is made again on each build, so it holds your latest code only after a 
 | `app_test.go` | The stand-in Plex server, copying, smart lists, playback access, tracking, hooks, addresses, people, BackTrackarr, the demo. |
 | `lock_test.go` | The lock: every address refuses a locked sign-in except a short list. |
 | `hide_test.go` | A hidden library never appears in any answer. |
+| `guard_test.go` | Plex's limits hold everywhere: a stand-in Plex with an owner and a restricted member (two of five libraries, a rating limit, a label limit), then every route in the source asked as the member. Fails if any answer names, pictures or counts a title Plex doesn't give them, or if a route meant for the owner answers them. Run twice: with the filter every answer passes through, and with it off. |
 | `sync_test.go`, `later_test.go` | The device's own copy, and changes made with no server. |
 | `live_test.go` | Plex's live messages. |
 | `together_test.go` | Remote control, watching together, share links. |

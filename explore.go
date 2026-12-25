@@ -90,7 +90,7 @@ func (a *app) exploreList(c *call) (any, error) {
 	var ahead []string
 	for i := range got.Items {
 		it := &got.Items[i]
-		it.LibKey, it.LibThumb = a.inLibrary(it, seen)
+		it.LibKey, it.LibThumb = a.inLibrary(c.u, it, seen)
 		from := it.Poster
 		if it.Poster = explorePicture(from); it.Poster != "" && it.LibThumb == "" {
 			ahead = append(ahead, exploreAddress(from))
@@ -104,14 +104,14 @@ func (a *app) exploreList(c *call) (any, error) {
 }
 
 // inLibrary finds a title in the libraries given, by its ids, else by its
-// exact name and year.
-func (a *app) inLibrary(it *exploreTitle, seen map[string]bool) (key, thumb string) {
+// exact name and year. Only a title Plex gave this person counts.
+func (a *app) inLibrary(u *user, it *exploreTitle, seen map[string]bool) (key, thumb string) {
 	typ := map[string]string{"movie": "movie", "show": "show"}[it.Kind]
 	if typ == "" {
 		return "", ""
 	}
 	try := func(cond string, args ...any) bool {
-		rows, err := a.st.db.Query(`SELECT key,COALESCE(thumb,''),COALESCE(section,'') FROM items WHERE type=? AND `+cond+` LIMIT 8`, append([]any{typ}, args...)...)
+		rows, err := a.st.db.Query(`SELECT key,COALESCE(thumb,''),COALESCE(section,'') FROM items WHERE `+theirs("items.key")+` AND type=? AND `+cond+` LIMIT 8`, append([]any{u.ID, typ}, args...)...)
 		if err != nil {
 			return false
 		}
