@@ -186,9 +186,21 @@ func (c *copier) copy(ctx context.Context, u *user, full bool) error {
 	if err != nil {
 		return err
 	}
+	// From here the copy counts: the two-minute check and Plex's live events
+	// can start. The rest can take hours the first time, one part of it may
+	// fail every time, and a restart may cut it short (see copyDue).
+	if err := c.st.setKV(copyOpen(u.ID), "1"); err != nil {
+		return err
+	}
+	in, err := c.counts(u)
+	if err != nil {
+		return err
+	}
 	for _, sp := range order {
 		if err := c.details(ctx, sp); err != nil {
 			if sp == p {
+				note("full records", err)
+				c.last(u, max(time.Now().Unix(), in+1), problems)
 				return fmt.Errorf("full records: %w", err)
 			}
 			note(sp.name, err)
@@ -206,13 +218,32 @@ func (c *copier) copy(ctx context.Context, u *user, full bool) error {
 	}
 	// Kept on disk, so the finish time survives a restart and shows even when
 	// something besides the libraries couldn't be read.
-	c.st.setKV(fmt.Sprintf("copy_last:%d", u.ID), asJSON(map[string]any{"at": time.Now().Unix(), "problems": problems}))
+	if err := c.st.setKV(copyOpen(u.ID), ""); err != nil {
+		return err
+	}
 	if len(problems) > 0 {
+		c.last(u, max(time.Now().Unix(), in+1), problems) // later than the libraries, so the page shows the problems
 		return fmt.Errorf("the libraries were copied, but not everything else: %s", strings.Join(problems, "; "))
 	}
-	_, err = c.st.db.Exec(`UPDATE users SET copied_at=? WHERE id=?`, time.Now().Unix(), u.ID)
+	at, err := c.counts(u)
+	c.last(u, at, nil)
 	return err
 }
+
+// counts notes that this person's libraries are in, as of now.
+func (c *copier) counts(u *user) (int64, error) {
+	at := time.Now().Unix()
+	_, err := c.st.db.Exec(`UPDATE users SET copied_at=? WHERE id=?`, at, u.ID)
+	return at, err
+}
+
+// last keeps when the last copy ended and what couldn't be read.
+func (c *copier) last(u *user, at int64, problems []string) {
+	c.st.setKV(fmt.Sprintf("copy_last:%d", u.ID), asJSON(map[string]any{"at": at, "problems": problems}))
+}
+
+// copyOpen is set while the libraries are in but the rest isn't yet.
+func copyOpen(userID int64) string { return fmt.Sprintf("copy_open:%d", userID) }
 
 func asJSON(v any) string {
 	b, _ := json.Marshal(v)

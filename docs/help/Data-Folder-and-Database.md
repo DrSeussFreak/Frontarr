@@ -103,7 +103,7 @@ The `images/` folder can be deleted while the server is stopped. Pictures are fe
 
 ## Where it is in the code
 
-- `store.go` (tables, folder, sign-ins, and the indexes that keep Search, Up next and New TV quick)
+- `store.go` (tables, folder, sign-ins, and the indexes that keep Search, Up next, New TV and the Plex copy page quick)
 - `lock.go`, `later.go`, `sync.go`, `playlists.go`, `mirror.go`, `listcache.go`, `upnext.go` (more tables)
 - `images.go` (pictures)
 
