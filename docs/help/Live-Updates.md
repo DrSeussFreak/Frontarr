@@ -45,7 +45,9 @@ What it acts on:
 
 A stop also plans one full look at what changed, which is what webhooks need.
 
-Changes made through Frontarr itself (progress, watched or not) are told to your other devices directly.
+Changes made through Frontarr itself (progress, watched or not, ratings) are told to your other devices directly.
+
+Plex's live events don't mention ratings. A paired BackTrackarr passes on the owner's as they happen; any other is seen at the two-minute check.
 
 ### The two-minute check
 

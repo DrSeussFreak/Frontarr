@@ -3038,6 +3038,10 @@ func TestTellsBackTrackarr(t *testing.T) {
 		t.Fatal(c, b)
 	}
 	wait("rating")
+	if c, b := ask("POST", "/api/rate/1", m{"rating": -1}); c != 200 { // cleared
+		t.Fatal(c, b)
+	}
+	wait("rating")
 }
 
 func TestBackTrackarrPages(t *testing.T) {

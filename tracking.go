@@ -59,7 +59,9 @@ func (a *app) deliver(ctx context.Context, p *plexClient, u *user) (left bool) {
 			switch e.kind {
 			case "rating":
 				q.Set("rating", strconv.FormatFloat(e.value, 'f', -1, 64))
-				err = p.call(ctx, "PUT", "/:/rate", q, nil)
+				if err = p.call(ctx, "PUT", "/:/rate", q, nil); err == nil {
+					a.btkChanged(u, e.key, "rating")
+				}
 			case "watched":
 				act := "/:/unscrobble"
 				if e.value > 0 {

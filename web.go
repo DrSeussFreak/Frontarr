@@ -157,8 +157,9 @@ func writeJSON(w http.ResponseWriter, code int, v any) {
 }
 
 // btkReads is all that BackTrackarr's key opens: whether this Frontarr answers
-// and who owns it, and what is playing. BackTrackarr has never asked for more.
-var btkReads = map[string]bool{"/api/me": true, "/api/activity": true}
+// and who owns it, what is playing, and to say that a rating changed in Plex
+// (it only makes this server look; see rated.go).
+var btkReads = map[string]bool{"GET /api/me": true, "GET /api/activity": true, "POST /api/changed": true}
 
 // api answers with JSON; signedIn routes get the person in c.u.
 func (a *app) api(signedIn bool, fn func(*call) (any, error)) http.HandlerFunc {
@@ -181,8 +182,8 @@ func (a *app) api(signedIn bool, fn func(*call) (any, error)) http.HandlerFunc {
 			}
 		}
 		// BackTrackarr, once paired, reads with the key it was given: as the
-		// owner, and only the pages it uses.
-		if h := r.Header.Get("Authorization"); c.u == nil && r.Method == "GET" && btkReads[r.URL.Path] && strings.HasPrefix(h, "Bearer ") {
+		// owner, and only what it uses.
+		if h := r.Header.Get("Authorization"); c.u == nil && btkReads[r.Method+" "+r.URL.Path] && strings.HasPrefix(h, "Bearer ") {
 			if want := a.st.kv("backtrackarr_back"); want != "" && hashToken(strings.TrimPrefix(h, "Bearer ")) == want {
 				if us, err := a.st.users(); err == nil && len(us) > 0 && us[0].Owner {
 					c.u = us[0]
@@ -369,6 +370,7 @@ func (a *app) handler() http.Handler {
 	m.HandleFunc("POST /api/pref", a.api(true, a.savePref))
 	m.HandleFunc("POST /api/later", a.api(true, a.later))
 	m.HandleFunc("POST /api/rate/{key}", a.api(true, a.rate))
+	m.HandleFunc("POST /api/changed", a.api(true, ownerOnly(a.heardChanged)))
 	m.HandleFunc("GET /api/more/{key}", a.api(true, a.more))
 	m.HandleFunc("GET /img", a.api(true, a.image))
 	m.HandleFunc("GET /stream/", a.api(true, a.stream))

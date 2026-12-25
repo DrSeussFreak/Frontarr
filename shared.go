@@ -214,12 +214,17 @@ func (a *app) rate(c *call) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	if err := p.call(c.r.Context(), "PUT", "/:/rate", url.Values{"key": {key}, "identifier": {"com.plexapp.plugins.library"}, "rating": {strconv.FormatFloat(in.Rating, 'f', -1, 64)}}, nil); err != nil && !a.sendLater(c.u, key, "rating", in.Rating, err) {
+	err = p.call(c.r.Context(), "PUT", "/:/rate", url.Values{"key": {key}, "identifier": {"com.plexapp.plugins.library"}, "rating": {strconv.FormatFloat(in.Rating, 'f', -1, 64)}}, nil)
+	sent := err == nil
+	if err != nil && !a.sendLater(c.u, key, "rating", in.Rating, err) {
 		return nil, err
 	}
 	_, err = a.st.db.Exec(`UPDATE state SET rating=? WHERE user_id=? AND key=?`, max(in.Rating, 0), c.u.ID, key)
 	if in.Rating > 0 {
 		a.tell(event{Event: "rated", Rating: in.Rating}, c.u, key)
+	}
+	a.changed(c.u, key) // their other open devices
+	if sent {           // later: when Plex has it, see deliver
 		a.btkChanged(c.u, key, "rating")
 	}
 	return map[string]bool{"ok": true}, err

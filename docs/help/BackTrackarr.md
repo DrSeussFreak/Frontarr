@@ -130,7 +130,8 @@ If BackTrackarr hides a library from a person, Frontarr leaves it out of everyth
 - "Have AI read it" on title pages.
 - Audiobookshelf features. See [Audiobooks](Audiobooks.md).
 - People's names: BackTrackarr's "Name to show" is used.
-- Ratings and watched marks are reported to BackTrackarr.
+- Ratings and watched marks are reported to BackTrackarr at once, cleared ratings too.
+- The owner's ratings go the other way too: one given in BackTrackarr, or in another Plex app that BackTrackarr hears about, shows here within a second or two. Other people's show at the next two-minute look.
 - Discord status. See [Settings](Settings.md).
 
 ## The work report

@@ -44,6 +44,7 @@ There is no iPhone or iPad app. `apps/apple` is Mac only.
 | `shared.go` | Shared servers from other people. |
 | `copy.go` | Copies the library from Plex. |
 | `tracking.go` | Watched state and progress, both ways. |
+| `rated.go` | Ratings made in another app, shown at once when BackTrackarr says so. |
 | `live.go` | Plex's live messages, so pages update at once. |
 | `images.go` | Keeps pictures on disk. |
 | `manage.go`, `browse.go` | Plex library jobs and settings, and Plex's folder browser. |

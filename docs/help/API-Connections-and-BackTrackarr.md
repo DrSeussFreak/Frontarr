@@ -7,10 +7,19 @@ These addresses connect Frontarr to Sonarr, Radarr and the other download apps, 
 - Bodies and answers are JSON. An error is `{"error": "..."}`.
 - **Signed in:** no session gives 401. **Owner only:** anyone else gets 403. A locked sign-in gets 423.
 - With the lock set to ask before settings, changes to `/api/arr/connect`, `/api/backtrackarr`, `/api/backtrackarr/autodelete`, `/api/backtrackarr/pair` and `/api/backtrackarr/self` get 423 with `"confirm": true` until the PIN or password is typed. See [The lock](The-Lock.md).
-- A paired BackTrackarr may make GET requests here with the key it was given, as the owner.
+- A paired BackTrackarr has a key that opens three addresses, as the owner: `GET /api/me`, `GET /api/activity` and `POST /api/changed`.
 - A failure of another app that would be a 502, 503 or 504 is sent as **424**.
 - Libraries that BackTrackarr hides from a person are left out of their answers, and opening one of their titles gives 403.
 - "BackTrackarr's errors" means: 409 BackTrackarr is not connected; 424 not answering, key refused, or an unexpected answer; 400, 403, 404, 409 or 429 when BackTrackarr says no.
+
+## What BackTrackarr tells Frontarr
+
+### `POST /api/changed`
+Says that the owner's rating of a title changed in Plex. Frontarr asks Plex what it is now, then tells the open pages.
+- **Who:** a paired BackTrackarr with its key, or the owner.
+- **Query / body:** `key` (the title's Plex id), `what` (`rating`).
+- **Answer:** `ok`.
+- **Errors:** 400, 403.
 
 ## Download apps (all owner only)
 

@@ -226,7 +226,8 @@ func TestLockAsksBeforeEveryDelete(t *testing.T) {
 	d.want(200, "POST", edit, m{"op": "delete"})
 }
 
-// BackTrackarr's key opens the two pages BackTrackarr reads, and nothing else.
+// BackTrackarr's key opens the two pages BackTrackarr reads and its word that a
+// rating changed, and nothing else.
 func TestBackTrackarrKeyReadsOnlyItsPages(t *testing.T) {
 	a, _, _, _ := setup(t)
 	a.st.setKV("backtrackarr_back", hashToken("fr_secret"))
@@ -252,6 +253,10 @@ func TestBackTrackarrKeyReadsOnlyItsPages(t *testing.T) {
 		if x[1] == "GET" && p == "/api/activity" {
 			if w.Code != 200 || !strings.Contains(w.Body.String(), `"streams"`) {
 				t.Errorf("BackTrackarr can't read what is playing: %d %.100s", w.Code, w.Body.String())
+			}
+		} else if x[1] == "POST" && p == "/api/changed" {
+			if w.Code != 400 { // let in, and told that it said nothing
+				t.Errorf("BackTrackarr can't say that a rating changed: %d", w.Code)
 			}
 		} else if w.Code != 401 {
 			t.Errorf("%s %s opens with BackTrackarr's key: %d %.100s", x[1], p, w.Code, w.Body.String())

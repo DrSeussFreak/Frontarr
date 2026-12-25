@@ -107,7 +107,7 @@ Trailers and extras, and titles like this one.
 ## Ratings, watched, Continue and Up next
 
 ### `POST /api/rate/{key}`
-Sets your own rating on Plex. If Plex cannot be reached, it is kept and sent later.
+Sets your own rating on Plex at once, and tells your other open devices and a paired BackTrackarr. If Plex cannot be reached, it is kept and sent later.
 - **Who:** signed in
 - **Query / body:** `rating` (0 to 10, or -1 to clear)
 - **Answer:** `ok`
