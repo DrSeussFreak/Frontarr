@@ -71,7 +71,7 @@ fun ActivityPage() {
                 if (l.isEmpty()) Dim(if (all.isEmpty()) "Nothing yet. What starts and stops playing, sign-ins, streams you stopped, webhooks sent, copies and problems show here, from when Frontarr last started." else "Nothing matches.")
             }
         }
-        items(l.take(300)) { n -> Column(Modifier.semantics(true) {}) { Dim(stamp(n.optLong("at")) + " · " + (names[n.s("kind")] ?: n.s("kind")) + if (n.s("who").isEmpty()) "" else " · " + Api.person(n.s("who"))); Text(n.s("what"), color = if (n.optBoolean("ok")) Color.Unspecified else MaterialTheme.colorScheme.error) } }
+        items(l) { n -> Column(Modifier.semantics(true) {}) { Dim(stamp(n.optLong("at")) + " · " + (names[n.s("kind")] ?: n.s("kind")) + if (n.s("who").isEmpty()) "" else " · " + Api.person(n.s("who"))); Text(n.s("what"), color = if (n.optBoolean("ok")) Color.Unspecified else MaterialTheme.colorScheme.error) } }
     }
     stopping?.let { s ->
         AlertDialog({ stopping = null }, { TextButton({ stopping = null; Api.run({ Api.notice = "Stopped."; look++ }) { Api.post("activity/stop", "session" to s.s("id"), "reason" to message) } }, Modifier.focusRing()) { Text("Stop it now") } },

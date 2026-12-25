@@ -5,6 +5,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -86,14 +88,23 @@ fun PlexChoice(on: Boolean, changing: Boolean = false, set: (Boolean) -> Unit) =
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ListScreen(id: Int) {
+    val whole = remember(id) { Whole.of<Card>("list|$id") }; val rows = rememberLazyListState(); val grid = rememberLazyGridState()
     var fresh by remember { mutableIntStateOf(0) }
-    Loading(Triple(id, fresh, Live.lists), { Api.get("list/$id") }) { p ->
-        val l = p.optJSONObject("list")!!; val cards = p.cards("cards"); val nav = LocalNav.current; val plain = !l.isSmart() && (l.s("kind") != "watchlist" || l.inBT())
-        val ruled = l.has("rules") && !l.isNull("rules"); val queue = if (p.has("queue")) p.cards("queue") else cards; val place = p.s("place"); val atEnd = p.optBoolean("end")
+    Loading(Triple(id, fresh, Live.lists), {
+        suspend fun page() = Api.any("list/$id", mapOf("whole" to "1"))
+        fun begin(d: JSONObject) = Whole.begin(d, whole.size, JSONObject::card, "list/$id", mapOf())
+        val d = page(); whole.start = { begin(page()) }; whole.take { begin(d) }; d
+    }) { p ->
+        val l = p.optJSONObject("list")!!; val nav = LocalNav.current; val plain = !l.isSmart() && (l.s("kind") != "watchlist" || l.inBT())
+        val ruled = l.has("rules") && !l.isNull("rules"); val some = if (p.has("plays")) p.optBoolean("plays") else whole.count > 0; val place = p.s("place"); val atEnd = p.optBoolean("end")
         val left = if (p.has("out")) p.cards("out") else listOf(); var lastOut by remember { mutableStateOf<Card?>(null) }
         var edit by rememberSaveable { mutableStateOf(false) }; var adding by remember { mutableStateOf(false) }; var rules by remember { mutableStateOf(false) }; var name by remember { mutableStateOf<String?>(null) }; var deleting by remember { mutableStateOf(false) }; var busy by remember { mutableStateOf(false) }
-        fun spot(i: Int) = obj("key" to cards[i].key, "nth" to cards.take(i).count { it.key == cards[i].key })
-        fun change(b: JSONObject) { busy = true; Api.scope.let { Api.run { try { Api.post("list/$id/edit", b) } finally { busy = false; fresh++ } } } }
+        // How the server knows the title at a place: a list can hold one more than once.
+        suspend fun spot(i: Int): JSONObject { val c = whole.sure(i) ?: throw Failure("That title didn’t load. Try again in a moment."); return obj("key" to c.key, "nth" to if (c.nth > 0) c.nth else whole.all?.take(i)?.count { it.key == c.key } ?: 0) }
+        fun edit(b: suspend () -> JSONObject) { busy = true; Api.run { try { Api.post("list/$id/edit", b()) } finally { busy = false; fresh++ } } }
+        fun change(b: JSONObject) = edit { b }
+        // The page holds only what is on screen, so what plays is asked for: whole series and seasons as their episodes.
+        fun playAll(mix: Boolean) = Api.run { val d = Api.get("list/$id"); val l = if (d.has("queue")) d.cards("queue") else d.cards("cards"); nav.all(if (mix) l.shuffled() else l) }
         val top: @Composable () -> Unit = {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -101,11 +112,11 @@ fun ListScreen(id: Int) {
                     val n = p.optJSONObject("next")?.card()?.takeIf { it.type == "movie" || it.type == "episode" }
                     if (n != null) Button({ nav.play(n, from = id) }, Modifier.focusRing()) { Text((if (n.offset > 0) "Resume " else if (place.isNotEmpty()) "Carry on: " else "Play ") + if (n.type == "episode") n.heading + " · " + n.detail else n.heading) }
                     if (!atEnd && (place.isNotEmpty() || p.optBoolean("again"))) OutlinedButton({ change(obj("op" to "startover")) }, Modifier.focusRing()) { Text("Start over") }
-                    if (n != null) OutlinedButton({ nav.all(queue) }, Modifier.focusRing()) { Text("Play all") }
-                    else Button({ nav.all(queue) }, Modifier.focusRing(), enabled = queue.isNotEmpty()) { Text("Play all") }
-                    OutlinedButton({ nav.all(queue.shuffled()) }, Modifier.focusRing(), enabled = queue.isNotEmpty()) { Text("Shuffle") }
+                    if (n != null) OutlinedButton({ playAll(false) }, Modifier.focusRing()) { Text("Play all") }
+                    else Button({ playAll(false) }, Modifier.focusRing(), enabled = some) { Text("Play all") }
+                    OutlinedButton({ playAll(true) }, Modifier.focusRing(), enabled = some) { Text("Shuffle") }
                     if (ruled) { val on = l.optJSONObject("rules")?.optBoolean("unwatched") == true; FilterChip(on, { change(obj("op" to "unwatched", "on" to !on)) }, { Text("Only unwatched") }, Modifier.focusRing()) }
-                    if (plain || ruled && cards.isNotEmpty()) OutlinedButton({ edit = !edit }, Modifier.focusRing()) { Text(if (edit) "Done" else if (ruled) "Arrange or leave out" else "Edit") }
+                    if (plain || ruled && whole.count > 0) OutlinedButton({ edit = !edit }, Modifier.focusRing()) { Text(if (edit) "Done" else if (ruled) "Arrange or leave out" else "Edit") }
                     if (edit && !ruled) OutlinedButton({ adding = true }, Modifier.focusRing()) { Text("Add titles") }
                     if (l.has("rules") && !l.isNull("rules")) OutlinedButton({ rules = true }, Modifier.focusRing()) { Text("Edit rules") }
                     val home = p.optBoolean("home")
@@ -114,7 +125,7 @@ fun ListScreen(id: Int) {
                     OutlinedButton({ keepSide { s -> s.put("pins", org.json.JSONArray(if (pinned) s.list("pins").filter { it.s("id") != pinID } else s.list("pins") + org.json.JSONObject().put("id", pinID).put("href", "#/list/$id").put("title", l.s("name")).put("icon", if (l.s("kind") == "collection") "stack" else "list"))) }; Api.notice = if (pinned) "“${l.s("name")}” is off the menu." else "“${l.s("name")}” is in the menu. Move it with Edit menu." }, Modifier.focusRing()) { Text(if (pinned) "Unpin from menu" else "Pin to menu") }
                     if (l.s("kind") != "watchlist" && !l.inBT()) Choice("More", listOf("rename" to "Rename", "delete" to if (l.s("source") == "own") "Delete" else "Delete from Plex"), "") { if (it == "rename") name = l.s("name") else deleting = true }
                 }
-                Dim(count(p.optInt("total"), "title") + l.whereNote() + if (l.inBT()) ". Rename or delete it in BackTrackarr." else ""); if (l.s("note").isNotEmpty()) Dim(l.s("note"))
+                Dim(count(whole.count, "title") + l.whereNote() + if (l.inBT()) ". Rename or delete it in BackTrackarr." else ""); if (l.s("note").isNotEmpty()) Dim(l.s("note"))
                 p.optJSONObject("counts")?.let { c -> if (c.optInt("watched") + c.optInt("out") > 0) Dim(listOf("${c.optInt("shown")} shown", if (c.optInt("watched") > 0) "${c.optInt("watched")} watched and hidden" else "", if (c.optInt("out") > 0) "${c.optInt("out")} left out" else "").filter { it.isNotEmpty() }.joinToString(" · ")) }
                 if (atEnd) Row(verticalAlignment = Alignment.CenterVertically) { Text("You’ve reached the end of this list.", Modifier.weight(1f)); Button({ change(obj("op" to "startover")) }, Modifier.focusRing()) { Text("Start over") } }
                 lastOut?.let { c -> Row(verticalAlignment = Alignment.CenterVertically) { Text("Left out “${c.title}”.", Modifier.weight(1f)); TextButton({ lastOut = null; change(obj("op" to "back", "item" to obj("key" to c.key))) }, Modifier.focusRing()) { Text("Undo") } } }
@@ -128,7 +139,7 @@ fun ListScreen(id: Int) {
                     if (m.s("note").isNotEmpty()) Dim(m.s("note"))
                     if (asking) AlertDialog({ asking = false }, { TextButton({ asking = false; change(obj("op" to "mirror", "on" to false)) }) { Text("Stop") } }, dismissButton = { TextButton({ asking = false }) { Text("Cancel") } }, title = { Text("Stop keeping “${l.s("name")}” on Plex?") }, text = { Text("The copy on Plex is deleted; the playlist stays here.") })
                 }
-                cards.firstOrNull { it.key == place }?.let { Dim("You were at “${if (it.type == "episode") it.heading + " · " + it.detail else it.title}”.") }
+                (p.optJSONObject("at")?.card() ?: whole.all?.firstOrNull { it.key == place })?.let { Dim("You were at “${if (it.type == "episode") it.heading + " · " + it.detail else it.title}”.") }
                 if (edit && ruled) {
                     Dim("Move titles with Up and Down. A whole series moves as one. Moving makes this your own order.")
                     Choice("New titles go", listOf("" to "New titles go at the end", "start" to "New titles go at the start", "series" to "New titles go next to their series"), l.optJSONObject("rules")?.optString("newAt") ?: "", show = true) { change(obj("op" to "newAt", "at" to it)) }
@@ -136,18 +147,20 @@ fun ListScreen(id: Int) {
                 if (!edit && left.isNotEmpty()) { Head("Left out"); left.forEach { c -> Row(verticalAlignment = Alignment.CenterVertically) { Text(c.spoken, Modifier.weight(1f)); TextButton({ change(obj("op" to "back", "item" to obj("key" to c.key))) }, Modifier.focusRing()) { Text("Bring back") } } } }
             }
         }
-        if (edit) LazyColumn(contentPadding = PaddingValues(12.dp)) {
+        if (edit) whole.Follow(rows)
+        if (edit) LazyColumn(state = rows, contentPadding = PaddingValues(12.dp)) {
             item { top() }
-            itemsIndexed(cards) { i, c ->
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            items(whole.count) { i ->
+                val c = whole[i]
+                if (c == null) Dim("Loading…", Modifier.padding(vertical = 14.dp)) else Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text(if (c.type == "episode") c.heading + " · " + c.detail else c.title, Modifier.weight(1f), maxLines = 2)
-                    if (!l.inBT()) TextButton({ change(obj("op" to "move", "item" to spot(i), "next" to spot(i - 1), "after" to false)) }, Modifier.focusRing().semantics { contentDescription = "Move ${c.title} up" }, enabled = i > 0 && !busy) { Text("Up") }
-                    if (!l.inBT()) TextButton({ change(obj("op" to "move", "item" to spot(i), "next" to spot(i + 1), "after" to true)) }, Modifier.focusRing().semantics { contentDescription = "Move ${c.title} down" }, enabled = i < cards.lastIndex && !busy) { Text("Down") }
-                    if (ruled) TextButton({ lastOut = c; change(obj("op" to "out", "item" to spot(i))) }, Modifier.focusRing().semantics { contentDescription = "Leave ${c.title} out of this playlist" }, enabled = !busy) { Text("Leave out") }
-                    else TextButton({ change(obj("op" to "remove", "item" to spot(i))) }, Modifier.focusRing().semantics { contentDescription = "Remove ${c.title}" }, enabled = !busy) { Text("Remove") }
+                    if (!l.inBT()) TextButton({ edit { obj("op" to "move", "item" to spot(i), "next" to spot(i - 1), "after" to false) } }, Modifier.focusRing().semantics { contentDescription = "Move ${c.title} up" }, enabled = i > 0 && !busy) { Text("Up") }
+                    if (!l.inBT()) TextButton({ edit { obj("op" to "move", "item" to spot(i), "next" to spot(i + 1), "after" to true) } }, Modifier.focusRing().semantics { contentDescription = "Move ${c.title} down" }, enabled = i < whole.count - 1 && !busy) { Text("Down") }
+                    if (ruled) TextButton({ lastOut = c; edit { obj("op" to "out", "item" to spot(i)) } }, Modifier.focusRing().semantics { contentDescription = "Leave ${c.title} out of this playlist" }, enabled = !busy) { Text("Leave out") }
+                    else TextButton({ edit { obj("op" to "remove", "item" to spot(i)) } }, Modifier.focusRing().semantics { contentDescription = "Remove ${c.title}" }, enabled = !busy) { Text("Remove") }
                 }
             }
-        } else PosterGrid(cards, top)
+        } else WholePosters(whole, grid) { top() }
         if (adding) Sheet("Add titles", { adding = false }) { Finder { change(obj("op" to "add", "keys" to JSONArray(listOf(it.key)))); Api.notice = "Added ${it.title}." } }
         if (rules) SmartEditor(l.optJSONObject("rules")!!.copy(), l.s("kind"), l) { rules = false }
         name?.let { n -> AlertDialog({ name = null }, { TextButton({ change(obj("op" to "rename", "name" to n)); name = null }) { Text("Save") } }, dismissButton = { TextButton({ name = null }) { Text("Cancel") } }, title = { Text("Rename") }, text = { OutlinedTextField(n, { name = it }, label = { Text("Name") }, singleLine = true) }) }
@@ -157,10 +170,15 @@ fun ListScreen(id: Int) {
 
 @Composable
 fun Finder(pick: (Card) -> Unit) {
-    var text by remember { mutableStateOf("") }; var cards by remember { mutableStateOf(listOf<Card>()) }
-    LaunchedEffect(text) { if (text.isBlank()) cards = listOf() else { delay(250); Api.attempt { cards = Api.get("search", "q" to text.trim()).cards("cards").take(40) } } }
+    var text by remember { mutableStateOf("") }; val whole = remember { Whole<Card>() }; val state = rememberLazyListState()
+    LaunchedEffect(text) {
+        val q = text.trim(); if (q.isEmpty()) { whole.start = null; whole.set(listOf()); return@LaunchedEffect }
+        delay(250); whole.ask("search", mapOf("q" to q), JSONObject::card); whole.keepLoading(); state.scrollToItem(0)
+    }
     OutlinedTextField(text, { text = it }, Modifier.fillMaxWidth(), label = { Text("Search your library") }, singleLine = true)
-    LazyColumn { items(cards, key = { it.key }) { c -> Column(Modifier.fillMaxWidth().focusRing().clickable(onClickLabel = "Add") { pick(c) }.padding(10.dp)) { Text(c.title); Dim(listOf(c.type.replaceFirstChar { it.uppercase() }, c.show, if (c.year > 0) "${c.year}" else "").filter { it.isNotEmpty() }.joinToString(" · ")) } } }
+    if (whole.problem.isNotEmpty()) Dim(whole.problem)
+    whole.Follow(state, 0)
+    LazyColumn(state = state) { items(whole.count) { i -> val c = whole[i]; if (c == null) Dim("Loading…", Modifier.padding(10.dp).height(44.dp)) else Column(Modifier.fillMaxWidth().focusRing().clickable(onClickLabel = "Add") { pick(c) }.padding(10.dp)) { Text(c.title, maxLines = 1, overflow = TextOverflow.Ellipsis); Dim(listOf(c.type.replaceFirstChar { it.uppercase() }, c.show, if (c.year > 0) "${c.year}" else "").filter { it.isNotEmpty() }.joinToString(" · "), lines = 1) } } }
 }
 
 @Composable
@@ -189,7 +207,7 @@ fun AddToList(c: Card, close: () -> Unit) = Sheet("Add “${c.title}” to a lis
                 Button({ go(name.trim(), "lists/new", obj("name" to name, "kind" to kind, "keys" to keys, "plex" to plex)) }, Modifier.focusRing(), enabled = name.isNotBlank()) { Text("Make it and add") }
                 Head("Your lists", Modifier.padding(top = 16.dp)); OutlinedTextField(find, { find = it }, Modifier.fillMaxWidth(), label = { Text("Find a list") }, singleLine = true)
             }
-            items(all.filter { it.s("name").contains(find, true) }.take(60), key = { it.s("id") }) { l -> Column(Modifier.fillMaxWidth().focusRing().clickable { go(l.s("name"), "list/${l.s("id")}/edit", obj("op" to "add", "keys" to keys)) }.padding(10.dp)) { Text(l.s("name")); Dim((if (l.s("kind") == "collection") "Collection" else if (l.s("kind") == "watchlist") "Watchlist" else "Playlist") + if (l.s("source") == "own") "" else if (l.inBT()) " · BackTrackarr" else " · Plex") } }
+            items(all.filter { it.s("name").contains(find, true) }, key = { it.s("id") }) { l -> Column(Modifier.fillMaxWidth().focusRing().clickable { go(l.s("name"), "list/${l.s("id")}/edit", obj("op" to "add", "keys" to keys)) }.padding(10.dp)) { Text(l.s("name")); Dim((if (l.s("kind") == "collection") "Collection" else if (l.s("kind") == "watchlist") "Watchlist" else "Playlist") + if (l.s("source") == "own") "" else if (l.inBT()) " · BackTrackarr" else " · Plex") } }
         }
     }
 }

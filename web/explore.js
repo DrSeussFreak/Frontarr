@@ -37,7 +37,7 @@
   function poster(x) {
     if (x.lib_thumb) return pic(x.lib_thumb, 'poster', x.title);
     const p = h('div', { className: 'pic' }, x.title);
-    if (x.poster) p.append(h('img', { src: x.poster, alt: '', loading: 'lazy', onerror: e => e.target.remove() }));
+    if (x.poster) p.append(pictures.add(x.poster));
     return p;
   }
 
@@ -59,8 +59,8 @@
       src.ready && kinds.length > 1 && h('div', { className: 'bar', role: 'tablist', 'aria-label': 'Films or shows' }, kinds.map(k => tab(searching ? enc(src.id, 'search', k, query || '') : enc(src.id, l ? l.id : '', k), k === kind, k === 'movie' ? 'Films' : 'Shows')))].filter(Boolean);
     if (!src.ready) return [...head, h('p', {}, src.why || 'That service isn’t set up in BackTrackarr.')];
     if (!searching && !l || searching && !query) return [...head, h('p', { className: 'dim' }, 'Search for a title above.')];
-    const box = h('div', { className: 'grid' }), items = [], more = h('button', {}, 'Show more');
-    let page = 1;
+    const box = h('div', { className: 'grid' }), items = [];
+    let more = true;
     const tile = x => {
       const p = poster(x);
       if (x.lib_key) p.append(h('span', { className: 'mark', title: 'In your library' }, '✓'));
@@ -68,15 +68,14 @@
       return h('button', { className: 'card x-card', 'data-keep': '', title: x.title, onclick: () => details(x, src, can, d.seerr, draw) }, p, h('b', {}, x.title), h('small', {}, [x.year, x.score && '★ ' + x.score.toFixed(1)].filter(Boolean).join(' · ')));
     };
     const draw = () => box.replaceChildren(...items.map(tile));
-    const load = async () => {
+    const load = async page => {
       const q = { source: src.id, kind, page };
       if (searching) q.q = query; else q.list = l.id;
       const r = await api('explore?' + new URLSearchParams(q)), had = new Set(items.map(x => x.title + '|' + x.year));
-      items.push(...r.items.filter(x => !had.has(x.title + '|' + x.year))); more.hidden = !r.more; draw();
+      const add = r.items.filter(x => !had.has(x.title + '|' + x.year)); items.push(...add); more = r.more; return add.map(tile);
     };
-    more.addEventListener('click', tryIt(async () => { more.disabled = true; page++; try { await load(); } catch (e) { page--; throw e; } finally { more.disabled = false; } }));
-    try { await load(); } catch (e) { return [...head, h('p', { className: 'bad' }, e.message)]; }
-    return [...head, items.length ? box : h('p', {}, searching ? 'Nothing found.' : 'Nothing here.'), h('div', { className: 'bar' }, more)];
+    try { box.append(...await load(1)); } catch (e) { return [...head, h('p', { className: 'bad' }, e.message)]; }
+    return [...head, items.length ? box : h('p', {}, searching ? 'Nothing found.' : 'Nothing here.'), endless(box, async n => more ? load(n) : null)];
   }
 
   // ---- where your watches go ----

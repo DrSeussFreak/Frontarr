@@ -253,7 +253,12 @@ struct RecordingsView: View {
                     }.pickerStyle(.segmented).labelsHidden()
                 }.padding()
                 HStack { Text((r.tuners ?? 0) > 0 ? "\(on.count) of \(r.tuners!) tuners recording now." : "\(on.count) recording now."); if clashes > 0 { Label("\(clashes) recordings clash", systemImage: "exclamationmark.triangle.fill").foregroundStyle(.red) } else { Text("No clashes.") } }.foregroundStyle(.secondary).padding(.horizontal)
-                List {
+                if tab == "done", let l = r.recorded, !l.isEmpty {
+                    ScrollView {
+                        WholeAll(items: l.map { x in Card(key: x.key, type: x.type, title: x.title, thumb: x.thumb, show: x.show, season: x.season, episode: x.episode) }, look: .tiles(130)) { _, c in Poster(card: c) }.padding()
+                        Text("What came into your library for these rules in the last 30 days. Open one to watch it, or to delete it (that always asks first).").font(.footnote).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading).padding([.horizontal, .bottom])
+                    }
+                } else { List {
                     switch tab {
                     case "now": if on.isEmpty { Text("Nothing is recording now.").foregroundStyle(.secondary) } else { ForEach(on, id: \.self) { line($0, r, now, may) } }
                     case "rules":
@@ -263,16 +268,14 @@ struct RecordingsView: View {
                             ForEach(Array(rules.enumerated()), id: \.element) { i, x in rule(x, i, rules, may, now) }
                         } footer: { Text("In order of priority: when two clash, the one higher up records. Active: something is planned. Waiting: nothing planned, but there were episodes in the last year. Old: nothing for over a year.") }
                     case "done":
-                        Section { if (r.recorded ?? []).isEmpty { Text("Nothing in the last 30 days.").foregroundStyle(.secondary) } else {
-                            LazyVGrid(columns: [GridItem(.adaptive(minimum: 130), spacing: 12)], spacing: 12) { ForEach(r.recorded!, id: \.self) { x in Poster(card: Card(key: x.key, type: x.type, title: x.title, thumb: x.thumb, show: x.show, season: x.season, episode: x.episode)) } }
-                        } } footer: { Text("What came into your library for these rules in the last 30 days. Open one to watch it, or to delete it (that always asks first).") }
+                        Text("Nothing in the last 30 days.").foregroundStyle(.secondary)
                     case "failed": if (r.failed ?? []).isEmpty { Text("Nothing has failed lately.").foregroundStyle(.secondary) } else { ForEach(r.failed!, id: \.self) { a in HStack { airing(a, dayTime(a.begins)); if may, a.guid != nil { Button("Find another showing") { others = a } } } } }
                     default:
                         if soon.isEmpty { Text("Nothing is set to record. Find something in the guide and click Record.").foregroundStyle(.secondary) }
                         let days = Dictionary(grouping: soon) { Calendar.current.startOfDay(for: Date(timeIntervalSince1970: $0.begins)) }
                         ForEach(days.keys.sorted(), id: \.self) { d in Section(d.formatted(.dateTime.weekday(.wide).month().day())) { ForEach(days[d]!, id: \.self) { line($0, r, now, may) } } }
                     }
-                }.refreshable { model.changes += 1 }
+                }.refreshable { model.changes += 1 } }
             }
             .confirmationDialog("Remove all \(old.count) old rules?", isPresented: $removingOld, titleVisibility: .visible) {
                 Button("Remove \(old.count) rules", role: .destructive) { Task { if await model.attempt({ for x in old { try await model.tell("unrecord", SubBody(sub: x.sub!)) } }) { model.notice = "Removed the old rules."; model.changes += 1 } } }

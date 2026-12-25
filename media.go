@@ -132,15 +132,16 @@ func (a *app) keepPlace(u *user, key string, ms, duration int64) {
 
 // ---- photos: albums are folders, so they are opened one level at a time ----
 
+type photo struct {
+	Key   string `json:"key"`
+	Title string `json:"title"`
+	Album bool   `json:"album"`
+	Thumb string `json:"thumb"`
+	Taken string `json:"taken"`
+	Video bool   `json:"video,omitempty"`
+}
+
 func (a *app) photos(c *call) (any, error) {
-	type photo struct {
-		Key   string `json:"key"`
-		Title string `json:"title"`
-		Album bool   `json:"album"`
-		Thumb string `json:"thumb"`
-		Taken string `json:"taken"`
-		Video bool   `json:"video,omitempty"`
-	}
 	f := c.r.URL.Query()
 	// Every photo and video of a library at once, without albums, so they
 	// can be picked by when they were taken and by kind.
@@ -170,7 +171,7 @@ func (a *app) photos(c *call) (any, error) {
 	} else {
 		return nil, errNotFound
 	}
-	out := []photo{}
+	out, whole, years := []photo{}, wantsWhole(c.r), map[string]bool{}
 	p, err := a.plexFor(c.u, f.Get("key")+f.Get("section"))
 	if err != nil {
 		return nil, err
@@ -187,12 +188,15 @@ func (a *app) photos(c *call) (any, error) {
 					continue
 				}
 				// Plex gives the day taken as 2024-07-15, sometimes with a time.
+				if len(it.Released) >= 4 && it.Released[0] >= '1' { // every year there is, whatever is chosen
+					years[it.Released[:4]] = true
+				}
 				if year != "" && !strings.HasPrefix(it.Released, year+"-") || month != "" && (len(it.Released) < 7 || it.Released[5:7] != month) {
 					continue
 				}
 				out = append(out, photo{it.RatingKey, it.Title, !flat && strings.HasSuffix(it.Key, "/children"), it.Thumb, it.Released, video})
 			}
-			return len(out) < 5000, nil
+			return whole || len(out) < 5000, nil
 		})
 		if err != nil {
 			return nil, err
@@ -200,6 +204,9 @@ func (a *app) photos(c *call) (any, error) {
 	}
 	if flat && len(types) > 1 { // newest first, photos and videos together
 		sort.SliceStable(out, func(i, j int) bool { return out[i].Taken > out[j].Taken })
+	}
+	if whole {
+		return a.wholePhotos(c.u, out, newestFirst(years)), nil
 	}
 	return out, nil
 }

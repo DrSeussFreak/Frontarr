@@ -13,7 +13,7 @@ Type part of a title, or the start of an actor's or director's name. Only what y
 - **Web:** choose **Search** in the menu (or press `/`). Type and press Enter.
 - **Mac and Android:** results appear as you type.
 
-It looks at films, shows, episodes, artists, albums and tracks. It does not look for seasons or photos. Matches that start with your words come first. Episodes and tracks come after. You get up to 100.
+It looks at films, shows, episodes, artists, albums and tracks. It does not look for seasons or photos. Matches that start with your words come first. Episodes and tracks come after. Everything that matches is listed, however much it is.
 
 On the web, clicking a name in a title page's cast searches for it.
 
@@ -31,7 +31,7 @@ Under the search box, press **Read it as plain words**. It is read on your serve
 | Order | "best", "top", "recent", "latest" |
 | Picture | "4k" |
 
-The page shows what it understood ("Looking for: …") and which words it left out. Only films and shows from your own server are searched, up to 60 results.
+The page shows what it understood ("Looking for: …") and which words it left out. Only films and shows from your own server are searched. Everything that matches is listed, the best first.
 
 ### Having AI read it
 

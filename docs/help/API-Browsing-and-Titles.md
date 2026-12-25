@@ -44,18 +44,25 @@ The genres a Home row can be filtered by.
 
 ## Libraries and search
 
+### Whole lists: `whole=1` and `GET /api/whole/{view}`
+How an app shows a list at its full length without fetching all of it. Ask `/api/items`, `/api/search`, `/api/photos`, `/api/list/{id}` or `/api/ask` with `whole=1`. The answer then has `view` (a name for the list as it is now), `total` (its full length) and the first 100 `cards`. Later parts come from `GET /api/whole/{view}`.
+- **Who:** signed in, and only the person who asked for the list
+- **Query / body:** `offset`, `limit` (100 when left out, 500 at most)
+- **Answer:** `total`, `cards`. In a playlist, a card also has `nth` when the same title came earlier in it (how many times).
+- **Errors:** 410 when the server no longer has that list, after 30 minutes unused, a restart, or a change to which libraries are hidden from the person. Ask the page again.
+
 ### `GET /api/items`
 One page of a library, from Frontarr's own copy.
 - **Who:** signed in
-- **Query / body:** `section` (library id), `type` (`movie`, `show`, `episode`, `artist`, `album`, `track`), `sort`, `desc=1`, `then`, `thenDesc=1`, `unwatched=1`, `genre`, `rules` (a rule group as JSON, as in [API: Lists](API-Lists.md)), `letter`, `offset`, `marks=1`, `letters=1`
+- **Query / body:** `section` (library id), `type` (`movie`, `show`, `episode`, `artist`, `album`, `track`), `sort`, `desc=1`, `then`, `thenDesc=1`, `unwatched=1`, `genre`, `rules` (a rule group as JSON, as in [API: Lists](API-Lists.md)), `letter`, `offset`, `marks=1`, `letters=1`, `whole=1`
 - **Answer:** `total`, `cards` (up to 100); with `marks=1` also `marks` (`label`, `count`, `at`) for the jump strip; with `letters=1` also `letters` (letter to count)
 - **Errors:** 400 (type not allowed, filters unreadable). A hidden library gets 403.
 
 ### `GET /api/search`
 Searches titles. For films and shows it also searches actors and directors, by the start of the name.
 - **Who:** signed in
-- **Query / body:** `q`
-- **Answer:** `cards` (up to 100; empty when `q` is empty)
+- **Query / body:** `q`, `whole=1`
+- **Answer:** `cards` (up to 100, or a whole list with `whole=1`; empty when `q` is empty)
 - **Errors:** none of its own
 
 ### `GET /api/library/{id}`
@@ -77,8 +84,8 @@ Browses a library by its folders on disk, as Plex shows them.
 ### `GET /api/photos`
 Opens a photo library or album. With `flat=1` it gives every photo and video at once.
 - **Who:** signed in
-- **Query / body:** `section` (library) or `key` (album); `flat=1`; with `flat`: `year`, `month`, `kind` (`photo` or `video`)
-- **Answer:** a list of `key`, `title`, `album` (is it an album), `thumb`, `taken`, `video`
+- **Query / body:** `section` (library) or `key` (album); `flat=1`; with `flat`: `year`, `month`, `kind` (`photo` or `video`); `whole=1`
+- **Answer:** a list of `key`, `title`, `album` (is it an album), `thumb`, `taken`, `video`. With `whole=1` they are in `cards`, with `view`, `total` and `years` (the years to choose from).
 - **Errors:** 400 (bad year, month or kind), 404, 424
 
 ## Title pages

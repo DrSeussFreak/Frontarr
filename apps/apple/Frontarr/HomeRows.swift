@@ -48,7 +48,14 @@ struct HomeShelf: View {
         guard !loading, cards.count < total else { return }
         loading = true
         Task {
-            await model.attempt { let d: Cards = try await model.get("home/row", ["title": row.title, "offset": String(cards.count)]); cards += d.cards; total = d.total ?? total }
+            for w in [1.0, 3, 8, 20, 40, 60] {
+                let at = cards.count
+                if let d: Cards = try? await model.get("home/row", ["title": row.title, "offset": String(at)]) {
+                    if at == cards.count { cards += d.cards; total = d.cards.isEmpty ? cards.count : d.total ?? total }
+                    break
+                }
+                try? await Task.sleep(for: .seconds(w))
+            }
             loading = false
         }
     }

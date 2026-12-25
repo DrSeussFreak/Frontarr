@@ -88,7 +88,8 @@ The page has four tabs: **Queue**, **Calendar**, **Missing** and **History**. Yo
 - **Queue**: up to 100 items per app. It refreshes by itself.
 - **Calendar**: from yesterday to 30 days ahead, monitored things only.
 - **Missing**: 50 to a page, with **Search** and **Choose a release**.
-- **History**: 50 to a page, for example "Sent to the download client", "Imported", "Download failed".
+- **Missing** and **History** can be long. More loads by itself as you scroll.
+- **History**: for example "Sent to the download client", "Imported", "Download failed".
 
 Rows link to the title in Plex when Frontarr can find it.
 

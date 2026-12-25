@@ -18,6 +18,8 @@ At the top, **Show** picks the view:
 
 In **All photos** you can narrow by the year taken, the month taken, and the kind (**Photos and videos**, **Photos**, **Videos**). The page says how many match. If nothing does, it says "Nothing matches. Try another year or month." The choices are remembered for each library.
 
+The whole library is there at once, so you can scroll straight to any part of it. Pictures load as you reach them.
+
 ### Looking at one photo
 
 - **Web:** **Back**, **Next**, **Play video** and **Close**. The left and right arrow keys move; Escape closes.

@@ -54,6 +54,7 @@ There is no iPhone or iPad app. `apps/apple` is Mac only.
 | File | What it does |
 |---|---|
 | `continue.go`, `upnext.go`, `homerows.go` | Continue watching, Up next, Home rows. |
+| `whole.go` | Long lists: keeps the order of a whole list and gives out the part on the screen. |
 | `marks.go`, `folders.go` | The letter strip and folder browsing. |
 | `ask.go` | Search in plain words. |
 | `smart.go` | Smart lists made by rules. |
@@ -92,6 +93,7 @@ Files ending `_test.go` are tests. See [Running the tests](Running-the-Tests.md)
 | `app.js` | The main app: pages, sidebar, player, settings. |
 | `player.js` | Subtitles, scrubbing pictures, sound, lyrics. |
 | `keys.js` | Keyboard and game controller keys. |
+| `whole.js` | Long lists: draws only what is near the screen and asks for the rest as it is reached. |
 | `menu.js` | The menu’s groups: which entry is in which group, and what a saved order or a hidden entry does. |
 | `lock.js` | The lock. |
 | `theme.js`, `themes.json` | Themes. |
@@ -109,6 +111,7 @@ Files ending `_test.go` are tests. See [Running the tests](Running-the-Tests.md)
 | Files | What they do |
 |---|---|
 | `App.swift`, `API.swift` | The app, the server inside it, talking to the server. |
+| `Whole.swift` | Long lists, loaded near the screen only. |
 | `Browse.swift`, `Folders.swift`, `Strip.swift`, `HomeRows.swift`, `Lists.swift` | Browsing, folders, letter strip, Home rows, lists and settings. |
 | `Players.swift`, `PlayerMore.swift`, `PlayOn.swift`, `Cast.swift`, `Together.swift` | Playing, casting, watch together. |
 | `Live.swift`, `Way.swift`, `Connection.swift`, `PlexAddresses.swift`, `Kept.swift` | Live updates, which way in, addresses, the Mac's own copy. |
@@ -132,6 +135,7 @@ Kotlin files are in `app/src/main/java/com/drseussfreak/frontarr/`.
 | `Players.kt`, `PlayerMore.kt`, `PlayOn.kt`, `Cast.kt`, `Together.kt` | Playing and casting. |
 | `Live.kt`, `Way.kt`, `Connection.kt`, `PlexAddresses.kt`, `Kept.kt` | Live updates, addresses, the device's own copy. |
 | `Guide.kt`, `Dvr.kt`, `Downloads.kt`, `Tracked.kt`, `WhoHas.kt`, `Checkin.kt`, `News.kt` | Guide, recording, downloads, background jobs, notifications. |
+| `Whole.kt` | Long lists, loaded near the screen only. |
 | `HomeRows.kt`, `Lists.kt`, `Folders.kt`, `Strip.kt`, `People.kt`, `Lock.kt` | Home, lists, people, lock. |
 | `Edit.kt`, `Libraries.kt`, `Manage.kt`, `Refresh.kt`, `Activity.kt`, `Checkup.kt`, `Hooks.kt` | Owner tools. |
 | `Arrs.kt`, `BackTrackarr.kt`, `Center.kt`, `ForYou.kt`, `Shelf.kt`, `Reports.kt`, `Year.kt` | Connections and BackTrackarr, books, reports. |

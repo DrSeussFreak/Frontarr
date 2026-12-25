@@ -30,7 +30,7 @@ function shelfSide() {
 }
 (() => {
   const cover = (id, w) => '/api/abs/cover/' + id + '?w=' + (w || 400);
-  const coverPic = (id, name, w) => { const p = h('div', { className: 'pic' }, name); if (id) p.append(h('img', { src: cover(id, w), alt: '', loading: 'lazy', onerror: e => e.target.remove() })); return p; };
+  const coverPic = (id, name, w) => { const p = h('div', { className: 'pic' }, name); if (id) p.append(pictures.add(cover(id, w))); return p; };
   const long = s => { s = Math.round(s || 0); if (s < 60) return s + ' s'; const H = Math.floor(s / 3600), M = Math.round(s % 3600 / 60); return H ? H + ' h ' + M + ' min' : M + ' min'; };
   const day = t => new Date(t * 1000).toLocaleDateString([], { year: 'numeric', month: 'short', day: 'numeric' });
   // Called on its page what it is called in the menu.
@@ -47,35 +47,38 @@ function shelfSide() {
   const seriesCard = (lib, s) => h('a', { className: 'card square', href: '#/shelfseries/' + lib + '/' + s.id, title: s.name }, coverPic(s.cover, s.name), h('b', {}, s.name), h('small', {}, s.count + (s.count === 1 ? ' book' : ' books')));
 
   // ---- a library: everything, or its series ----
-  const view = { sort: 'title', show: '' };
-  async function library(id, tab, pageNo) {
+  const view = { sort: 'title', show: '' }, absPart = 60; // absPageSize in abs.go
+  async function library(id, tab) {
     if (!shelf.libraries.length) await loadShelf();
     if (!shelf.connected) return [h('h1', {}, 'Audiobookshelf'), h('p', {}, 'Audiobookshelf isn’t connected. The owner connects it in BackTrackarr, under Settings, with its address and API token; it then shows here by itself.')];
-    const lib = libOf(id), books = lib.kind !== 'podcast', page = Math.max(0, +pageNo || 0);
+    const lib = libOf(id), books = lib.kind !== 'podcast';
     const box = h('div'), count = h('span', { className: 'dim', role: 'status' });
     const tabs = books ? h('div', { className: 'bar g-view', role: 'group', 'aria-label': 'What to show' }, h('button', { className: tab !== 'series' ? 'on' : '', 'aria-pressed': String(tab !== 'series'), onclick: () => location.hash = '#/shelf/' + id }, 'Books'), h('button', { className: tab === 'series' ? 'on' : '', 'aria-pressed': String(tab === 'series'), onclick: () => location.hash = '#/shelf/' + id + '/series' }, 'Series')) : null;
-    const pager = d => d.pages > 1 ? h('div', { className: 'bar' }, d.page > 0 && h('a', { className: 'btn', href: '#/shelf/' + id + '/' + (tab || 'all') + '/' + (d.page - 1) }, 'Earlier'), h('span', { className: 'dim' }, 'Page ' + (d.page + 1) + ' of ' + d.pages), d.page < d.pages - 1 && h('a', { className: 'btn', href: '#/shelf/' + id + '/' + (tab || 'all') + '/' + (d.page + 1) }, 'Later')) : null;
     if (tab === 'series') {
-      const d = await api('abs/library/' + id + '/series?page=' + page);
-      return [h('h1', {}, lib.name), tabs, d.series.length ? h('div', { className: 'grid' }, d.series.map(s => seriesCard(id, s))) : h('p', {}, 'No series here.'), pager(d)];
+      const get = async (n, signal) => { const d = await api('abs/library/' + id + '/series?page=' + n, undefined, undefined, signal); return { total: d.total, cards: d.series }; }, d = await get(0);
+      return [h('h1', {}, lib.name), tabs, d.total ? whole({ first: d, again: () => get(0), part: get, size: absPart, klass: 'grid', tile: s => seriesCard(id, s) }).el : h('p', {}, 'No series here.')];
     }
     let q = '', turn = 0;
     const draw = async () => {
       const my = ++turn;
-      const d = await api('abs/library/' + id + '?' + new URLSearchParams(q ? { q } : { page, sort: view.sort, show: view.show, ...(books ? { plex: 1 } : {}) }));
+      const get = async (page, signal) => { const d = await api('abs/library/' + id + '?' + new URLSearchParams(q ? { q } : { page, sort: view.sort, show: view.show }), undefined, undefined, signal); return { ...d, cards: d.items }; };
+      const d = await get(0);
       if (my !== turn) return;
+      const only = h('div');
+      // Plex's own audiobooks come after the last of these, so they're asked for with the last part.
+      if (!q && !view.show && books) api('abs/library/' + id + '?' + new URLSearchParams({ page: Math.max(0, d.pages - 1), sort: view.sort, plex: 1 })).then(x => { if (x.plexOnly && x.plexOnly.length) only.append(h('h2', { style: 'margin-top:28px' }, 'Only in Plex'), wholeCards(x.plexOnly)); }).catch(() => { });
       count.textContent = q ? d.items.length + (d.series && d.series.length ? ' and ' + d.series.length + ' series' : '') + ' found' : d.total + (books ? (d.total === 1 ? ' book' : ' books') : (d.total === 1 ? ' podcast' : ' podcasts'));
       box.replaceChildren(...[q && d.series && d.series.length ? [h('h2', {}, 'Series'), h('div', { className: 'grid' }, d.series.map(s => seriesCard(id, s))), h('h2', {}, books ? 'Books' : 'Podcasts')] : null,
-        d.items.length ? h('div', { className: 'grid' }, d.items.map(bookCard)) : h('p', {}, q ? 'Nothing found.' : 'Nothing here yet.'), q ? null : pager(d), !q && d.plexOnly && d.plexOnly.length ? [h('h2', { style: 'margin-top:28px' }, 'Only in Plex'), h('div', { className: 'grid' }, d.plexOnly.map(card))] : null].flat(3).filter(Boolean));
+        d.items.length ? whole({ ...(q ? { all: d.items } : { first: d, again: () => get(0), part: get, size: absPart }), klass: 'grid', tile: bookCard }).el : h('p', {}, q ? 'Nothing found.' : 'Nothing here yet.'), only].flat(3).filter(Boolean));
     };
     let wait;
     const search = field('Search ' + lib.name, h('input', { type: 'search', placeholder: 'Search ' + lib.name, oninput: e => { clearTimeout(wait); wait = setTimeout(tryIt(() => { q = e.target.value.trim(); return draw(); }), 300); } }));
-    const again = () => { if (page) location.hash = '#/shelf/' + id; else tryIt(draw)(); };
+    const again = tryIt(draw);
     const bar = h('div', { className: 'bar' }, search,
       pickList('Sort by', [['title', 'By title'], ['author', 'By author'], ['added', 'Newest first'], ['year', 'By year'], ['length', 'Longest first']], view.sort, e => { view.sort = e.target.value; again(); }),
       pickList('Show', [['', 'Everything'], ['started', 'Started'], ['new', 'Not started'], ['finished', 'Finished']], view.show, e => { view.show = e.target.value; again(); }), count);
     const going = h('div');
-    if (!page) api('abs/continue').then(c => { const mine = c.items.filter(x => (x.kind === 'podcast') === !books); if (mine.length) going.replaceChildren(h('section', { className: 'row' }, h('h2', {}, 'Carry on listening'), h('div', { className: 'strip' }, mine.map(bookCard)))); }).catch(() => { });
+    api('abs/continue').then(c => { const mine = c.items.filter(x => (x.kind === 'podcast') === !books); if (mine.length) going.replaceChildren(h('section', { className: 'row' }, h('h2', {}, 'Carry on listening'), h('div', { className: 'strip' }, mine.map(bookCard)))); }).catch(() => { });
     await draw();
     return [h('h1', {}, lib.name), tabs, going, bar, box];
   }
@@ -85,7 +88,7 @@ function shelfSide() {
   async function series(lib, id) {
     const d = await api('abs/series/' + lib + '/' + id);
     return [h('a', { className: 'dim', href: '#/shelf/' + lib + '/series' }, libOf(lib).name + ' · Series'), h('h1', {}, d.name || 'Series'),
-      h('div', { className: 'grid' }, d.items.map(c => { const e = bookCard(c); if (c.series) e.querySelector('small').textContent = c.series; return e; }))];
+      whole({ all: d.items, klass: 'grid', tile: c => { const e = bookCard(c); if (c.series) e.querySelector('small').textContent = c.series; return e; } }).el];
   }
 
   // ---- one book or podcast ----
@@ -113,7 +116,7 @@ function shelfSide() {
     if (pod) {
       out.push(h('h2', { style: 'margin-top:28px' }, 'Episodes'), (d.parts || []).length ? h('div', { className: 'tracks' }, d.parts.map(e => {
         const on = e.at > 30 && !e.done;
-        return h('div', { className: 'plan' }, h('span', { className: 'time dim' }, e.published ? day(e.published) : ''),
+        return h('div', { className: 'plan far' }, h('span', { className: 'time dim' }, e.published ? day(e.published) : ''),
           h('div', {}, h('b', {}, e.title), h('div', { className: 'dim' }, [e.number, long(e.duration), e.done ? 'Finished' : on ? long(e.duration - e.at) + ' left' : ''].filter(Boolean).join(' · ')), e.description && h('details', {}, h('summary', { className: 'dim' }, 'About this episode'), h('p', { style: 'white-space:pre-line' }, e.description))),
           h('span', { className: 'bar', style: 'margin:0' }, h('button', { className: 'main-btn', onclick: () => listenShelf(d, e, on ? e.at : 0) }, on ? 'Carry on' : 'Play'), e.done ? h('button', { onclick: mark('unfinished', 'Marked not finished.', e.id) }, 'Not finished') : h('button', { onclick: mark('finished', 'Marked finished.', e.id) }, 'Finished')));
       })) : h('p', {}, 'No episodes have been downloaded to Audiobookshelf yet.'));

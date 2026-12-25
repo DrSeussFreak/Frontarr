@@ -330,3 +330,15 @@ kbd,.keycap{display:inline-block;min-width:1.6em;padding:2px 8px;border:1px soli
 .big-letter{position:fixed;right:84px;top:50%;transform:translateY(-50%);z-index:30;min-width:120px;height:120px;padding:0 18px;display:grid;place-items:center;border-radius:24px;background:var(--accent);color:var(--on-accent);font-size:72px;font-weight:800;line-height:1;pointer-events:none;box-shadow:0 8px 30px #0008}
 .big-letter.long{font-size:32px}.big-letter[hidden]{display:none}
 @media(pointer:coarse){.abc.side button{min-width:34px}}
+/* Whole lists (whole.js): the full length at once, only what's near the screen on the page */
+.whole.whole{display:block;position:relative;overflow-anchor:none;max-width:none;padding:0;list-style:none}.whole.tracks,.whole.sorter.long{max-width:860px}
+.whole>*{box-sizing:border-box;margin:0}.whole .card small{min-height:1.35em}.whole .card{overflow-wrap:normal}
+.wait .pic{opacity:.55}.whole:not(.grid)>.wait{border-bottom:1px solid var(--line)}
+.whole .here-tag{position:absolute;left:6px;top:6px;z-index:1;background:var(--accent);color:var(--on-accent);border-radius:6px;padding:1px 8px;min-height:0}
+.cut,.whole .ep b,.whole .track span,.lists.whole b,.whole .folder span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.whole .ep b{display:block}.lists.whole .dim{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sorter.long.out li{grid-template-columns:minmax(0,1fr) auto}
+.found{max-height:min(46vh,420px);overflow:auto;max-width:860px}
+.far{content-visibility:auto;contain-intrinsic-size:auto 48px}
+/* A picture still waiting for its turn: no empty frame around it. */
+.pic img:not([src]) { visibility: hidden; }

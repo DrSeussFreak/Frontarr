@@ -22,6 +22,12 @@ Films, shows, music, audiobooks and photos. Photos work differently (see [Photos
 - **Manage library** is for people allowed to manage it (see [Managing libraries](Managing-Libraries.md)).
 - The count shows how many titles match.
 
+### Long lists
+
+Every list is there at its full length from the start: libraries, music, search, playlists, collections, photos and books. There is no "Show more". The scroll bar and the letter strip can take you anywhere in it at once.
+
+Titles and posters load just ahead of your scrolling, and only near what is on the screen, so a library of 50,000 titles scrolls like a small one. A poster that does not come is asked for again by itself until it does.
+
 ### Filters
 
 Quick picks come first. For music: Genre and Decade. For films: Watched, In progress, Genre, Decade, Age rating, Resolution, Sound language and On my watchlist. For shows: Watched, In progress, Genre, Decade, Age rating, Network and Number of seasons.

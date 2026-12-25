@@ -452,7 +452,7 @@ func (a *app) absLibrary(c *call) (any, error) {
 				Books  []absItem `json:"books"`
 			} `json:"series"`
 		}
-		if err := a.absGet(c, "/libraries/"+id+"/search", url.Values{"q": {q}, "limit": {"40"}}, &res); err != nil {
+		if err := a.absGet(c, "/libraries/"+id+"/search", url.Values{"q": {q}, "limit": {"500"}}, &res); err != nil {
 			return nil, err
 		}
 		var items []absItem
@@ -546,7 +546,7 @@ func (a *app) absSeries(c *call) (any, error) {
 	var res struct {
 		Results []absItem `json:"results"`
 	}
-	q := url.Values{"limit": {"200"}, "filter": {"series." + absB64(id)}, "sort": {"sequence"}, "minified": {"1"}}
+	q := url.Values{"limit": {"0"}, "filter": {"series." + absB64(id)}, "sort": {"sequence"}, "minified": {"1"}}
 	if err := a.absGet(c, "/libraries/"+lib+"/items", q, &res); err != nil {
 		return nil, err
 	}

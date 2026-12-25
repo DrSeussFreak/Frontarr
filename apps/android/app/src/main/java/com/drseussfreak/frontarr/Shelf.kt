@@ -99,30 +99,43 @@ private fun SeriesPoster(library: String, s: JSONObject) {
 fun ShelfPage(library: String) {
     val books = Shelf.libraries.firstOrNull { it.s("id") == library }?.s("kind") != "podcast"
     var tab by rememberSaveable { mutableStateOf("books") }; var sort by rememberSaveable { mutableStateOf("title") }; var show by rememberSaveable { mutableStateOf("") }
-    var text by rememberSaveable { mutableStateOf("") }; var q by rememberSaveable { mutableStateOf("") }; var page by rememberSaveable { mutableIntStateOf(0) }
-    LaunchedEffect(text) { delay(350); if (q != text.trim()) { page = 0; q = text.trim() } }
+    var text by rememberSaveable { mutableStateOf("") }; var q by rememberSaveable { mutableStateOf("") }
+    LaunchedEffect(text) { delay(350); if (q != text.trim()) { q = text.trim() } }
     Column {
         Row(Modifier.padding(horizontal = 12.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
             OutlinedTextField(text, { text = it }, Modifier.weight(1f), label = { Text("Search") }, singleLine = true)
-            if (books) TextButton({ tab = if (tab == "books") "series" else "books"; page = 0 }, Modifier.focusRing()) { Text(if (tab == "books") "Series" else "Books") }
+            if (books) TextButton({ tab = if (tab == "books") "series" else "books" }, Modifier.focusRing()) { Text(if (tab == "books") "Series" else "Books") }
         }
         if (tab == "books" && q.isEmpty()) Row(Modifier.padding(horizontal = 12.dp), Arrangement.spacedBy(8.dp)) {
-            Choice("", listOf("title" to "By title", "author" to "By author", "added" to "Newest first", "year" to "By year", "length" to "Longest first"), sort, show = true) { sort = it; page = 0 }
-            Choice("", listOf("" to "Everything", "started" to "Started", "new" to "Not started", "finished" to "Finished"), show, show = true) { show = it; page = 0 }
+            Choice("", listOf("title" to "By title", "author" to "By author", "added" to "Newest first", "year" to "By year", "length" to "Longest first"), sort, show = true) { sort = it }
+            Choice("", listOf("" to "Everything", "started" to "Started", "new" to "Not started", "finished" to "Finished"), show, show = true) { show = it }
         }
-        Loading(listOf(library, tab, sort, show, q, page), {
-            if (q.isNotEmpty()) Api.get("abs/library/$library", "q" to q)
-            else if (tab == "series") Api.get("abs/library/$library/series", "page" to "$page")
-            else Api.get("abs/library/$library", "page" to "$page", "sort" to sort, "show" to show, "plex" to if (books) "1" else "")
-        }) { d ->
-            val list = d.list("items"); val series = d.list("series"); val plex = d.cards("plexOnly"); val pages = d.optInt("pages")
-            if (list.isEmpty() && series.isEmpty() && plex.isEmpty()) return@Loading Empty(if (q.isEmpty()) "Nothing here yet." else "Nothing found.")
-            LazyVerticalGrid(PosterCells(posterSize()), Modifier.fillMaxSize(), contentPadding = PaddingValues(12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                items(series) { SeriesPoster(library, it) }
-                items(list) { BookPoster(it) }
-                if (pages > 1) item(span = { GridItemSpan(maxLineSpan) }) { Row(verticalAlignment = Alignment.CenterVertically) { TextButton({ page-- }, Modifier.focusRing(), enabled = page > 0) { Text("Earlier") }; Dim("Page ${page + 1} of $pages"); TextButton({ page++ }, Modifier.focusRing(), enabled = page < pages - 1) { Text("Later") } } }
-                if (plex.isNotEmpty()) { item(span = { GridItemSpan(maxLineSpan) }) { Head("Only in Plex", Modifier.padding(top = 12.dp)) }; items(plex) { Poster(it) } }
+        // Audiobookshelf's own pages, of 60. Series and books are one grid; what only Plex has comes after them.
+        val whole = remember { Whole.of<JSONObject>("abs|$library", 60) }; var plex by remember { mutableStateOf(listOf<Card>()) }; val state = rememberLazyGridState(); val asked = listOf(library, tab, sort, show, q)
+        var was by rememberSaveable { mutableStateOf("$asked") }
+        LaunchedEffect(asked, Api.changes) {
+            val path = "abs/library/$library"
+            suspend fun part(p: Int, list: String) = Api.part(if (list == "series") "$path/series" else path, if (list == "series") mapOf("page" to "$p") else mapOf("page" to "$p", "sort" to sort, "show" to show))
+            var last = 0
+            whole.start = {
+                if (q.isNotEmpty()) { val d = Api.get(path, "q" to q); val l = d.list("series").map { it.put("aSeries", true) } + d.list("items"); Whole.Start(l.size, l, null) }
+                else {
+                    val list = if (tab == "series") "series" else "items"; val d = part(0, list); last = maxOf(0, d.optInt("pages") - 1)
+                    fun read(x: JSONObject) = x.list(list).onEach { if (list == "series") it.put("aSeries", true) }
+                    Whole.Start(d.optInt("total"), read(d)) { at -> val x = part(at / 60, list); Whole.Part(x.optInt("total"), read(x)) }
+                }
             }
+            whole.keepLoading()
+            if (was != "$asked") { was = "$asked"; state.scrollToItem(0) }
+            plex = if (q.isEmpty() && tab == "books" && books && show.isEmpty()) runCatching { Api.get(path, "page" to "$last", "sort" to sort, "plex" to "1").cards("plexOnly") }.getOrDefault(listOf()) else listOf()
+        }
+        whole.Follow(state, 0)
+        if (whole.problem.isNotEmpty()) Dim(whole.problem, Modifier.padding(12.dp))
+        if (whole.total < 0) { if (whole.problem.isEmpty()) Waiting(); return@Column }
+        if (whole.total == 0 && plex.isEmpty()) return@Column Empty(if (q.isEmpty()) "Nothing here yet." else "Nothing found.")
+        LazyVerticalGrid(PosterCells(posterSize()), Modifier.fillMaxSize(), state, contentPadding = PaddingValues(12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            items(whole.count) { i -> val x = whole[i]; if (x == null) Waiting(1f) else key(x.s("id")) { if (x.optBoolean("aSeries")) SeriesPoster(library, x) else BookPoster(x) } }
+            if (plex.isNotEmpty()) { item(span = { GridItemSpan(maxLineSpan) }) { Head("Only in Plex", Modifier.padding(top = 12.dp)) }; items(plex) { Poster(it) } }
         }
     }
 }

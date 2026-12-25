@@ -98,11 +98,18 @@ object Door {
  *  with no AI. "Have AI read it" asks Gemini, then OpenAI; Claude only after a
  *  yes from the owner, for that one question. */
 @Composable
-fun PlainWords(q: String, found: (List<Card>?) -> Unit) {
+fun PlainWords(q: String, whole: Whole<Card>) {
     var d by remember(q) { mutableStateOf<JSONObject?>(null) }; var busy by remember(q) { mutableStateOf("") }
-    suspend fun ask(vararg more: Pair<String, String>) { val a = Api.get("ask", "q" to q, *more); d = a; found(a.cards("results")) }
+    suspend fun ask(vararg more: Pair<String, String>) {
+        suspend fun get(m: Map<String, String>) = Api.any("ask", mapOf("q" to q, "whole" to "1") + m).also { if (!it.has("cards")) it.put("cards", it.optJSONArray("results") ?: org.json.JSONArray()) }
+        val a = get(more.toMap())
+        fun begin(x: JSONObject) = Whole.begin(x, whole.size, JSONObject::card, "ask", mapOf("q" to q))
+        // If the server forgets the list, the words are read again; what an AI read isn't asked for a second time.
+        whole.start = if (more.isEmpty()) ({ begin(get(mapOf())) }) else null
+        whole.take { begin(a) }; d = a
+    }
     fun ai(claude: Boolean) { busy = if (claude) "Asking Claude…" else "Asking AI…"; Api.run { try { if (claude) ask("ai" to "1", "claude" to "1") else ask("ai" to "1") } finally { busy = "" } } }
-    LaunchedEffect(q) { found(null); Api.attempt { ask() } }
+    LaunchedEffect(q) { whole.start = null; whole.set(listOf()); Api.attempt { ask() } }
     val a = d
     Column(Modifier.widthIn(max = 640.dp), Arrangement.spacedBy(8.dp)) {
         if (busy.isNotEmpty() || a == null) return@Column Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) { CircularProgressIndicator(Modifier.size(20.dp)); Dim(busy.ifEmpty { "Looking…" }) }
@@ -118,7 +125,7 @@ fun PlainWords(q: String, found: (List<Card>?) -> Unit) {
             OutlinedButton({ ai(false) }, Modifier.focusRing()) { Text("Have AI read it") }
             Dim("Gemini first, then OpenAI. Claude only if you say yes.")
         }
-        val n = a.list("results").size
-        Dim(if (n == 0) "Nothing matches all of that. Try fewer words." else if (n == 1) "1 result" else if (n == 60) "The best 60 results" else "$n results")
+        val n = whole.count
+        Dim(if (n == 0) "Nothing matches all of that. Try fewer words." else if (n == 1) "1 result" else "%,d results".format(n))
     }
 }

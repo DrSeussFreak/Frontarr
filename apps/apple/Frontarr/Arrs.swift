@@ -211,30 +211,57 @@ struct ArrListsView: View {
     @Environment(Model.self) private var model
     @State private var what = "queue"
     @State private var app = ""
-    @State private var page = 1
+    /// Missing and history come in pages of 50; the next ones load as the end comes near.
+    @State private var further: [JSON] = []
+    @State private var ended = false
+    @State private var loading = false
     @State private var beat = 0
     @State private var ask: ReleaseAsk?
     @State private var removing: JSON?
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Picker("Show", selection: $what) { Text("Queue").tag("queue"); Text("Calendar").tag("calendar"); Text("Missing").tag("missing"); Text("History").tag("history") }.pickerStyle(.segmented).labelsHidden()
-            Loading(id: "\(what)/\(app)/\(page)/\(beat)") { try await model.get("arr/list/" + what, ["app": app, "page": String(page)]) as JSON } show: { d in
+            Loading(id: asked) { let d: JSON = try await model.get("arr/list/" + what, ["app": app, "page": "1"]); further = []; ended = d.list("items").count < 50; return d } show: { d in
                 VStack(alignment: .leading, spacing: 10) {
                     if d.list("apps").count > 1 { Picker("Which app", selection: $app) { Text("All together").tag(""); ForEach(d.list("apps"), id: \.self) { Text($0.s("title")).tag($0.s("name")) } }.fixedSize() }
                     ForEach(d.words("problems"), id: \.self) { Text($0).foregroundStyle(.red) }
                     if d.list("items").isEmpty { ContentUnavailableView(["queue": "Nothing is downloading.", "calendar": "Nothing is due in the next 30 days.", "missing": "Nothing monitored is missing."][what] ?? "Nothing has happened yet.", systemImage: "tray") }
-                    else { List(d.list("items"), id: \.self) { row($0, d) } }
-                    if what == "missing" || what == "history" { HStack { if page > 1 { Button("Newer") { page -= 1 } }; if d.list("items").count >= 50 { Button("Older") { page += 1 } }; Text("\(d.n("total").formatted()) in all").foregroundStyle(.secondary) } }
+                    else {
+                        let l = d.list("items") + further
+                        List {
+                            ForEach(Array(l.enumerated()), id: \.offset) { i, r in row(r, d).onAppear { if i >= l.count - 15 { more(2 + further.count / 50) } } }
+                            if paged, !ended { ProgressView().controlSize(.small).frame(maxWidth: .infinity).onAppear { more(2 + further.count / 50) } }
+                        }
+                    }
+                    if paged { Text("\(d.n("total").formatted()) in all").foregroundStyle(.secondary) }
                 }
             }
         }.padding()
-        .onChange(of: what) { page = 1 }.onChange(of: app) { page = 1 }
         .task(id: what) { while what == "queue", !Task.isCancelled { try? await Task.sleep(for: .seconds(20)); if removing == nil, ask == nil, !Task.isCancelled { beat += 1 } } }
         .sheet(item: $ask) { a in Sheet(title: "Releases for " + a.title) { ReleasesView(ask: a) } }
         .confirmationDialog("Take this out of the queue?", isPresented: .init(get: { removing != nil }, set: { if !$0 { removing = nil } }), presenting: removing) { r in
             Button("Remove") { drop(r, false) }
             Button("Remove, and never take this release again") { drop(r, true) }
         } message: { Text(line([$0.s("title"), $0.s("sub")])) }
+    }
+    private var paged: Bool { what == "missing" || what == "history" }
+    private var asked: String { "\(what)/\(app)/\(beat)" }
+    /// The next page, asked for again until it comes.
+    private func more(_ page: Int) {
+        guard paged, !ended, !loading else { return }
+        loading = true
+        let mine = asked
+        Task {
+            for w in [1.0, 3, 8, 20, 40, 60, 60, 60] {
+                guard mine == asked else { break }
+                if let d: JSON = try? await model.get("arr/list/" + what, ["app": app, "page": String(page)]) {
+                    if mine == asked { further += d.list("items"); ended = d.list("items").count < 50 }
+                    break
+                }
+                try? await Task.sleep(for: .seconds(w))
+            }
+            loading = false
+        }
     }
     private func drop(_ r: JSON, _ block: Bool) { Task { if await model.attempt({ try await model.tell("arr/queue/remove", JSON.object(["app": .string(r.s("app")), "id": .number(r.d("id")), "blocklist": .bool(block)])) }) { model.notice = "Removed from the queue."; beat += 1 } } }
     private func when(_ s: String, time: Bool) -> String {

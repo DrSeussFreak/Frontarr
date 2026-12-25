@@ -14,6 +14,7 @@ import (
 	"io"
 	"io/fs"
 	"log"
+	"maps"
 	"net"
 	"net/http"
 	"net/url"
@@ -59,6 +60,7 @@ type app struct {
 	laterOnce sync.Once
 	laterBusy sync.Map     // a lock for each person whose changes are being made (later.go)
 	laterMux  http.Handler // changes sent later run through the same routes (later.go)
+	wholes    wholeViews   // the order of lists being scrolled (whole.go)
 }
 
 func (a *app) plex(u *user) *plexClient {
@@ -85,6 +87,7 @@ type card struct {
 	Watched   bool   `json:"watched"`
 	Left      int    `json:"left"`            // unwatched episodes of a show or season
 	Plain     bool   `json:"plain,omitempty"` // on Plex but not in the copy yet
+	Nth       int    `json:"nth,omitempty"`   // in a list holding a title more than once: which one this is
 }
 
 const cardCols = `i.key,i.type,i.title,ifnull(i.year,0),i.thumb,i.show_title,i.show_key,
@@ -294,6 +297,8 @@ func (a *app) handler() http.Handler {
 	m.HandleFunc("POST /api/home/row", a.api(true, a.setHomeRow))
 	m.HandleFunc("GET /api/home/genres", a.api(true, a.homeGenres))
 	m.HandleFunc("GET /api/items", a.api(true, a.items))
+	m.HandleFunc("GET /api/whole/{view}", a.api(true, a.wholePart)) // see whole.go
+	m.HandleFunc("GET /api/whole/{view}/keys", a.api(true, a.wholeKeys))
 	m.HandleFunc("GET /api/search", a.api(true, a.search))
 	m.HandleFunc("GET /api/title/{key}", a.api(true, a.title))
 	m.HandleFunc("GET /api/lists", a.api(true, a.lists))
@@ -696,6 +701,19 @@ func (a *app) items(c *call) (any, error) {
 	if a.sectionHidden(c.u, f.Get("section")) {
 		return nil, errNotFound
 	}
+	if wantsWhole(c.r) {
+		keys, err := a.st.keys(`SELECT i.key`+q+` AND i.section=?`+sm.order(), append(args, f.Get("section"))...)
+		if err != nil {
+			return nil, err
+		}
+		out := map[string]any{}
+		if f.Get("marks") == "1" {
+			if out["marks"], err = a.marks(c.u.ID, sm, f.Get("section")); err != nil {
+				return nil, err
+			}
+		}
+		return out, a.whole(c.u, keys, out)
+	}
 	q += ` AND i.section=?`
 	args = append(args, f.Get("section"))
 	var total int
@@ -751,9 +769,19 @@ func (a *app) search(c *call) (any, error) {
 		return map[string]any{"cards": []card{}}, nil
 	}
 	e := likeEscape(q)
-	cs, err := a.st.cards(`SELECT `+cardCols+` FROM items i JOIN state s ON s.key=i.key AND s.user_id=?1 WHERE i.type IN('movie','show','episode','artist','album','track') AND
+	from := ` FROM items i JOIN state s ON s.key=i.key AND s.user_id=?1 WHERE i.type IN('movie','show','episode','artist','album','track') AND
  (i.title LIKE ?2 ESCAPE '\' OR (i.type IN('movie','show') AND EXISTS(SELECT 1 FROM tags t WHERE t.key=i.key AND t.kind IN('actor','director') AND t.value LIKE ?3 ESCAPE '\')))
- ORDER BY i.title LIKE ?3 ESCAPE '\' DESC, i.type IN('episode','track'), i.sort_title LIMIT 100`, c.u.ID, "%"+e+"%", e+"%")
+ ORDER BY i.title LIKE ?3 ESCAPE '\' DESC, i.type IN('episode','track'), i.sort_title, i.key`
+	args := []any{c.u.ID, "%" + e + "%", e + "%"}
+	if wantsWhole(c.r) {
+		keys, err := a.st.keys(`SELECT i.key`+from, args...)
+		if err != nil {
+			return nil, err
+		}
+		out := map[string]any{}
+		return out, a.whole(c.u, keys, out)
+	}
+	cs, err := a.st.cards(`SELECT `+cardCols+from+` LIMIT 100`, args...)
 	return map[string]any{"cards": cs}, err
 }
 
@@ -911,7 +939,7 @@ func (s *store) listCards(userID int64, l *list, max int) ([]card, int, error) {
 		}
 		if s.ownWay(l, &sm) {
 			v, err := s.smartView(userID, l, &sm, max)
-			return v.Cards, len(v.Cards), err
+			return v.Cards, len(v.Keys), err
 		}
 		n, err := s.smartCount(userID, &sm)
 		if err != nil {
@@ -944,11 +972,16 @@ func (a *app) listsPage(u *user) (any, error) {
 		Group string `json:"group"`
 		Cards []card `json:"cards"`
 	}
-	out := []entry{}
+	out, hides := []entry{}, len(a.hiddenFor(u)) > 0
 	for _, l := range ls {
 		cs, n, err := a.st.listCards(u.ID, l, 4)
 		if err != nil {
 			return nil, err
+		}
+		if hides { // the count and the pictures say nothing about hidden libraries
+			if cs, n, err = a.shownPart(u, l, 4, 0); err != nil {
+				return nil, err
+			}
 		}
 		g := a.listGroup(u, l)
 		l.Plex = ""
@@ -1058,8 +1091,18 @@ func (a *app) list(c *call) (any, error) {
 	if l.Plex != "" && len(l.Rules) == 0 {
 		a.runLive(c, l)
 	}
-	cs, n, err := a.st.listCards(c.u.ID, l, playMost)
-	if err != nil {
+	var cs []card
+	var n int
+	part := map[string]any{} // view, total and the first cards, for an app that shows the whole list
+	if wantsWhole(c.r) {
+		keys, err := a.st.listKeys(c.u.ID, l)
+		if err == nil {
+			err = a.whole(c.u, keys, part)
+		}
+		if err != nil {
+			return nil, err
+		}
+	} else if cs, n, err = a.st.listCards(c.u.ID, l, playMost); err != nil {
 		return nil, err
 	}
 	missing := []map[string]any{}
@@ -1084,6 +1127,7 @@ func (a *app) list(c *call) (any, error) {
 	}
 	home := slices.ContainsFunc(on, func(x *list) bool { return x.ID == l.ID })
 	out := map[string]any{"list": l, "total": n, "cards": cs, "missing": missing, "home": home}
+	maps.Copy(out, part)
 	if len(l.Rules) > 0 {
 		if err := a.smartExtras(c.u, l, out); err != nil {
 			return nil, err
@@ -1102,7 +1146,13 @@ func (a *app) list(c *call) (any, error) {
 				out["next"] = cs[0]
 			}
 		}
-		out["place"], out["end"], out["again"] = p.Key, end, p.Since > 0
+		out["place"], out["end"], out["again"], out["plays"] = p.Key, end, p.Since > 0, len(items) > 0
+		// It may be far down a whole list, so its name is sent along.
+		if wantsWhole(c.r) && p.Key != "" && slices.ContainsFunc(items, func(x seen) bool { return x.key == p.Key }) {
+			if cs, err := a.st.cardsByKeys(c.u.ID, []string{p.Key}); err == nil && len(cs) > 0 {
+				out["at"] = cs[0]
+			}
+		}
 		// Play all with whole series or seasons in it plays their episodes.
 		if slices.ContainsFunc(cs, func(x card) bool { return x.Type == "show" || x.Type == "season" }) {
 			var keys []string
@@ -1199,8 +1249,8 @@ func (a *app) smartPreview(c *call) (any, error) {
 		return nil, err
 	}
 	if sm.Unwatched {
-		v, err := a.st.smartView(c.u.ID, nil, &sm, playMost)
-		return map[string]any{"total": len(v.Cards), "cards": v.Cards[:min(24, len(v.Cards))]}, err
+		v, err := a.st.smartView(c.u.ID, nil, &sm, 24)
+		return map[string]any{"total": len(v.Keys), "cards": v.Cards}, err
 	}
 	n, err := a.st.smartCount(c.u.ID, &sm)
 	if err != nil {
@@ -1862,7 +1912,7 @@ func versionedIndex(static fs.FS) []byte {
 	if err != nil {
 		return nil
 	}
-	for _, name := range []string{"app.js", "dvr.js", "arr.js", "explore.js", "reports.js", "together.js", "abs.js", "i18n.js", "keys.js", "menu.js", "lock.js", "theme.js", "player.js", "style.css"} {
+	for _, name := range []string{"app.js", "dvr.js", "arr.js", "explore.js", "reports.js", "together.js", "abs.js", "i18n.js", "keys.js", "menu.js", "whole.js", "lock.js", "theme.js", "player.js", "style.css"} {
 		b, err := fs.ReadFile(static, name)
 		if err != nil {
 			continue

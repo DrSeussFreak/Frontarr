@@ -99,6 +99,8 @@ struct ListView: View {
     let id: Int
     let name: String
     @State private var page: ListPage?
+    @State private var whole = Whole<Card>()
+    @State private var shape: CGFloat = 2 / 3
     @State private var arranging = false
     @State private var adding = false
     @State private var editing: ListInfo?
@@ -108,12 +110,16 @@ struct ListView: View {
     @State private var busy = false
     @State private var lastOut: Card?
     @State private var stopMirror = false
+    @State private var inSight: Set<Int> = []
+    @State private var newest = 0
+    @State private var looking: Task<Void, Never>?
     var body: some View {
-        Loading(id: id) { let p: ListPage = try await model.get("list/\(id)"); page = p; return p } show: { first in
+        Loading(id: id) { if whole.start == nil { whole.start = start }; try await whole.load(); return page } show: { first in
+            if let first {
             let p = page ?? first, l = p.list, rulesList = l.rules != nil, plain = !l.isSmart && (l.kind != "watchlist" || l.inBT)
             Group {
                 if arranging { rows(p, ordered: !l.inBT, smart: rulesList) }
-                else { ScrollView { VStack(alignment: .leading, spacing: 8) {
+                else { WholeScroll(whole: whole, look: .tiles(model.posterSize, ratio: shape)) { _, c in Poster(card: c) } top: { VStack(alignment: .leading, spacing: 8) {
                     if let n = l.note, !n.isEmpty { Text(n).font(.footnote).foregroundStyle(.secondary) }
                     Text(count(p.total, "title") + l.whereNote + (l.inBT ? ". Rename or delete it in BackTrackarr." : "")).foregroundStyle(.secondary)
                     if let c = p.counts, (c["watched"] ?? 0) + (c["out"] ?? 0) > 0 { Text(["\(c["shown"] ?? 0) shown", (c["watched"] ?? 0) > 0 ? "\(c["watched"]!) watched and hidden" : "", (c["out"] ?? 0) > 0 ? "\(c["out"]!) left out" : ""].filter { !$0.isEmpty }.joined(separator: " · ")).foregroundStyle(.secondary) }
@@ -125,9 +131,9 @@ struct ListView: View {
                         else { HStack { Text(m.made == true ? "Kept on Plex by Frontarr as “\(l.name) (Frontarr)”" + (m.at.map { ", updated " + Date(timeIntervalSince1970: $0).formatted(date: .abbreviated, time: .shortened) } ?? "") + ". Other Plex apps play it in this order." : "Going on Plex in a moment.").foregroundStyle(.secondary); Button("Stop keeping it on Plex") { stopMirror = true } } }
                         if let n = m.note, !n.isEmpty { Text(n).font(.footnote).foregroundStyle(.secondary) }
                     }
-                    if let pl = p.place, let c = p.cards.first(where: { $0.key == pl }) { Text("You were at “\(c.type == "episode" ? c.heading + " · " + c.detail : c.title)”.").foregroundStyle(.secondary) }
+                    if let c = p.at ?? p.cards.first(where: { $0.key == p.place }) { Text("You were at “\(c.type == "episode" ? c.heading + " · " + c.detail : c.title)”.").foregroundStyle(.secondary) }
                 }.frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal)
-                    PosterGrid(cards: p.cards).padding(.vertical)
+                } bottom: {
                     if let out = p.out, !out.isEmpty {
                         VStack(alignment: .leading) {
                             Text("Left out").font(.title3.bold())
@@ -140,10 +146,10 @@ struct ListView: View {
                 ToolbarItemGroup {
                     if let n = p.next, ["movie", "episode"].contains(n.type) { Button((n.offset ?? 0 > 0 ? "Resume " : p.place?.isEmpty == false ? "Carry on: " : "Play ") + (n.type == "episode" ? n.heading + " · " + n.detail : n.heading), systemImage: "play.fill") { play.card(n, from: id) }.help("Carries on from where you are in this list") }
                     if p.end != true && (p.place?.isEmpty == false || p.again == true) { Button("Start over", systemImage: "backward.end") { run(Edit(op: "startover")) }.help("Play from the beginning of this list") }
-                    Button("Play all", systemImage: "list.bullet") { play.all(p.queue ?? p.cards, model) }
-                    Button("Shuffle", systemImage: "shuffle") { play.all((p.queue ?? p.cards).shuffled(), model) }
+                    Button("Play all", systemImage: "list.bullet") { playAll(false) }
+                    Button("Shuffle", systemImage: "shuffle") { playAll(true) }
                     if rulesList { Toggle("Only unwatched", systemImage: "eye.slash", isOn: Binding(get: { l.rules?.unwatched == true }, set: { run(Edit(op: "unwatched", on: $0)) })).help("Watched titles leave the list and come back to the same place when marked unwatched") }
-                    if plain || rulesList && !p.cards.isEmpty { Button(arranging ? "Done" : rulesList ? "Arrange or leave out" : "Edit", systemImage: arranging ? "checkmark" : "pencil") { arranging.toggle() } }
+                    if plain || rulesList && p.total > 0 { Button(arranging ? "Done" : rulesList ? "Arrange or leave out" : "Edit", systemImage: arranging ? "checkmark" : "pencil") { arranging.toggle() } }
                     if l.rules != nil { Button("Edit rules", systemImage: "line.3.horizontal.decrease.circle") { editing = l } }
                     let home = p.home == true
                     Button(home ? "Take off Home" : "Show on Home", systemImage: home ? "house.fill" : "house") { Task { if await model.showOnHome(id, l.name, !home) { page?.home = !home } } }
@@ -162,37 +168,71 @@ struct ListView: View {
             .confirmationDialog("Stop keeping “\(l.name)” on Plex?", isPresented: $stopMirror, titleVisibility: .visible) { Button("Stop", role: .destructive) { run(Edit(op: "mirror", on: false)) } } message: { Text("The copy on Plex is deleted; the playlist stays here.") }
             .sheet(item: $editing) { SmartEditor(s: $0.rules ?? Smart(), kind: $0.kind, list: $0) }
             .sheet(isPresented: $adding) { Sheet(title: "Add titles") { Finder { c in run(Edit(op: "add", keys: [c.key])); model.notice = "Added \(c.title)." } } }
+            }
         }.navigationTitle(page?.list.name ?? name)
     }
-    func spot(_ c: [Card], _ i: Int) -> Edit.Spot { .init(key: c[i].key, nth: c[..<i].filter { $0.key == c[i].key }.count) }
+    private func start() async throws -> Whole<Card>.Start {
+        let p: ListPage = try await model.get("list/\(id)", ["whole": "1"])
+        page = p; shape = p.cards.shape
+        return Whole<Card>.begin(model, view: p.view, total: p.view == nil ? p.cards.count : p.total, p.cards, "list/\(id)", [:], 100)
+    }
+    /// The page holds only what is on screen, so what plays is asked for: whole series and seasons as their episodes.
+    private func playAll(_ shuffled: Bool) {
+        Task { await model.attempt { let p: ListPage = try await model.get("list/\(id)"), l = p.queue ?? p.cards; play.all(shuffled ? l.shuffled() : l, model) } }
+    }
+    /// How the server knows the title at a place: a list can hold one more than once.
+    private func spot(_ i: Int) async throws -> Edit.Spot {
+        guard let c = await whole.sure(i) else { throw Failure("That title didn’t load. Try again in a moment.") }
+        return .init(key: c.key, nth: c.nth ?? whole.all.map { $0[..<i].filter { $0.key == c.key }.count } ?? 0)
+    }
+    private func shift(_ from: Int, _ next: Int, after: Bool) {
+        guard whole.total > max(from, next), min(from, next) >= 0 else { return }
+        run { let e = Edit(op: "move", item: try await spot(from), next: try await spot(next), after: after); whole.move(from, to: after ? (from < next ? next : next + 1) : (from < next ? next - 1 : next)); return e }
+    }
     func rows(_ p: ListPage, ordered: Bool, smart: Bool = false) -> some View {
         List {
             if smart {
                 Text("Drag titles to move them. A whole series moves as one. Moving makes this your own order.").foregroundStyle(.secondary)
                 Picker("New titles go", selection: Binding(get: { p.list.rules?.newAt ?? "" }, set: { run(Edit(op: "newAt", at: $0)) })) { Text("At the end").tag(""); Text("At the start").tag("start"); Text("Next to their series").tag("series") }
             } else { Button("Add titles", systemImage: "plus") { adding = true } }
-            ForEach(Array(p.cards.enumerated()), id: \.offset) { i, c in
-                HStack { Text(c.type == "episode" ? "\(c.heading) · \(c.detail)" : c.title).lineLimit(2); Spacer()
-                    if smart { Button("Leave out") { lastOut = c; run(Edit(op: "out", item: spot(p.cards, i))) }.buttonStyle(.borderless).accessibilityLabel("Leave \(c.title) out of this playlist") }
-                    else { Button("Remove \(c.title)", systemImage: "minus.circle") { run(Edit(op: "remove", item: spot(p.cards, i))) }.labelStyle(.iconOnly).buttonStyle(.borderless) } }
-                    .accessibilityAction(named: "Move up") { if i > 0 { run(Edit(op: "move", item: spot(p.cards, i), next: spot(p.cards, i - 1), after: false)) } }
-                    .accessibilityAction(named: "Move down") { if i < p.cards.count - 1 { run(Edit(op: "move", item: spot(p.cards, i), next: spot(p.cards, i + 1), after: true)) } }
+            ForEach(0..<whole.total, id: \.self) { i in
+                Group {
+                    if let c = whole[i] {
+                        HStack { Text(c.type == "episode" ? "\(c.heading) · \(c.detail)" : c.title).lineLimit(1).help(c.title); Spacer()
+                            if smart { Button("Leave out") { lastOut = c; run { Edit(op: "out", item: try await spot(i)) } }.buttonStyle(.borderless).accessibilityLabel("Leave \(c.title) out of this playlist") }
+                            else { Button("Remove \(c.title)", systemImage: "minus.circle") { run { Edit(op: "remove", item: try await spot(i)) } }.labelStyle(.iconOnly).buttonStyle(.borderless) } }
+                            .accessibilityAction(named: "Move up") { shift(i, i - 1, after: false) }
+                            .accessibilityAction(named: "Move down") { shift(i, i + 1, after: true) }
+                    } else { Text("Loading…").foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading) }
+                }
+                .frame(height: 24)
+                .onAppear { inSight.insert(i); newest = i; look() }.onDisappear { inSight.remove(i); look() }
             }
             .onMove { from, to in
                 guard let i = from.first, to != i, to != i + 1 else { return }
-                let e = to == p.cards.count ? Edit(op: "move", item: spot(p.cards, i), next: spot(p.cards, to - 1), after: true) : Edit(op: "move", item: spot(p.cards, i), next: spot(p.cards, to), after: false)
-                page?.cards.move(fromOffsets: from, toOffset: to)
-                run(e)
+                if to >= whole.total { shift(i, whole.total - 1, after: true) } else { shift(i, to, after: false) }
             }.moveDisabled(!ordered)
         }.disabled(busy)
     }
-    private func run(_ e: Edit) {
+    /// While arranging, the rows on screen say what is needed.
+    private func look() {
+        guard looking == nil else { return }
+        looking = Task { try? await Task.sleep(for: .milliseconds(60)); looking = nil
+            // A row the table hasn't let go of yet, far from the others, doesn't count.
+            let near = inSight.filter { abs($0 - newest) < 150 }
+            if let a = near.min(), let b = near.max() { whole.want(a..<b + 1) }
+        }
+    }
+    private func run(_ e: Edit) { run { e } }
+    private func run(_ make: @escaping () async throws -> Edit) {
         busy = true
         Task {
-            await model.attempt { try await model.tell("list/\(id)/edit", e) }
-            if let p: ListPage = try? await model.get("list/\(id)") { page = p }
+            var op = ""
+            await model.attempt { let e = try await make(); op = e.op; try await model.tell("list/\(id)/edit", e) }
+            // The server's own order again, also when it said no.
+            try? await whole.load()
             busy = false
-            if e.op == "rename" { model.changes += 1 }
+            if op == "rename" { model.changes += 1 }
         }
     }
 }
@@ -201,16 +241,22 @@ struct Finder: View {
     @Environment(Model.self) private var model
     let pick: (Card) -> Void
     @State private var text = ""
-    @State private var cards: [Card] = []
+    @State private var whole = Whole<Card>()
     var body: some View {
-        List {
-            TextField("Search your library", text: $text).autocorrectionDisabled()
-            ForEach(cards.prefix(40)) { c in Button { pick(c) } label: { HStack { VStack(alignment: .leading) { Text(c.title); Text([c.type.capitalized, c.show ?? "", c.year.flatMap { $0 > 0 ? String($0) : nil } ?? ""].filter { !$0.isEmpty }.joined(separator: " · ")).font(.caption).foregroundStyle(.secondary) }; Spacer(); Image(systemName: "plus.circle") }.contentShape(.rect) }.buttonStyle(.plain).accessibilityLabel("Add \(c.spoken)") }
+        VStack(spacing: 0) {
+            TextField("Search your library", text: $text).autocorrectionDisabled().textFieldStyle(.roundedBorder).padding()
+            WholeScroll(whole: whole, look: .rows(44)) { _, c in
+                Button { pick(c) } label: { HStack { VStack(alignment: .leading) { Text(c.title).lineLimit(1); Text([c.type.capitalized, c.show ?? "", c.year.flatMap { $0 > 0 ? String($0) : nil } ?? ""].filter { !$0.isEmpty }.joined(separator: " · ")).font(.caption).foregroundStyle(.secondary).lineLimit(1) }; Spacer(); Image(systemName: "plus.circle") }.frame(maxHeight: .infinity).contentShape(.rect) }.buttonStyle(.plain).accessibilityLabel("Add \(c.spoken)")
+            } top: { WholeProblem(text: whole.problem) }
         }
         .task(id: text) {
-            guard !text.trimmingCharacters(in: .whitespaces).isEmpty else { cards = []; return }
+            let q = text.trimmingCharacters(in: .whitespaces)
+            guard !q.isEmpty else { whole.start = nil; whole.set([]); return }
             try? await Task.sleep(for: .milliseconds(250))
-            if !Task.isCancelled { await model.attempt { cards = (try await model.get("search", ["q": text]) as Cards).cards } }
+            guard !Task.isCancelled else { return }
+            whole.ask(model, "search", ["q": q])
+            await whole.keepLoading(model)
+            if !Task.isCancelled { whole.jump(to: 0) }
         }
     }
 }
@@ -268,7 +314,7 @@ struct AddToList: View {
                     }
                     Section("Your lists") {
                         TextField("Find a list", text: $find)
-                        ForEach(all.filter { find.isEmpty || $0.name.localizedCaseInsensitiveContains(find) }.sorted { ($0.kind == "collection" ? 1 : 0, $0.name) < ($1.kind == "collection" ? 1 : 0, $1.name) }.prefix(60)) { l in
+                        ForEach(all.filter { find.isEmpty || $0.name.localizedCaseInsensitiveContains(find) }.sorted { ($0.kind == "collection" ? 1 : 0, $0.name) < ($1.kind == "collection" ? 1 : 0, $1.name) }) { l in
                             Button { go { try await model.tell("list/\(l.id)/edit", Edit(op: "add", keys: [card.key])) } } label: { LabeledContent(l.name, value: (l.kind == "collection" ? "Collection" : l.kind == "watchlist" ? "Watchlist" : "Playlist") + (l.source == "own" ? "" : l.inBT ? " · BackTrackarr" : " · Plex")).contentShape(.rect) }.buttonStyle(.plain)
                         }
                     }

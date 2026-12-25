@@ -12,6 +12,7 @@ struct Card: Codable, Hashable, Identifiable {
     var watched: Bool?
     var left: Int?
     var plain: Bool? // on Plex, not in Frontarr’s copy yet
+    var nth: Int?    // in a whole list: how many times it came earlier in it
     var id: String { key }
     var picture: String? { ["episode", "track"].contains(type) ? (showThumb ?? thumb) : thumb }
     var isSound: Bool { ["artist", "album", "track"].contains(type) }
@@ -104,8 +105,10 @@ struct ListPage: Codable {
     var place: String?; var end, again: Bool?
     /// Smart lists: titles left out by hand, and how many are hidden.
     var out: [Card]?; var counts: [String: Int]?
-    /// What Play all plays, whole series and seasons as their episodes.
+    /// What Play all plays, whole series and seasons as their episodes. Not sent with a whole list.
     var queue: [Card]?
+    /// A whole list (Whole.swift): its name on the server, whether there is anything to play, and the title at `place`.
+    var view: String?; var plays: Bool?; var at: Card?
     /// The ordinary Plex playlist Frontarr keeps matching this one.
     struct Mirror: Codable { var on, made, gone: Bool?; var at: Double?; var note: String? }
     var mirror: Mirror?
@@ -257,7 +260,7 @@ struct DeviceAccounts: Decodable {
     var pick = false
 }
 
-struct Failure: LocalizedError { var errorDescription: String?; var signedOut = false; init(_ s: String, signedOut: Bool = false) { errorDescription = s; self.signedOut = signedOut } }
+struct Failure: LocalizedError { var errorDescription: String?; var signedOut = false; var code = 0; init(_ s: String, signedOut: Bool = false, code: Int = 0) { errorDescription = s; self.signedOut = signedOut; self.code = code } }
 private struct Said: Decodable { var error: String?; var locked, confirm: Bool? }
 struct Done: Codable { var id: Int? }
 
@@ -507,7 +510,7 @@ struct Done: Codable { var id: Int? }
             if code == 423, answer?.locked == true { Lock.shared.refused() }
             if code == 423, answer?.confirm == true { try await Lock.shared.again(); return try await send(method, path, q, body) }
             let said = answer?.error
-            throw Failure(said ?? "The server answered HTTP \(code).", signedOut: code == 401)
+            throw Failure(said ?? "The server answered HTTP \(code).", signedOut: code == 401, code: code)
         }
         if method == "GET", path == "me" { lastMe = data } else if method == "GET", path == "smart" { lastMenu = data }
         do { return try JSONDecoder().decode(T.self, from: data) } catch { throw Failure("This app doesn’t understand the server’s answer. Update both to the same version.") }

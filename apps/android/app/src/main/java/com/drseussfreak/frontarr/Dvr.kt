@@ -275,7 +275,7 @@ fun RecordingsPage() = Loading("dvr" to Live.all, { Api.get("recordings") }) { r
             "done" -> {
                 item { Dim("What came into your library for these rules in the last 30 days. Open one to watch it, or to delete it (that always asks first).") }
                 if (recorded.isEmpty()) item { Dim("Nothing in the last 30 days.", Modifier.padding(top = 8.dp)) }
-                else item { Row(Modifier.horizontalScroll(rememberScrollState()).padding(top = 10.dp), Arrangement.spacedBy(8.dp)) { recorded.forEach { Poster(it.card(), Modifier.width(120.dp)) } } }
+                else items(recorded.chunked(3)) { row -> Row(Modifier.fillMaxWidth().padding(top = 10.dp), Arrangement.spacedBy(8.dp)) { row.forEach { Poster(it.card(), Modifier.weight(1f).widthIn(max = 180.dp)) }; repeat(3 - row.size) { Spacer(Modifier.weight(1f)) } } }
             }
             "failed" -> if (failed.isEmpty()) item { Dim("Nothing has failed lately.") } else items(failed) { a ->
                 Column { Row(Modifier.fillMaxWidth().padding(vertical = 9.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) { Text(dayTime(a.optLong("begins")), Modifier.width(130.dp)); Column(Modifier.weight(1f)) { Text(airingName(a), fontWeight = FontWeight.Medium); Dim(listOf(airingAbout(a), channelName(a), "Plex says: " + a.s("status")).filter { it.isNotEmpty() }.joinToString(" · ")) } }

@@ -344,10 +344,12 @@ final class KeptStore: @unchecked Sendable {
         let at = max(0, Int(q["offset"] ?? "") ?? 0)
         return ["total": total, "marks": [Any](), "cards": cards(wh + " ORDER BY " + keptOrder(q["sort"] ?? "", desc: q["desc"] == "1") + " LIMIT 100 OFFSET \(at)", args)]
     }
-    private func search(_ text: String) -> [String: Any] {
-        let e = keptLike(text.trimmingCharacters(in: .whitespaces))
-        if e.isEmpty { return ["cards": [Any]()] }
-        return ["cards": cards("WHERE t.type IN('movie','show','episode','artist','album','track') AND t.title LIKE ? ESCAPE '\\' ORDER BY t.title LIKE ? ESCAPE '\\' DESC, t.type IN('episode','track'), t.sort LIMIT 100", ["%" + e + "%", e + "%"])]
+    private func search(_ q: [String: String]) -> [String: Any] {
+        let e = keptLike((q["q"] ?? "").trimmingCharacters(in: .whitespaces)), at = max(0, Int(q["offset"] ?? "") ?? 0)
+        if e.isEmpty { return ["cards": [Any](), "total": 0] }
+        let wh = "WHERE t.type IN('movie','show','episode','artist','album','track') AND t.title LIKE ? ESCAPE '\\'"
+        return ["total": rows("SELECT count(*) FROM titles t " + wh, ["%" + e + "%"]).first?.first as? Int ?? 0,
+                "cards": cards(wh + " ORDER BY t.title LIKE ? ESCAPE '\\' DESC, t.type IN('episode','track'), t.sort, t.key LIMIT 100 OFFSET \(at)", ["%" + e + "%", e + "%"])]
     }
     private func title(_ key: String) -> [String: Any]? {
         guard let c = byKeys([key]).first else { return nil }
@@ -400,7 +402,7 @@ final class KeptStore: @unchecked Sendable {
             case "home/row": v = ["cards": [Any](), "total": 0] as [String: Any]
             case "home": v = home()
             case "items": v = items(q)
-            case "search": v = search(q["q"] ?? "")
+            case "search": v = search(q)
             case "lists": v = lists()
             case "lists/play": v = listsPlay(q["kind"] ?? "", q["group"] ?? "")
             default:

@@ -20,7 +20,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import coil.compose.AsyncImage
 import kotlinx.coroutines.launch
 import org.json.JSONObject
 import java.text.DateFormatSymbols
@@ -41,7 +40,7 @@ fun FoldersPage(p: FolderPage) = Loading(p to Live.lists, { Api.get("folders", "
             if (t.optBoolean("plain")) Column { Picture(t.s("thumb"), name = t.s("title")); Text(t.s("title"), maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold); Dim("Not copied yet") } else Poster(t.card())
         }
     }
-    if (open >= 0) PhotoPager(shots, open) { open = -1 }
+    if (open >= 0) PhotoPager(shots.size, { shots.getOrNull(it) }, open) { open = -1 }
 }
 private fun JSONObject.isShot() = s("type") == "photo" || s("type") == "clip"
 
@@ -57,30 +56,35 @@ fun Shot(p: JSONObject, show: () -> Unit) {
 
 /** The photos one at a time, by swiping or with the buttons. */
 @Composable
-fun PhotoPager(shots: List<JSONObject>, at: Int, close: () -> Unit) {
+fun PhotoPager(count: Int, shot: (Int) -> JSONObject?, at: Int, close: () -> Unit) {
     val nav = LocalNav.current
     Dialog(close, DialogProperties(usePlatformDefaultWidth = false)) {
-        val s = rememberPagerState(at.coerceIn(0, maxOf(0, shots.lastIndex))) { shots.size }; val scope = rememberCoroutineScope()
+        val s = rememberPagerState(at.coerceIn(0, maxOf(0, count - 1))) { count }; val scope = rememberCoroutineScope()
         Box(Modifier.fillMaxSize().background(Color.Black)) {
-            HorizontalPager(s) { AsyncImage(Api.image(shots[it].s("thumb"), "photo"), shots[it].s("title"), Modifier.fillMaxSize(), contentScale = ContentScale.Fit) }
+            HorizontalPager(s) { val p = shot(it); val u = p?.let { x -> Api.image(x.s("thumb"), "photo") }; if (u != null) Shown(u, p.s("title"), ContentScale.Fit) }
             Row(Modifier.align(Alignment.BottomCenter).padding(20.dp), Arrangement.spacedBy(8.dp)) {
                 FilledTonalButton({ scope.launch { if (s.currentPage > 0) s.animateScrollToPage(s.currentPage - 1) } }, Modifier.focusRing()) { Text("Previous") }
-                shots.getOrNull(s.currentPage)?.takeIf { it.optBoolean("video") }?.let { v -> Button({ close(); nav.start(Play(v.s("key"), 0)) }, Modifier.focusRing()) { Text("Play video") } }
+                shot(s.currentPage)?.takeIf { it.optBoolean("video") }?.let { v -> Button({ close(); nav.start(Play(v.s("key"), 0)) }, Modifier.focusRing()) { Text("Play video") } }
                 FilledTonalButton(close, Modifier.focusRing()) { Text("Close") }
-                FilledTonalButton({ scope.launch { if (s.currentPage < shots.lastIndex) s.animateScrollToPage(s.currentPage + 1) } }, Modifier.focusRing()) { Text("Next") }
+                FilledTonalButton({ scope.launch { if (s.currentPage < count - 1) s.animateScrollToPage(s.currentPage + 1) } }, Modifier.focusRing()) { Text("Next") }
             }
         }
     }
 }
 
 @Composable
-fun PhotoGrid(l: List<JSONObject>, top: @Composable () -> Unit = {}) {
-    val shots = remember(l) { l.filter { !it.optBoolean("album") } }; var open by remember(l) { mutableIntStateOf(-1) }
-    LazyVerticalGrid(GridCells.Adaptive(110.dp), Modifier.fillMaxSize(), contentPadding = PaddingValues(12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        item(span = { GridItemSpan(maxLineSpan) }) { top() }
-        items(l, key = { it.s("key") }) { p -> Shot(p) { open = shots.indexOf(p) } }
+fun PhotoGrid(whole: Whole<JSONObject>, top: @Composable () -> Unit = {}) {
+    var open by remember(whole) { mutableIntStateOf(-1) }; val state = rememberLazyGridState()
+    if (open < 0) whole.Follow(state)
+    LazyVerticalGrid(GridCells.Adaptive(110.dp), Modifier.fillMaxSize(), state, contentPadding = PaddingValues(12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        item(span = { GridItemSpan(maxLineSpan) }) { Column { top(); if (whole.problem.isNotEmpty()) Dim(whole.problem) } }
+        items(whole.count) { i -> val p = whole[i]; if (p == null) Waiting(1f, false) else key(p.s("key")) { Shot(p) { open = i } } }
     }
-    if (open >= 0) PhotoPager(shots, open) { open = -1 }
+    if (open >= 0) {
+        // Albums come first in Plex's answer; the pager starts after them. It says what it needs while it is open.
+        val first = remember(whole.total) { var n = 0; while (whole[n]?.optBoolean("album") == true) n++; n }
+        PhotoPager(whole.count - first, { i -> whole[i + first] ?: null.also { whole.want(i + first..i + first) } }, open - first) { open = -1 }
+    }
 }
 
 /** A photo library: its albums, everything at once by when it was taken, or its folders. */
@@ -90,11 +94,9 @@ fun PhotoLibrary(lib: JSONObject) {
     val id = lib.s("id"); val nav = LocalNav.current
     // The same choice as on the web, kept per library.
     var s by remember { mutableStateOf(Api.settings.optJSONObject("library")?.optJSONObject(id)?.copy() ?: JSONObject()) }
-    var every by remember { mutableStateOf<List<JSONObject>?>(null) }
+    var years by remember { mutableStateOf(listOf<String>()) }
     fun set(k: String, v: String) { s = s.copy().put(k, v); Api.keep("library", (Api.settings.optJSONObject("library") ?: JSONObject()).copy().put(id, s)) }
     val all = s.s("view") == "all"
-    // The years come from everything in the library, so a filter never hides them.
-    val years = every.orEmpty().map { it.s("taken").take(4) }.filter { it.length == 4 && it.all(Char::isDigit) }.distinct().sortedDescending()
     Column(Modifier.fillMaxSize()) {
         FlowRow(Modifier.padding(horizontal = 12.dp), Arrangement.spacedBy(6.dp)) {
             Choice("Show", listOf("albums" to "Albums", "all" to "All photos", "folders" to "Folders"), if (all) "all" else "albums", show = true) { if (it == "folders") nav.open(FolderPage(id, "", lib.s("title"))) else set("view", it) }
@@ -106,10 +108,13 @@ fun PhotoLibrary(lib: JSONObject) {
         }
         val pick = listOf("year", "month", "kind").map { it to s.s(it) }.filter { it.second.isNotEmpty() }
         key(all, pick) {
-            Loading("$all$pick", {
-                if (!all) Api.getAll("photos", "section" to id).objects()
-                else { val e = every ?: Api.getAll("photos", "section" to id, "flat" to "1").objects().also { every = it }; if (pick.isEmpty()) e else Api.getAll("photos", "section" to id, "flat" to "1", *pick.toTypedArray()).objects() }
-            }) { l -> PhotoGrid(l) { if (all) Dim(if (l.isEmpty()) "Nothing matches. Try another year or month." else "%,d photos and videos".format(l.size)) else if (l.isEmpty()) Dim("Nothing here yet.") } }
+            val whole = remember { Whole.of<JSONObject>("photos|$id|$all|$pick") }
+            LaunchedEffect(Unit, Api.changes) {
+                // The years come from everything in the library, so a filter never hides them.
+                whole.ask("photos", mapOf("section" to id) + (if (all) mapOf("flat" to "1") + pick else mapOf()), { it }) { d -> d.strings("years").takeIf { it.isNotEmpty() }?.let { years = it } }
+                whole.keepLoading()
+            }
+            PhotoGrid(whole) { if (whole.total < 0) { if (whole.problem.isEmpty()) LinearProgressIndicator(Modifier.fillMaxWidth()) } else if (all) Dim(if (whole.total == 0) "Nothing matches. Try another year or month." else "%,d photos and videos".format(whole.total)) else if (whole.total == 0) Dim("Nothing here yet.") }
         }
     }
 }

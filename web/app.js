@@ -20,9 +20,9 @@ function h(tag, props, ...kids) {
   e.append(...kids.flat(9).filter(k => k != null && k !== false).map(k => k instanceof Node ? k : String(k)));
   return e;
 }
-async function api(path, body, method) {
+async function api(path, body, method, signal) {
   const q = quietAsk ? { 'X-Frontarr-Quiet': '1' } : {}; // the page asking by itself isn't someone being here: see lock.go
-  const r = await fetch('/api/' + path, body === undefined && !method ? { headers: q } : { method: method || 'POST', headers: { 'Content-Type': 'application/json', ...q }, body: JSON.stringify(body || {}) });
+  const r = await fetch('/api/' + path, body === undefined && !method ? { headers: q, signal } : { signal, method: method || 'POST', headers: { 'Content-Type': 'application/json', ...q }, body: JSON.stringify(body || {}) });
   const j = await r.json().catch(() => ({}));
   if (r.status === 401 && me && me.signedIn) { me = null; start(); }
   if (path === 'progress' && body && body.state === 'playing') hereNow(); // watching is being here
@@ -30,7 +30,7 @@ async function api(path, body, method) {
     if (j.confirm) { await again(); return api(path, body, method); }
     if (j.locked) wasLocked();
   }
-  if (!r.ok) throw Object.assign(new Error(j.error || 'Something went wrong.'), { signedOut: r.status === 401 });
+  if (!r.ok) throw Object.assign(new Error(j.error || 'Something went wrong.'), { signedOut: r.status === 401, status: r.status });
   return j;
 }
 let toastTimer;
@@ -46,9 +46,7 @@ const mins = ms => { const m = Math.round(ms / 60000); return m >= 60 ? Math.flo
 const epNo = c => 'S' + c.season + ' E' + c.episode;
 const ago = t => { if (!t) return 'never'; const m = Math.round((Date.now() / 1000 - t) / 60); return m < 1 ? 'just now' : m < 60 ? plural(m, 'minute') + ' ago' : m < 2880 ? plural(Math.round(m / 60), 'hour') + ' ago' : plural(Math.round(m / 1440), 'day') + ' ago'; };
 
-// A poster that didn't come (a busy proxy, a dropped connection) is asked for
-// once more a little later, and only while it is still on the page; never a
-// broken box.
+// One of Plex's pictures to choose from that didn't come is asked for once more.
 function retryPic(e) {
   const i = e.target;
   if (i.dataset.again || !i.isConnected) return i.remove();
@@ -58,7 +56,7 @@ function retryPic(e) {
 }
 function pic(path, kind, name) {
   const p = h('div', { className: 'pic' }, name);
-  if (path && !path.startsWith('/:/')) p.append(h('img', { src: '/img?k=' + kind + '&p=' + encodeURIComponent(path), alt: '', loading: 'lazy', onerror: retryPic }));
+  if (path && !path.startsWith('/:/')) p.append(pictures.add('/img?k=' + kind + '&p=' + encodeURIComponent(path)));
   return p;
 }
 // Each card remembers its title, so cards can be chosen several at a time.
@@ -521,6 +519,7 @@ async function route() {
     if (mine !== turn) return;
     clearTimeout(slow);
     main.replaceChildren(...[out].flat());
+    whole.settle(); // the full length is there before the page is put where it was
     if (quiet) { scrollTo(0, y); const b = at && [...main.querySelectorAll('a[href]')].find(a => a.getAttribute('href') === at); if (b) b.focus({ preventScroll: true }); }
     else { scrollTo(0, 0); main.focus({ preventScroll: true }); }
   } catch (e) {
@@ -577,19 +576,6 @@ function mirrorLine(m, l, edit) {
     h('button', { onclick: () => { if (confirm('Stop keeping “' + l.name + '” on Plex? The copy on Plex is deleted; the playlist stays here.')) set({ op: 'mirror', on: false }, 'No longer on Plex.')(); } }, 'Stop keeping it on Plex')),
     m.note && h('p', { className: 'dim' }, m.note));
 }
-// dragRows lets the rows of a list be dragged to a new place; the arrow
-// buttons stay for the keyboard. moved(from, to) gets the rows' places.
-function dragRows(ol, moved) {
-  let from = -1;
-  const clear = () => ol.querySelectorAll('.drop-before,.drop-after').forEach(e => e.classList.remove('drop-before', 'drop-after'));
-  [...ol.children].forEach((li, i) => {
-    li.draggable = true; li.classList.add('drag');
-    li.addEventListener('dragstart', e => { from = i; li.classList.add('dragging'); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', String(i)); });
-    li.addEventListener('dragend', () => { li.classList.remove('dragging'); clear(); });
-    li.addEventListener('dragover', e => { if (from < 0 || from === i) return; e.preventDefault(); clear(); li.classList.add(from < i ? 'drop-after' : 'drop-before'); });
-    li.addEventListener('drop', e => { e.preventDefault(); clear(); const f = from; from = -1; if (f >= 0 && f !== i) moved(f, i); });
-  });
-}
 // ruleEditor edits s.rules in place and calls changed() after each change.
 function ruleEditor(menu, s, preview, hide) {
     const names = menu.names, rules = h('div');
@@ -632,13 +618,15 @@ function playAll(cards, i = 0) {
 }
 const mix = l => l.map(x => [Math.random(), x]).sort((a, b) => a[0] - b[0]).map(x => x[1]);
 // finder searches your library and hands over what's chosen.
-function finder(label, on, only) {
+function finder(label, on) {
   const out = h('div'); let timer, ask = 0;
   const box = field(label, h('input', { type: 'search', placeholder: label, style: 'width:min(100%,420px)', oninput: () => { clearTimeout(timer); timer = setTimeout(async () => {
     const q = box.value.trim(), my = ++ask; if (!q) return out.replaceChildren();
-    try { const d = await api('search?q=' + encodeURIComponent(q)); if (my !== ask) return;
-      const l = d.cards.filter(c => !only || only(c)).slice(0, 15);
-      out.replaceChildren(...(l.length ? l.map(c => h('div', { className: 'plan' }, h('span', { className: 'dim' }, kindName[c.type] || ''), h('span', {}, rowName(c)), h('button', { 'aria-label': 'Add ' + c.title, onclick: tryIt(() => on(c)) }, 'Add'))) : [h('p', { className: 'dim' }, 'Nothing in your library matches.')])); } catch (e) { out.replaceChildren(h('p', { className: 'bad' }, e.message)); }
+    const look = () => api('search?whole=1&q=' + encodeURIComponent(q));
+    try { const d = await look(); if (my !== ask) return;
+      if (!d.total) return out.replaceChildren(h('p', { className: 'dim' }, 'Nothing in your library matches.'));
+      const found = h('div', { className: 'found' }), list = whole({ first: d, again: look, one: true, root: found, tile: c => h('div', { className: 'plan' }, h('span', { className: 'dim' }, kindName[c.type] || ''), h('span', { className: 'cut', title: rowName(c) }, rowName(c)), h('button', { 'aria-label': 'Add ' + c.title, onclick: tryIt(() => on(c)) }, 'Add')) });
+      found.append(list.el); out.replaceChildren(found); } catch (e) { out.replaceChildren(h('p', { className: 'bad' }, e.message)); }
   }, 250); } }));
   return h('div', {}, h('div', { className: 'bar' }, box), out);
 }
@@ -661,23 +649,31 @@ async function addTo(cs) {
   const ls = (await api('lists')).filter(l => !l.rules && (l.kind !== 'watchlist' || l.source === 'backtrackarr') && l.kind !== 'smart'), name = field('Name', h('input', { placeholder: 'Name of a new list', maxlength: 200 })), kind = pickList('Kind', [['fixed', 'Playlist'], ['collection', 'Collection']], 'fixed'), at = where(true);
   const box = h('div', { className: 'choices' }), find = field('Find a list', h('input', { type: 'search', placeholder: 'Find a list', oninput: () => draw() }));
   const said = (r, list) => r.added ? (one ? 'Added to ' + list + '.' : 'Added ' + r.added + ' to ' + list + (r.already ? ', ' + r.already + (r.already === 1 ? ' was' : ' were') + ' already there.' : '.')) : one ? 'It’s already in ' + list + '.' : 'All ' + r.already + ' were already in ' + list + '.';
-  const draw = () => { const q = find.value.toLowerCase(), l = ls.filter(x => x.name.toLowerCase().includes(q)).sort((a, b) => (a.kind === 'collection') - (b.kind === 'collection')); box.replaceChildren(...l.slice(0, 60).map(x => h('button', { onclick: tryIt(async e => { e.currentTarget.disabled = true; try { const r = await api('list/' + x.id + '/edit', { op: 'add', keys, once: true }); toast(said(r, x.name)); d.close(); } catch (er) { draw(); throw er; } }) }, x.name, h('span', { className: 'dim' }, (x.kind === 'collection' ? 'Collection' : x.kind === 'watchlist' ? 'Watchlist' : 'Playlist') + (x.source === 'own' ? '' : x.source === 'backtrackarr' ? ' · BackTrackarr' : ' · Plex'))))); if (!l.length) box.replaceChildren(h('p', { className: 'dim' }, 'No list with that name.')); };
+  const draw = () => { const q = find.value.toLowerCase(), l = ls.filter(x => x.name.toLowerCase().includes(q)).sort((a, b) => (a.kind === 'collection') - (b.kind === 'collection')); box.replaceChildren(...l.map(x => h('button', { onclick: tryIt(async e => { e.currentTarget.disabled = true; try { const r = await api('list/' + x.id + '/edit', { op: 'add', keys, once: true }); toast(said(r, x.name)); d.close(); } catch (er) { draw(); throw er; } }) }, x.name, h('span', { className: 'dim' }, (x.kind === 'collection' ? 'Collection' : x.kind === 'watchlist' ? 'Watchlist' : 'Playlist') + (x.source === 'own' ? '' : x.source === 'backtrackarr' ? ' · BackTrackarr' : ' · Plex'))))); if (!l.length) box.replaceChildren(h('p', { className: 'dim' }, 'No list with that name.')); };
   draw();
   const d = ask(one ? 'Add “' + cs[0].title + '” to a list' : 'Add ' + plural(cs.length, 'title') + ' to a list', find, box, h('h3', {}, 'New list'), h('div', { className: 'bar' }, name, kind, at, h('button', { className: 'main-btn', onclick: tryIt(async () => { await api('lists/new', { name: name.value, kind: kind.value, keys, plex: !!at.value }); toast(name.value.trim() + ' was made' + (one ? '.' : ' with ' + plural(cs.length, 'title') + '.')); d.close(); }) }, 'Make it')));
 }
-// chooser lets cards in box be ticked, to add them to a list at once. It
-// gives the Select button; a bar at the bottom says what to do with them.
-function chooser(box) {
+// chooser lets titles of a whole list be ticked, to add them to a list at once.
+// It gives the Select button; a bar at the bottom says what to do with them.
+// What's chosen stays chosen when it's scrolled away.
+const pickMost = 5000; // as many as go into one request
+function chooser(list) {
+  const box = list.el;
   let on = false, last = null;
   const chosen = new Map(), count = h('b', { role: 'status' });
   const cards = () => [...box.querySelectorAll('.card')].filter(e => cardOf.has(e));
   const mark = e => { const t = on && chosen.has(cardOf.get(e).key); e.classList.toggle('chosen', t); if (on) { e.setAttribute('role', 'button'); e.setAttribute('aria-pressed', String(t)); } else { e.removeAttribute('role'); e.removeAttribute('aria-pressed'); } };
   const show = () => { cards().forEach(mark); count.textContent = chosen.size + ' chosen'; };
   const set = (e, t) => { const c = cardOf.get(e); if (t) chosen.set(c.key, c); else chosen.delete(c.key); };
+  const many = async (from, to, t) => {
+    if (to - from > pickMost) { to = from + pickMost; toast('That’s the most at once: ' + pickMost.toLocaleString() + ' titles.'); }
+    for (const c of await list.some(from, to)) if (t) { if (!chosen.has(c.key)) chosen.set(c.key, c); } else chosen.delete(c.key);
+    show();
+  };
   const tick = (e, range) => {
-    const l = cards(), i = l.indexOf(e), t = !chosen.has(cardOf.get(e).key), j = range && last ? l.indexOf(last) : -1;
-    if (j >= 0) l.slice(Math.min(i, j), Math.max(i, j) + 1).forEach(x => set(x, t)); else set(e, t);
-    last = e; show();
+    const i = list.place(e), t = !chosen.has(cardOf.get(e).key), j = range && last != null ? last : -1;
+    set(e, t); last = i; show();
+    if (j >= 0) tryIt(() => many(Math.min(i, j), Math.max(i, j) + 1, t))();
   };
   const hit = ev => on && ev.target.closest && ev.target.closest('.card');
   box.addEventListener('click', ev => { const e = hit(ev); if (!e || !cardOf.has(e)) return; ev.preventDefault(); ev.stopPropagation(); tick(e, ev.shiftKey); }, true);
@@ -687,7 +683,7 @@ function chooser(box) {
   const bar = h('div', { className: 'pickbar', role: 'region', 'aria-label': 'Chosen titles', hidden: true }, count,
     h('button', { className: 'main-btn', onclick: tryIt(async () => { if (!chosen.size) return toast('Tick some titles first.'); await addTo([...chosen.values()]); }) }, 'Add to list…'),
     me.owner && h('button', { onclick: tryIt(async () => { if (!chosen.size) return toast('Tick some titles first.'); await editMany([...chosen.values()]); }) }, 'Edit together…'),
-    h('button', { onclick: () => { cards().forEach(e => set(e, true)); show(); } }, 'Select all shown'),
+    h('button', { onclick: tryIt(() => many(0, list.total, true)) }, 'Select all'),
     h('button', { onclick: () => { chosen.clear(); last = null; show(); } }, 'Clear'),
     h('button', { onclick: () => stop() }, 'Done'));
   const stop = () => { if (!on) return; on = false; chosen.clear(); last = null; bar.hidden = true; document.body.classList.remove('picking'); removeEventListener('keydown', keys); btn.setAttribute('aria-pressed', 'false'); cards().forEach(mark); btn.focus(); };
@@ -702,7 +698,7 @@ const rowOpt = title => ((prefs().home || {}).rows || {})[title] || {};
 // yet is an empty space, filled as it scrolls into view.
 function homeRow(r, each) {
   const strip = h('div', { className: 'strip' }), sec = h('section', { className: 'row' });
-  let got = 0, total = 0, busy = false;
+  let got = 0, total = 0, busy = false, tries = 0;
   const spacer = h('div', { className: 'strip-rest', 'aria-hidden': 'true' });
   const sizeIt = () => { const f = (rowSizes.find(x => x[0] === rowOpt(r.title).size) || rowSizes[1])[2]; strip.style.setProperty('--card', 'calc(' + (getComputedStyle(document.documentElement).getPropertyValue('--card').trim() || '150px') + ' * ' + f + ')'); };
   const rest = () => { spacer.style.width = 'calc((var(--card) + var(--gap)) * ' + Math.max(0, total - got) + ')'; spacer.hidden = got >= total; };
@@ -710,7 +706,7 @@ function homeRow(r, each) {
   const more = new IntersectionObserver(async es => {
     if (!es.some(e => e.isIntersecting) || busy || got >= total) return;
     busy = true;
-    try { const d = await api('home/row?' + new URLSearchParams({ title: r.title, offset: got })); fill(d.cards, d.total); } catch (e) { toast(e.message); } finally { busy = false; }
+    try { const d = await api('home/row?' + new URLSearchParams({ title: r.title, offset: got })); fill(d.cards, d.total); tries = 0; } catch { await new Promise(r => setTimeout(r, Math.min(30000, 2000 * 2 ** tries++))); } finally { busy = false; }
     if (spacer.getBoundingClientRect().left < strip.getBoundingClientRect().right) { more.unobserve(spacer); more.observe(spacer); }
   }, { root: strip, rootMargin: '0px 800px 0px 0px' });
   strip.append(spacer); more.observe(spacer);
@@ -764,31 +760,15 @@ const pages = {
     const music = sec.type === 'artist', book = sec.kind === 'audiobook', menu = await api('smart');
     // What you chose here last time is kept for each library.
     const saved = (prefs().library || {})[id] || {}, s = { type: sec.type, sort: 'title', desc: false, then: '', thenDesc: false, match: 'all', rules: [], ...JSON.parse(JSON.stringify(saved)) };
-    // start: where in the whole list the first title shown is. The strip jumps by moving it.
-    let start = 0, n = 0, ask = 0, marks = [];
-    const box = h('div', { className: 'grid' }), count = h('span', { className: 'dim', role: 'status' }), more = h('button', { onclick: tryIt(() => load('more')) }, 'Show more'), before = h('button', { hidden: true, onclick: tryIt(() => load('before')) }, 'Show earlier titles');
+    let ask = 0, marks = [];
+    const count = h('span', { className: 'dim', role: 'status' });
     const query = at => new URLSearchParams({ section: id, type: s.type, sort: s.sort, desc: s.desc ? 1 : '', then: s.then || '', thenDesc: s.thenDesc ? 1 : '', rules: ready(s.rules).length ? JSON.stringify({ match: s.match, rules: ready(s.rules) }) : '', offset: at });
-    const load = async how => {
-      const at = how === 'more' ? start + n : how === 'before' ? Math.max(0, start - 100) : start, q = query(at);
-      if (!how) q.set('marks', '1');
-      const my = ++ask, d = await api('items?' + q);
-      if (my !== ask) return;
-      if (!how) { box.replaceChildren(); n = 0; marks = d.marks || []; drawStrip(); }
-      if (how === 'before') {
-        // The titles in view stay where they are while earlier ones go in above them.
-        const add = d.cards.slice(0, start - at), first = box.firstElementChild, was = first && first.getBoundingClientRect().top;
-        box.prepend(...add.map(card)); n += add.length; start = at;
-        if (first) scrollBy(0, first.getBoundingClientRect().top - was);
-      } else { box.append(...d.cards.map(card)); n += d.cards.length; }
-      count.textContent = plural(d.total, 'title'); more.hidden = start + n >= d.total; before.hidden = start === 0;
-      onScroll();
-    };
+    const fetch1 = () => { const q = query(0); q.set('marks', '1'); q.set('whole', '1'); return api('items?' + q); };
+    const got = d => { marks = d.marks || []; drawStrip(); count.textContent = plural(d.total, 'title'); return d; };
+    const load = async () => { const my = ++ask, d = await fetch1(); if (my !== ask) return; got(d); if (list.el.getBoundingClientRect().top < 0) list.jump(0); list.set(d); };
     // The strip at the side: letters, or years, ratings and months for other sorts.
     const abc = h('nav', { className: 'abc side', 'aria-label': 'Jump to a place in the list', hidden: true }), big = h('div', { className: 'big-letter', hidden: true, 'aria-hidden': 'true' });
-    const jump = tryIt(async m => {
-      start = m.at; await load();
-      const top = box.getBoundingClientRect().top; if (top < 0 || top > innerHeight / 2) scrollBy(0, top - 80);
-    });
+    const jump = m => list.jump(m.at);
     let dragging = false, over = null, jumped = null, dragTimer;
     const markAt = e => { const b = document.elementFromPoint(e.clientX, e.clientY); return b && b.closest ? abc.contains(b) && b.closest('button') && marks[+b.closest('button').dataset.i] : null; };
     const drag = e => {
@@ -803,29 +783,27 @@ const pages = {
     // The keyboard and screen readers press the buttons; the pointer has done its jump by then.
     abc.addEventListener('click', e => { const b = e.target.closest('button'); if (b && e.detail === 0) jump(marks[+b.dataset.i]); });
     const drawStrip = () => {
-      abc.hidden = marks.length < 2;
+      abc.hidden = marks.length < 2; curWas = -2;
       abc.replaceChildren(...marks.map((m, i) => h('button', { 'data-i': i, className: m.count ? '' : 'none', title: m.count ? m.label + ': ' + plural(m.count, 'title') : 'Nothing under ' + m.label, 'aria-label': m.label + ', ' + (m.count ? plural(m.count, 'title') : 'nothing') }, m.label)));
     };
     // The mark of the first title in view is shown as the current one.
-    let tick = 0;
-    const here = () => {
-      if (abc.hidden || !box.isConnected) return;
-      let lo = 0, hi = box.children.length - 1;
-      while (lo < hi) { const mid = lo + hi >> 1; if (box.children[mid].getBoundingClientRect().bottom > 90) hi = mid; else lo = mid + 1; }
-      const at = start + lo; let cur = -1;
+    let curWas = -2;
+    const here = at => {
+      let cur = -1;
       marks.forEach((m, i) => { if (m.count && m.at <= at) cur = i; });
+      if (cur === curWas) return;
+      curWas = cur;
       [...abc.children].forEach((b, i) => { if (i === cur) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current'); });
     };
-    const onScroll = () => { if (!tick) tick = requestAnimationFrame(() => requestAnimationFrame(() => { tick = 0; here(); })); };
     // Typing a letter jumps to it, when the list is by title and nothing is being typed into. G stays "go to" (keys.js).
     const onKey = e => {
       if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || e.key.length !== 1 || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable || document.querySelector('dialog[open],.player')) return;
       const l = /[a-z]/i.test(e.key) ? e.key.toUpperCase() : /\d/.test(e.key) ? '#' : '', m = l && marks.find(x => x.label === l);
       if (m && m.count) { e.preventDefault(); jump(m); }
     };
-    addEventListener('scroll', onScroll, { passive: true }); addEventListener('keydown', onKey);
+    addEventListener('keydown', onKey);
     let timer;
-    const changed = () => { clearTimeout(timer); timer = setTimeout(tryIt(async () => { filterName(); start = 0; keep({ library: { ...prefs().library, [id]: s } }); await load(); }), 250); };
+    const changed = () => { clearTimeout(timer); timer = setTimeout(tryIt(async () => { filterName(); keep({ library: { ...prefs().library, [id]: s } }); await load(); }), 250); };
     // The usual filters are one click each; anything else is a rule below them.
     const picked = new Set(), picks = h('div', { className: 'picks' });
     const usual = music ? ['genre', 'decade'] : ['watched', 'inProgress', 'genre', 'decade', 'contentRating', ...(s.type === 'movie' ? ['resolution', 'audioLanguage', 'watchlist'] : ['network', 'seasons'])];
@@ -845,12 +823,11 @@ const pages = {
     const panel = h('details', { className: 'filters', open: prefs().filters !== false && !(innerWidth < 900 && !ready(s.rules).length), ontoggle: () => { if (innerWidth >= 900 && (prefs().filters !== false) !== panel.open) keep({ filters: panel.open }); } }, title, picks, h('div', { className: 'bar' }, 'Show titles matching', pickList('Match', [['all', 'all filters'], ['any', 'any filter']], s.match, e => { s.match = e.target.value; changed(); })), ed.el,
       h('div', { className: 'bar' }, h('button', { onclick: () => { s.rules.length = 0; picked.clear(); drawPicks(); ed.draw(); changed(); } }, 'Clear filters'), h('button', { onclick: () => { const start = { type: s.type, match: 'all', rules: [{ field: 'library', op: 'is', value: sec.title }, ...(ready(s.rules).length ? [{ match: s.match, rules: ready(s.rules) }] : [])], sort: s.sort, desc: s.desc, then: s.then, thenDesc: s.thenDesc }; location.hash = '#/smart'; history.replaceState({ start }, ''); } }, 'Save as a smart playlist')));
     const shuffle = tryIt(async () => { const q = query(0); q.set('sort', 'random'); if (s.type === 'show') { q.set('type', 'episode'); q.set('rules', ''); } else if (music) q.set('type', 'track'); playAll((await api('items?' + q)).cards); });
-    leave = () => { clearTimeout(timer); clearTimeout(dragTimer); removeEventListener('scroll', onScroll); removeEventListener('keydown', onKey); };
-    await load();
-    const sel = chooser(box);
+    leave = () => { clearTimeout(timer); clearTimeout(dragTimer); removeEventListener('keydown', onKey); };
+    const list = whole({ first: got(await fetch1()), again: async () => got(await fetch1()), tile: card, klass: 'grid', moved: here }), sel = chooser(list);
     return [h('h1', {}, sec.title), h('div', { className: 'bar' },
       pickList('Show', [...(music ? [['artist', book ? 'Authors' : 'Artists'], ['album', book ? 'Books' : 'Albums'], ['track', book ? 'Parts' : 'Tracks']] : sec.type === 'movie' ? [['movie', 'Movies']] : [['show', 'Shows'], ['episode', 'Episodes']]), ['folders', 'Folders']], s.type, e => { if (e.target.value === 'folders') { location.hash = '#/folders/' + encodeURIComponent(id); return; } s.type = e.target.value; changed(); }),
-      'Sorted by', sortPick(menu, s, changed), !book && h('button', { onclick: shuffle }, 'Shuffle'), sel.btn, canManage(sec) && h('a', { className: 'btn', href: '#/manage/' + id }, 'Manage library'), count), h('div', { className: 'lib' }, panel, h('div', { className: 'with-strip' }, h('div', {}, h('div', { className: 'bar' }, before), box, h('div', { className: 'bar' }, more)), abc)), big, sel.bar].filter(Boolean);
+      'Sorted by', sortPick(menu, s, changed), !book && h('button', { onclick: shuffle }, 'Shuffle'), sel.btn, canManage(sec) && h('a', { className: 'btn', href: '#/manage/' + id }, 'Manage library'), count), h('div', { className: 'lib' }, panel, h('div', { className: 'with-strip' }, h('div', {}, list.el), abc)), big, sel.bar].filter(Boolean);
   },
   // A library as its folders on disk. The way down is kept in the address:
   // each folder's key and name, so Back and Forward work and links can be shared.
@@ -872,8 +849,8 @@ const pages = {
     const toView = e => { const v = e.target.value; if (v === 'folders') return; const was = (prefs().library || {})[id] || {}; keep({ library: { ...prefs().library, [id]: sec.type === 'photo' ? { ...was, view: v } : { ...was, type: v } } }); location.hash = '#/library/' + encodeURIComponent(id); };
     const empty = !d.folders.length && !d.items.length;
     return [h('h1', {}, sec.title), h('div', { className: 'bar' }, pickList('Show', [...views, ['folders', 'Folders']], 'folders', toView), h('span', { className: 'dim', role: 'status' }, plural(d.folders.length, 'folder') + ', ' + plural(d.items.length, 'title'))), crumbs,
-      d.folders.length ? h('div', { className: 'grid folders' }, d.folders.map(f => h('a', { className: 'folder', href: link([...steps, { key: f.key, title: f.title }]) }, icon('folder'), h('span', {}, f.title)))) : null,
-      d.items.length ? h('div', { className: 'grid' + (shots.length === d.items.length ? ' wide' : '') }, d.items.map(tile)) : null,
+      d.folders.length ? whole({ all: d.folders, klass: 'grid folders', tile: f => h('a', { className: 'folder', title: f.title, href: link([...steps, { key: f.key, title: f.title }]) }, icon('folder'), h('span', {}, f.title)) }).el : null,
+      d.items.length ? whole({ all: d.items, klass: 'grid' + (shots.length === d.items.length ? ' wide' : ''), tile }).el : null,
       empty ? h('p', { className: 'dim' }, 'This folder is empty.') : null].filter(Boolean);
   },
   async libraries() {
@@ -926,9 +903,9 @@ const pages = {
   async search(q) {
     const box = field('Search', h('input', { type: 'search', value: q || '', placeholder: 'Titles, people, music, books', style: 'width:min(100%,520px)', onkeydown: e => { if (e.key === 'Enter' && e.target.value.trim()) location.hash = '#/search/' + encodeURIComponent(e.target.value.trim()); } }));
     if (!q) { setTimeout(() => box.focus(), 50); return [h('h1', {}, 'Search'), h('div', { className: 'bar' }, box)]; }
-    const d = await api('search?q=' + encodeURIComponent(q)), g = grid(d.cards), sel = chooser(g);
+    const find = () => api('search?whole=1&q=' + encodeURIComponent(q)), d = await find(), g = whole({ first: d, again: find, tile: card, klass: 'grid' }), sel = chooser(g);
     const words = h('a', { className: 'btn', href: '#/ask/' + encodeURIComponent(q) }, 'Read it as plain words');
-    return [h('h1', {}, 'Search'), h('div', { className: 'bar' }, box, words), h('div', { className: 'bar dim' }, d.cards.length ? plural(d.cards.length, 'result') : 'Nothing in your library matches. Try part of the title, or an actor’s name, or read it as plain words, like “90s comedies under 2 hours”.', d.cards.length ? sel.btn : null), g, sel.bar];
+    return [h('h1', {}, 'Search'), h('div', { className: 'bar' }, box, words), h('div', { className: 'bar dim' }, d.total ? plural(d.total, 'result') : 'Nothing in your library matches. Try part of the title, or an actor’s name, or read it as plain words, like “90s comedies under 2 hours”.', d.total ? sel.btn : null), g.el, sel.bar];
   },
   // Plain words: "unwatched horror films after 2015". Read by the server with
   // no AI. "Have AI read it" asks through BackTrackarr: Gemini first, then
@@ -937,21 +914,22 @@ const pages = {
     const box = field('Plain words', h('input', { type: 'search', value: q || '', placeholder: '90s comedies under 2 hours', style: 'width:min(100%,520px)', onkeydown: e => { if (e.key === 'Enter' && e.target.value.trim()) location.hash = '#/ask/' + encodeURIComponent(e.target.value.trim()); } }));
     const top = [h('h1', {}, 'Find with plain words'), h('p', { className: 'dim' }, 'Kinds, decades and years, length, genres, “unwatched”, “best”. Read here, with no AI.'), h('div', { className: 'bar' }, box)];
     if (!q) { setTimeout(() => box.focus(), 50); return top; }
-    const out = h('div', {});
+    const out = h('div', {}), plain = () => api('ask?whole=1&q=' + encodeURIComponent(q));
     const paint = d => {
-      const g = grid(d.results), sel = chooser(g);
+      // Asked again without AI only when it was read without: AI is never asked by itself.
+      const g = whole({ first: d, again: d.ai ? () => new Promise(() => { toast('This list is old by now. Have AI read it again to see the rest.', 8000); }) : plain, tile: card, klass: 'grid' }), sel = chooser(g);
       const ai = claude => tryIt(async () => {
         out.replaceChildren(h('p', { className: 'dim', role: 'status' }, claude ? 'Asking Claude…' : 'Asking AI…'));
-        try { paint(await api('ask?q=' + encodeURIComponent(q) + '&ai=1' + (claude ? '&claude=1' : ''))); } catch (e) { paint(d); throw e; }
+        try { paint(await api('ask?whole=1&q=' + encodeURIComponent(q) + '&ai=1' + (claude ? '&claude=1' : ''))); } catch (e) { paint(d); throw e; }
       });
       out.replaceChildren(...[
         h('p', {}, d.understood.length ? 'Looking for: ' + d.understood.map(I18N.tr).join(', ') + '.' : 'Nothing in that was understood.', d.unknown.length ? h('span', { className: 'dim' }, ' Left out: ' + d.unknown.join(', ') + '.') : null, d.ai ? h('span', { className: 'dim' }, ' Read by ' + d.ai + '.') : null),
         d.ai_problem ? h('p', { className: 'bad', role: 'status' }, d.ai_problem) : null,
         d.needs_claude ? h('p', { className: 'bar', role: 'status' }, 'Gemini and OpenAI couldn’t read this just now. Claude can, and that uses your Claude credit.', h('button', { onclick: ai(true) }, 'Use Claude this once'))
           : d.can_ai && !d.ai ? h('div', { className: 'bar' }, h('button', { onclick: ai(false) }, 'Have AI read it'), h('span', { className: 'dim' }, 'Gemini first, then OpenAI. Claude only if you say yes.')) : null,
-        h('div', { className: 'bar dim' }, d.results.length ? plural(d.results.length, 'result') + (d.results.length === 60 ? ', the best 60' : '') : 'Nothing matches all of that. Try fewer words.', d.results.length ? sel.btn : null), g, sel.bar].filter(Boolean));
+        h('div', { className: 'bar dim' }, d.total ? plural(d.total, 'result') : 'Nothing matches all of that. Try fewer words.', d.total ? sel.btn : null), g.el, sel.bar].filter(Boolean));
     };
-    paint(await api('ask?q=' + encodeURIComponent(q)));
+    paint(await plain());
     return [...top, out];
   },
   async title(key) {
@@ -962,7 +940,7 @@ const pages = {
         h('div', { className: 'facts' }, [c.year, d.studio, tracks.length && mins(tracks.reduce((n, t) => n + t.duration, 0))].filter(Boolean).map(f => h('span', {}, f))),
         tracks.length ? h('div', { className: 'bar' }, h('button', { className: 'main-btn', onclick: () => listen(tracks, d.resume ? at : 0) }, d.resume ? 'Carry on' : 'Play'), d.resume && h('button', { onclick: () => listen(tracks, 0, true) }, 'Start over'), h('button', { onclick: () => listen(mix(tracks), 0) }, 'Shuffle'), h('button', { title: 'Songs like these', onclick: tryIt(() => instantMix(c.key)) }, 'Instant Mix'), d.inContinue && h('button', { onclick: dropContinue(c) }, 'Remove from Continue'), h('button', { onclick: tryIt(() => addTo(c)) }, 'Add to a list'), refreshBtn(c), editBtn(c)) : h('div', { className: 'bar' }, c.type === 'artist' && h('button', { title: 'Songs like this artist’s', onclick: tryIt(() => instantMix(c.key)) }, 'Instant Mix'), editBtn(c)),
         h('p', {}, d.summary || ''), d.genres && d.genres.length ? h('p', { className: 'dim' }, d.genres.join(', ')) : null)),
-        d.albums ? h('div', { className: 'grid' }, d.albums.map(card)) : h('div', { className: 'tracks' }, tracks.map((t, i) => h('button', { className: 'track', onclick: () => listen(tracks, i) }, h('span', { className: 'dim' }, t.episode || i + 1), h('span', {}, t.title), h('span', { className: 'dim time' }, clock(t.duration / 1000)))))];
+        d.albums ? wholeCards(d.albums) : whole({ all: tracks, one: true, klass: 'tracks', tile: (t, i) => h('button', { className: 'track', title: t.title, onclick: () => listen(tracks, i) }, h('span', { className: 'dim' }, t.episode || i + 1), h('span', {}, t.title), h('span', { className: 'dim time' }, clock(t.duration / 1000))) }).el];
     }
     const mark = (k, w) => tryIt(async () => { await api('watched/' + k, { watched: w }); route(); });
     const eps = d.episodes || [], next = d.next || eps.find(e => e.offset) || eps.find(e => !e.watched && e.season) || eps[0];
@@ -986,8 +964,8 @@ const pages = {
     if (c.type === 'show' && eps.length) {
       const box = h('div');
       const seasons = [...new Set(eps.map(e => e.season))];
-      const show = s => box.replaceChildren(...eps.filter(e => e.season === s).map(e => h('div', { className: 'ep' }, h('a', { href: '#/title/' + e.key }, (() => { const p = pic(e.thumb, 'still', epNo(e)); if (e.watched) p.append(h('span', { className: 'mark' }, '✓')); if (e.offset && e.duration) p.append(h('div', { className: 'prog' }, h('i', { style: 'width:' + e.offset / e.duration * 100 + '%' }))); return p; })()),
-        h('a', { href: '#/title/' + e.key }, h('b', {}, e.episode + '. ' + e.title), h('div', { className: 'dim' }, mins(e.duration))), h('button', { onclick: () => play(e.key, e.offset) }, e.offset ? 'Resume' : 'Play'))));
+      const show = s => box.replaceChildren(whole({ all: eps.filter(e => e.season === s), one: true, tile: e => h('div', { className: 'ep' }, h('a', { href: '#/title/' + e.key }, (() => { const p = pic(e.thumb, 'still', epNo(e)); if (e.watched) p.append(h('span', { className: 'mark' }, '✓')); if (e.offset && e.duration) p.append(h('div', { className: 'prog' }, h('i', { style: 'width:' + e.offset / e.duration * 100 + '%' }))); return p; })()),
+        h('a', { href: '#/title/' + e.key }, h('b', {}, e.episode + '. ' + e.title), h('div', { className: 'dim' }, mins(e.duration))), h('button', { onclick: () => play(e.key, e.offset) }, e.offset ? 'Resume' : 'Play')) }).el);
       const first = next ? next.season : seasons[0];
       out.push(h('div', { className: 'bar' }, h('h2', {}, 'Episodes'), pickList('Season', seasons.map(s => [String(s), s ? 'Season ' + s : 'Specials']), String(first), e => show(+e.target.value))), box);
       show(first);
@@ -1003,7 +981,7 @@ const pages = {
   async lists(only) {
     const ls = (await api('lists')).filter(l => !only || l.kind === only);
     if (only === 'watchlist' && ls.length) return pages.list(ls[0].id);
-    const cards = g => h('div', { className: 'lists' }, g.map(l => h('a', { href: '#/list/' + l.id }, h('div', { className: 'fan' }, l.cards.map(c => pic(c.showThumb || c.thumb, 'poster', ''))), h('b', {}, l.name), h('div', { className: 'dim' }, plural(l.count, 'title') + (l.source === 'plex' ? (l.edited ? ' · from Plex, changed here' : ' · from Plex') : l.source === 'backtrackarr' ? ' · kept in BackTrackarr' : '')))));
+    const cards = g => whole({ all: g, klass: 'lists', tile: l => h('a', { href: '#/list/' + l.id }, h('div', { className: 'fan' }, l.cards.map(c => pic(c.showThumb || c.thumb, 'poster', ''))), h('b', {}, l.name), h('div', { className: 'dim' }, plural(l.count, 'title') + (l.source === 'plex' ? (l.edited ? ' · from Plex, changed here' : ' · from Plex') : l.source === 'backtrackarr' ? ' · kept in BackTrackarr' : ''))) }).el;
     const start = (g, how) => tryIt(async () => playAll(how(await api('lists/play?' + new URLSearchParams({ kind: only, group: g })))));
     const group = (t, f, empty) => {
       const all = ls.filter(f); if (!all.length) return empty ? [!only && h('h2', { style: 'margin:28px 0 12px' }, t), h('p', { className: 'dim' }, empty)] : [];
@@ -1022,45 +1000,48 @@ const pages = {
       group('Smart lists', l => l.kind === 'smart', (!only || only === 'smart') && 'A smart list fills itself from rules you choose, like unwatched comedies under 100 minutes.'), group('Watchlist', l => l.kind === 'watchlist'), group('Playlists', l => l.kind === 'fixed'), group('Collections', l => l.kind === 'collection'), only && only !== 'smart' && !ls.length && h('p', { className: 'dim' }, 'Nothing here yet. Lists are copied from Plex after your libraries.')].flat().filter(Boolean);
   },
   async list(id) {
-    const d = await api('list/' + id), l = d.list, bt = l.source === 'backtrackarr', plain = !l.rules && !l.plex && (l.kind !== 'watchlist' || bt), onPlex = l.source !== 'own' && !bt && !l.edited, body = h('div');
+    const look = () => api('list/' + id + '?whole=1');
+    let d = await look(); const l = d.list, bt = l.source === 'backtrackarr', plain = !l.rules && !l.plex && (l.kind !== 'watchlist' || bt), onPlex = l.source !== 'own' && !bt && !l.edited, body = h('div');
     const edit = async b => { const r = await api('list/' + l.id + '/edit', b); return r.id; };
-    const again = async (b, focus) => { await edit(b); const n = await api('list/' + l.id); d.cards = n.cards; d.total = n.total; arrange(focus); };
-    let cover = () => body.replaceChildren(grid(d.cards));
-    const spot = i => ({ key: d.cards[i].key, nth: d.cards.slice(0, i).filter(c => c.key === d.cards[i].key).length });
     const smartL = !!l.rules, leaveOut = c => tryIt(async () => { await edit({ op: 'out', item: { key: c.key } }); lastOut = { id: l.id, key: c.key, name: rowName(c) }; route(); });
-    const arrange = focus => {
-      if (smartL) {
-        const rows = h('ol', { className: 'sorter long' }, d.cards.map((c, i) => { const n = rowName(c), move = by => tryIt(() => again({ op: 'move', item: { key: c.key }, next: { key: d.cards[i + by].key }, after: by > 0 }, [i + by, by]));
-          return h('li', {}, h('button', { 'aria-label': 'Move ' + n + ' up', disabled: !i, onclick: move(-1) }, '↑'), h('button', { 'aria-label': 'Move ' + n + ' down', disabled: i === d.cards.length - 1, onclick: move(1) }, '↓'), h('span', {}, n), h('button', { 'aria-label': 'Leave ' + n + ' out of this playlist', onclick: leaveOut(c) }, 'Leave out')); }));
-        dragRows(rows, (a, b) => tryIt(() => again({ op: 'move', item: { key: d.cards[a].key }, next: { key: d.cards[b].key }, after: a < b }))());
-        body.replaceChildren(h('div', { className: 'bar' }, h('p', { className: 'dim' }, 'Drag titles to move them, or use the arrows. A whole series moves as one. Moving makes this your own order.'),
-          pickList('New titles go', [['', 'New titles go at the end'], ['start', 'New titles go at the start'], ['series', 'New titles go next to their series']], l.rules.newAt || '', tryIt(async e => { await edit({ op: 'newAt', at: e.target.value }); l.rules.newAt = e.target.value; toast('Saved.'); }))), rows);
-        if (focus) { const b = rows.children[focus[0]].children[focus[1] < 0 ? 0 : 1]; (b.disabled ? rows.children[focus[0]].children[focus[1] < 0 ? 1 : 0] : b).focus(); }
-        return;
-      }
-      const rows = h('ol', { className: 'sorter long' }, d.cards.map((c, i) => { const n = rowName(c), move = by => tryIt(() => again({ op: 'move', item: spot(i), next: spot(i + by), after: by > 0 }, [i + by, by]));
-        return h('li', {}, !bt && h('button', { 'aria-label': 'Move ' + n + ' up', disabled: !i, onclick: move(-1) }, '↑'), !bt && h('button', { 'aria-label': 'Move ' + n + ' down', disabled: i === d.cards.length - 1, onclick: move(1) }, '↓'), h('span', {}, n), h('button', { 'aria-label': 'Remove ' + n, onclick: tryIt(() => again({ op: 'remove', item: spot(i) })) }, 'Remove')); }));
-      if (!bt) dragRows(rows, (a, b) => tryIt(() => again({ op: 'move', item: spot(a), next: spot(b), after: a < b }))());
-      body.replaceChildren(h('div', { className: 'set' }, h('h2', {}, 'Add titles'), finder('Search your library to add', async c => { await again({ op: 'add', keys: [c.key] }); toast('Added.'); })), rows);
-      if (focus) { const b = rows.children[focus[0]].children[focus[1] < 0 ? 0 : 1]; (b.disabled ? rows.children[focus[0]].children[focus[1] < 0 ? 1 : 0] : b).focus(); }
+    // Where this person is in the list is marked, with Start over next to Play.
+    const list = whole({ first: d, again: look, klass: 'grid', tile: c => { const e = card(c); if (d.place && c.key === d.place && e.matches('a')) { e.classList.add('here'); e.append(h('small', { className: 'here-tag' }, 'You were here')); } return e; } });
+    // Arranging: one title on each line. The server keeps the order; a title is
+    // named by its key and which of its appearances it is.
+    const spot = c => smartL ? { key: c.key } : { key: c.key, nth: c.nth || 0 };
+    const again = async (b, focus) => {
+      await edit(b); d = await look(); list.set(d); if (!rows) return; await rows.swap(d);
+      const li = focus && rows.tile(focus[0]); if (li) { const [up, dn] = li.querySelectorAll('button'), want = focus[1] < 0 ? up : dn; (want.disabled ? focus[1] < 0 ? dn : up : want).focus({ preventScroll: true }); }
     };
+    const mover = (i, n) => [h('button', { 'aria-label': 'Move ' + n + ' up', disabled: !i, onclick: () => step(i, -1) }, '↑'), h('button', { 'aria-label': 'Move ' + n + ' down', disabled: i === rows.total - 1, onclick: () => step(i, 1) }, '↓')];
+    let rows = null;
+    const step = (i, by) => stepIt([i, i + by]), stepIt = tryIt(async ([from, to]) => { const [a, b] = await Promise.all([rows.item(from), rows.item(to)]); if (a && b) await again({ op: 'move', item: spot(a), next: spot(b), after: from < to }, [to, to - from]); });
+    const arrange = () => {
+      const can = !bt;
+      rows = { total: d.total };
+      rows = whole({ first: d, again: look, one: true, tag: 'ol', klass: 'sorter long', tile: (c, i) => { const n = rowName(c);
+        return h('li', { draggable: can ? 'true' : null, className: can ? 'drag' : '' }, can && mover(i, n), h('span', { className: 'cut', title: n }, n), smartL ? h('button', { 'aria-label': 'Leave ' + n + ' out of this playlist', onclick: leaveOut(c) }, 'Leave out') : h('button', { 'aria-label': 'Remove ' + n, onclick: tryIt(() => again({ op: 'remove', item: spot(c) })) }, 'Remove')); } });
+      if (can) dragWhole(rows, (a, b) => stepIt([a, b]));
+      body.replaceChildren(smartL ? h('div', { className: 'bar' }, h('p', { className: 'dim' }, 'Drag titles to move them, or use the arrows. A whole series moves as one. Moving makes this your own order.'),
+        pickList('New titles go', [['', 'New titles go at the end'], ['start', 'New titles go at the start'], ['series', 'New titles go next to their series']], l.rules.newAt || '', tryIt(async e => { await edit({ op: 'newAt', at: e.target.value }); l.rules.newAt = e.target.value; toast('Saved.'); })))
+        : h('div', { className: 'set' }, h('h2', {}, 'Add titles'), finder('Search your library to add', async c => { await again({ op: 'add', keys: [c.key] }); toast('Added.'); })), rows.el);
+    };
+    const cover = () => { rows = null; body.replaceChildren(list.el); };
     let editing = false;
-    const sel = chooser(body);
+    const sel = chooser(list);
     const toggle = h('button', { 'aria-pressed': 'false', onclick: () => { sel.stop(); editing = !editing; sel.btn.hidden = editing; toggle.textContent = editing ? 'Done' : smartL ? 'Arrange or leave out' : 'Edit'; toggle.setAttribute('aria-pressed', String(editing)); editing ? arrange() : cover(); } }, smartL ? 'Arrange or leave out' : 'Edit');
-    const queue = d.queue || d.cards, canPlay = queue.some(c => ['movie', 'episode', 'track'].includes(c.type));
-    // Where this person is in the list: marked, with Start over next to Play.
-    const markPlace = () => { const a = d.place && body.querySelector('a.card[href="#/title/' + d.place + '"]'); if (a) { a.classList.add('here'); a.append(h('small', { className: 'here-tag' }, 'You were here')); } };
-    const cover0 = cover; cover = () => { cover0(); markPlace(); };
+    // Playing needs every title at once, so they're fetched when Play is pressed.
+    const canPlay = d.plays, everything = async () => { const x = await api('list/' + l.id); return x.queue || x.cards; };
     cover();
     const startOver = h('button', { className: d.end ? 'main-btn' : '', onclick: tryIt(async () => { await edit({ op: 'startover' }); toast('Starting from the beginning.'); route(); }) }, 'Start over');
     const undo = lastOut && lastOut.id === l.id ? lastOut : null; lastOut = null;
     const c0 = d.counts;
-    return [h('h1', {}, l.name), h('div', { className: 'bar' }, h('span', { className: 'dim' }, plural(d.total, 'title') + (d.total > 5000 ? ', first 5,000 shown' : '') + (bt ? ' · kept in BackTrackarr' : onPlex ? ' · on Plex' : d.mirror && d.mirror.on && d.mirror.made ? ' · here and on Plex' : ' · only in Frontarr')), d.next && ['movie', 'episode'].includes(d.next.type) && h('button', { className: 'main-btn', onclick: () => play(d.next.key, d.next.offset, null, null, l.id) }, (d.next.offset ? 'Resume ' : d.place ? 'Carry on: ' : 'Play ') + rowName(d.next)),
-      d.next && d.next.type === 'track' && h('button', { className: 'main-btn', onclick: () => { const i = queue.findIndex(c => c.key === d.next.key); api('list/' + l.id + '/edit', { op: 'played', item: { key: d.next.key } }).catch(() => { }); playAll(queue, Math.max(0, i)); } }, (d.place ? 'Carry on: ' : 'Play ') + d.next.title),
+    return [h('h1', {}, l.name), h('div', { className: 'bar' }, h('span', { className: 'dim' }, plural(d.total, 'title') + (bt ? ' · kept in BackTrackarr' : onPlex ? ' · on Plex' : d.mirror && d.mirror.on && d.mirror.made ? ' · here and on Plex' : ' · only in Frontarr')), d.next && ['movie', 'episode'].includes(d.next.type) && h('button', { className: 'main-btn', onclick: () => play(d.next.key, d.next.offset, null, null, l.id) }, (d.next.offset ? 'Resume ' : d.place ? 'Carry on: ' : 'Play ') + rowName(d.next)),
+      d.next && d.next.type === 'track' && h('button', { className: 'main-btn', onclick: tryIt(async () => { const queue = await everything(), i = queue.findIndex(c => c.key === d.next.key); api('list/' + l.id + '/edit', { op: 'played', item: { key: d.next.key } }).catch(() => { }); playAll(queue, Math.max(0, i)); }) }, (d.place ? 'Carry on: ' : 'Play ') + d.next.title),
       (d.place || d.end || d.again) && !d.end && startOver,
-      canPlay && h('button', { className: d.next ? '' : 'main-btn', onclick: () => playAll(queue) }, 'Play all'), canPlay && h('button', { onclick: () => playAll(mix(queue)) }, 'Shuffle'),
+      canPlay && h('button', { className: d.next ? '' : 'main-btn', onclick: tryIt(async () => playAll(await everything())) }, 'Play all'), canPlay && h('button', { onclick: tryIt(async () => playAll(mix(await everything()))) }, 'Shuffle'),
       smartL && h('button', { 'aria-pressed': String(!!l.rules.unwatched), title: 'Watched titles leave the list and come back to the same place when marked unwatched', onclick: tryIt(async () => { await edit({ op: 'unwatched', on: !l.rules.unwatched }); route(); }) }, 'Only unwatched'),
-      d.cards.length ? sel.btn : null, (plain || smartL && d.cards.length > 0) && toggle, h('button', { 'aria-pressed': String(!!d.home), onclick: tryIt(async () => { const r = await api('list/' + l.id + '/home', { on: !d.home }); me.prefs = r.prefs; toast(r.home ? '“' + l.name + '” is on Home.' : '“' + l.name + '” is off Home.'); route(); }) }, d.home ? 'Take off Home' : 'Show on Home'), pinBtn('pin:list:' + l.id, '#/list/' + l.id, l.name, l.kind === 'collection' ? 'stack' : l.rules ? 'smart' : 'list'), l.rules && h('a', { className: 'btn', href: '#/smart/' + l.id }, 'Edit rules'),
+      d.total ? sel.btn : null, (plain || smartL && d.total > 0) && toggle, h('button', { 'aria-pressed': String(!!d.home), onclick: tryIt(async () => { const r = await api('list/' + l.id + '/home', { on: !d.home }); me.prefs = r.prefs; toast(r.home ? '“' + l.name + '” is on Home.' : '“' + l.name + '” is off Home.'); route(); }) }, d.home ? 'Take off Home' : 'Show on Home'), pinBtn('pin:list:' + l.id, '#/list/' + l.id, l.name, l.kind === 'collection' ? 'stack' : l.rules ? 'smart' : 'list'), l.rules && h('a', { className: 'btn', href: '#/smart/' + l.id }, 'Edit rules'),
       l.kind !== 'watchlist' && !bt && h('button', { onclick: tryIt(async () => { const n = prompt(onPlex ? 'New name, here and on Plex' : 'New name', l.name); if (n && n.trim() && n !== l.name) { await edit({ op: 'rename', name: n }); route(); } }) }, 'Rename'),
       h('button', { onclick: tryIt(async () => { if (confirm(l.source === 'own' ? 'Delete “' + l.name + '”? This can’t be undone.' : 'Hide “' + l.name + '” in Frontarr? ' + (bt ? 'BackTrackarr' : 'Plex') + ' isn’t changed.')) { await api('list/' + l.id, {}, 'DELETE'); location.hash = '#/lists/' + l.kind; } }) }, l.source === 'own' ? 'Delete' : 'Hide'),
       l.source !== 'own' && !bt && l.kind !== 'watchlist' && h('button', { onclick: tryIt(async () => { if (confirm('Delete “' + l.name + '” from Plex? It disappears from every Plex app, and this can’t be undone. The titles themselves stay in your library.')) { await edit({ op: 'delete' }); location.hash = '#/lists/' + l.kind; } }) }, 'Delete from Plex')),
@@ -1070,7 +1051,7 @@ const pages = {
       c0 && (c0.watched || c0.out) ? h('p', { className: 'dim' }, [c0.shown.toLocaleString() + ' shown', c0.watched && c0.watched.toLocaleString() + ' watched and hidden', c0.out && c0.out.toLocaleString() + ' left out'].filter(Boolean).join(' · ')) : null,
       l.note && h('p', { className: 'dim' }, l.note), bt && h('p', { className: 'dim' }, 'This list lives in BackTrackarr: changes here go there, and its changes come here within a few minutes. Rename or delete it in BackTrackarr.'), l.plex && h('details', {}, h('summary', { className: 'dim' }, 'Original Plex settings'), h('code', { style: 'overflow-wrap:anywhere' }, decodeURIComponent(l.plex.replace(/%(?![0-9a-f]{2})/gi, '%25')))),
       h('div', { style: 'height:16px' }), body, sel.bar,
-      d.out && d.out.length ? [h('h2', { style: 'margin:28px 0 8px' }, 'Left out'), h('ul', { className: 'sorter long' }, d.out.map(c => h('li', {}, h('span', {}, rowName(c)), h('button', { onclick: tryIt(async () => { await edit({ op: 'back', item: { key: c.key } }); toast('Back in its place.'); route(); }) }, 'Bring back'))))] : null,
+      d.out && d.out.length ? [h('h2', { style: 'margin:28px 0 8px' }, 'Left out'), whole({ all: d.out, one: true, tag: 'ul', klass: 'sorter long out', tile: c => h('li', {}, h('span', { className: 'cut', title: rowName(c) }, rowName(c)), h('button', { onclick: tryIt(async () => { await edit({ op: 'back', item: { key: c.key } }); toast('Back in its place.'); route(); }) }, 'Bring back')) }).el] : null,
       d.missing.length ? [h('h2', { style: 'margin:28px 0 8px' }, 'Not in your library'), bt ? h('div', { className: 'bar' }, d.missing.map(m => { const n = m.title + (m.year ? ' (' + m.year + ')' : ''); return h('span', { className: 'chip' }, n, ' ', h('button', { 'aria-label': 'Remove ' + n, title: 'Remove', onclick: tryIt(async () => { await edit({ op: 'drop', title: m.title, year: m.year || 0 }); toast('Removed.'); route(); }) }, '✕')); })) : h('p', { className: 'dim' }, d.missing.map(m => m.title + (m.year ? ' (' + m.year + ')' : '')).join(' · '))] : null].flat().filter(Boolean);
   },
   async new(kind) {
@@ -1422,7 +1403,7 @@ const pages = {
     const job = (title, sub, done, extra) => h('div', { className: 'job' }, h('div', {}, title, sub && h('span', { className: 'dim' }, ' · ' + sub)), done >= 0 ? h('progress', { max: 100, value: done, 'aria-label': 'Progress' }) : h('progress', { 'aria-label': 'Working' }), extra && h('div', { className: 'dim' }, extra));
     const drawHist = () => {
       const l = d.history.filter(n => (!kind || n.kind === kind) && (!q || (n.who + ' ' + person(n.who) + ' ' + n.what + ' ' + kindName[n.kind]).toLowerCase().includes(q)));
-      hist.replaceChildren(...(l.length ? l.slice(0, 300).map(n => h('div', { className: 'plan note' }, h('span', { className: 'dim' }, when(n.at)), h('b', {}, kindName[n.kind] || n.kind, n.who ? h('span', { className: 'dim' }, ' · ' + person(n.who)) : null), h('span', { className: n.ok ? '' : 'bad' }, n.what)))
+      hist.replaceChildren(...(l.length ? l.map(n => h('div', { className: 'plan note far' }, h('span', { className: 'dim' }, when(n.at)), h('b', {}, kindName[n.kind] || n.kind, n.who ? h('span', { className: 'dim' }, ' · ' + person(n.who)) : null), h('span', { className: n.ok ? '' : 'bad' }, n.what)))
         : [h('p', { className: 'dim' }, d.history.length ? 'Nothing matches.' : 'Nothing yet. What starts and stops playing, sign-ins, streams you stopped, webhooks sent, copies and problems show here, from when Frontarr last started.')]));
     };
     const draw = async () => {
@@ -1529,41 +1510,53 @@ const pages = {
 // The photo viewer: Back and Next go through the photos given.
 function viewPhotos(shots, i) {
   const img = h('img', { alt: '' }), cap = h('span'), back = document.activeElement, isVideo = p => p.video || p.type === 'clip';
-  const watch = h('button', { className: 'main-btn', onclick: () => { const p = shots[i]; done(); play(p.key, 0); } }, 'Play video');
-  const show = n => { i = (n + shots.length) % shots.length; img.src = '/img?k=photo&p=' + encodeURIComponent(shots[i].thumb); watch.hidden = !isVideo(shots[i]); cap.textContent = (isVideo(shots[i]) ? 'Video · ' : '') + shots[i].title + ' · ' + (i + 1) + ' of ' + shots.length; };
+  const n = () => shots.total ?? shots.length; let cur = null, turn = 0;
+  const watch = h('button', { className: 'main-btn', onclick: () => { const p = cur; done(); play(p.key, 0); } }, 'Play video');
+  const show = async (to, by = 1) => {
+    const my = ++turn; i = (to + n()) % n();
+    try {
+      let p = null;
+      for (let k = 0; k < n(); k++) { p = shots.item ? await shots.item(i) : shots[i]; if (my !== turn) return; if (p && !p.album) break; i = (i + by + n()) % n(); } // albums aren't pictures
+      cur = p; img.src = '/img?k=photo&p=' + encodeURIComponent(p.thumb); watch.hidden = !isVideo(p); cap.textContent = (isVideo(p) ? 'Video · ' : '') + p.title + ' · ' + (i + 1) + ' of ' + n();
+    } catch (e) { toast(e.message); }
+  };
   const done = () => { removeEventListener('keydown', keys, true); removeEventListener('hashchange', done); el.remove(); if (back) back.focus(); };
-  const keys = e => { const go = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (go) { e.preventDefault(); e.stopPropagation(); show(i + go); } else if (['Escape', 'Backspace', 'GoBack'].includes(e.key)) { e.preventDefault(); e.stopPropagation(); done(); } };
-  const el = h('div', { className: 'player photo', role: 'dialog', 'aria-label': 'Photo' }, img, h('div', { className: 'ui' }, h('div', { className: 'bar' }, h('button', { onclick: () => show(i - 1) }, 'Back'), watch, h('button', { onclick: () => show(i + 1) }, 'Next'), h('button', { onclick: done }, 'Close'), cap)));
+  const keys = e => { const go = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (go) { e.preventDefault(); e.stopPropagation(); show(i + go, go); } else if (['Escape', 'Backspace', 'GoBack'].includes(e.key)) { e.preventDefault(); e.stopPropagation(); done(); } };
+  const el = h('div', { className: 'player photo', role: 'dialog', 'aria-label': 'Photo' }, img, h('div', { className: 'ui' }, h('div', { className: 'bar' }, h('button', { onclick: () => show(i - 1, -1) }, 'Back'), watch, h('button', { onclick: () => show(i + 1) }, 'Next'), h('button', { onclick: done }, 'Close'), cap)));
   document.body.append(el); addEventListener('keydown', keys, true); addEventListener('hashchange', done); show(i); el.querySelector('button').focus();
 }
-function shotTile(p, all) {
+// all: the photos beside it, as a list or as a whole list whose photos come as they're needed.
+function shotTile(p, all, at) {
   const box = pic(p.thumb, 'still', p.title);
   if (p.video || p.type === 'clip') box.append(h('span', { className: 'mark', title: 'Video' }, 'Video'));
-  return h('button', { className: 'card shot', 'aria-label': (p.video || p.type === 'clip' ? 'Play video ' : '') + p.title, onclick: () => p.video || p.type === 'clip' ? play(p.key, 0) : viewPhotos(all, all.indexOf(p)) }, box);
+  return h('button', { className: 'card shot', 'aria-label': (p.video || p.type === 'clip' ? 'Play video ' : '') + p.title, onclick: () => p.video || p.type === 'clip' ? play(p.key, 0) : viewPhotos(all, at == null ? all.indexOf(p) : at) }, box);
 }
 async function photoPage(where, title) {
-  const ps = await api('photos?' + new URLSearchParams(where)), shots = ps.filter(p => !p.album);
-  return [h('h1', { style: 'margin-bottom:16px' }, title), photoGrid(ps, shots)];
+  return [h('h1', { style: 'margin-bottom:16px' }, title), photoGrid(await photoFind(where), () => photoFind(where)).el];
 }
-const photoGrid = (ps, shots) => ps.length ? h('div', { className: 'grid wide' }, ps.map(p => p.album ? h('a', { className: 'card', href: '#/photos/' + p.key }, pic(p.thumb, 'still', p.title), h('b', {}, p.title), h('small', {}, 'Album')) : shotTile(p, shots))) : h('p', { className: 'dim' }, 'This album is empty.');
+const photoFind = where => api('photos?' + new URLSearchParams({ ...where, whole: 1 }));
+const photoGrid = (d, again) => {
+  if (!d.total) return { el: h('p', { className: 'dim' }, 'This album is empty.') };
+  const list = whole({ first: d, again, klass: 'grid wide', tile: (p, i) => p.album ? h('a', { className: 'card', href: '#/photos/' + p.key }, pic(p.thumb, 'still', p.title), h('b', {}, p.title), h('small', {}, 'Album')) : shotTile(p, list, i) });
+  return list;
+};
 // A photo library: its albums, every photo at once with filters, or its folders.
 async function photoLibrary(sec) {
   const id = sec.id, s = { view: 'albums', year: '', month: '', kind: '', ...((prefs().library || {})[id] || {}) };
   if (s.view !== 'all') {
-    const ps = await api('photos?' + new URLSearchParams({ section: id }));
-    return [h('h1', {}, sec.title), h('div', { className: 'bar' }, viewPick(s)), photoGrid(ps, ps.filter(p => !p.album))];
+    const find = () => photoFind({ section: id });
+    return [h('h1', {}, sec.title), h('div', { className: 'bar' }, viewPick(s)), photoGrid(await find(), find).el];
   }
   function viewPick() { return pickList('Show', [['albums', 'Albums'], ['all', 'All photos'], ['folders', 'Folders']], s.view, e => { if (e.target.value === 'folders') { location.hash = '#/folders/' + encodeURIComponent(id); return; } s.view = e.target.value; keep({ library: { ...prefs().library, [id]: s } }); route(); }); }
   // The years come from everything in the library, so a filter never hides them.
-  const every = await api('photos?' + new URLSearchParams({ section: id, flat: 1 }));
-  const years = [...new Set(every.map(p => (p.taken || '').slice(0, 4)).filter(y => /^\d{4}$/.test(y)))].sort().reverse();
+  let years = [];
   const box = h('div'), count = h('span', { className: 'dim', role: 'status' });
   const months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
   const load = async () => {
     const q = { section: id, flat: 1 }; for (const k of ['year', 'month', 'kind']) if (s[k]) q[k] = s[k];
-    const ps = s.year || s.month || s.kind ? await api('photos?' + new URLSearchParams(q)) : every;
-    count.textContent = s.kind ? plural(ps.length, s.kind) : plural(ps.length, 'photo or video', 'photos and videos');
-    box.replaceChildren(ps.length ? h('div', { className: 'grid wide' }, ps.map(p => shotTile(p, ps))) : h('p', { className: 'dim' }, 'Nothing matches. Try another year or month.'));
+    const find = () => photoFind(q), d = await find(); years = d.years;
+    count.textContent = s.kind ? plural(d.total, s.kind) : plural(d.total, 'photo or video', 'photos and videos');
+    box.replaceChildren(d.total ? photoGrid(d, find).el : h('p', { className: 'dim' }, 'Nothing matches. Try another year or month.'));
   };
   const set = k => tryIt(async e => { s[k] = e.target.value; keep({ library: { ...prefs().library, [id]: s } }); await load(); });
   await load();

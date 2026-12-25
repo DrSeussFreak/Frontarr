@@ -252,7 +252,7 @@
     }
     if (tab === 'done') {
       out.push(h('p', { className: 'dim' }, 'What came into your library for these rules in the last 30 days. Open one to watch it, or to delete it (that always asks first).'));
-      out.push(d.recorded.length ? h('div', { className: 'grid' }, d.recorded.map(x => card({ key: x.key, type: x.type, title: x.title, show: x.show, season: x.season, episode: x.episode, thumb: x.thumb }))) : h('p', {}, 'Nothing in the last 30 days.'));
+      out.push(d.recorded.length ? wholeCards(d.recorded.map(x => ({ key: x.key, type: x.type, title: x.title, show: x.show, season: x.season, episode: x.episode, thumb: x.thumb }))) : h('p', {}, 'Nothing in the last 30 days.'));
     }
     if (tab === 'failed') out.push(d.failed.length ? d.failed.map(r => h('div', { className: 'plan' }, h('span', { className: 'time' }, dayName(r.begins, d.now) + ' ' + t(r.begins)), h('div', {}, h('b', {}, name(r)), h('div', { className: 'dim' }, [about(r), r.channel, 'Plex says: ' + r.status].filter(Boolean).join(' · '))), r.guid && may ? h('button', { onclick: tryIt(() => otherShowings(r)) }, 'Find another showing') : null)) : h('p', {}, 'Nothing has failed lately.'));
     return out;

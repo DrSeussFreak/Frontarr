@@ -59,7 +59,7 @@ struct ActivityView: View {
                         Picker("Show", selection: $kind) { ForEach(Self.kinds, id: \.0) { Text(L($0.1)).tag($0.0) } }.fixedSize()
                     }
                     if shown.isEmpty { Text(d.history.isEmpty ? L("Nothing yet. What starts and stops playing, sign-ins, streams you stopped, webhooks sent, copies and problems show here, from when Frontarr last started.") : L("Nothing matches.")).foregroundStyle(.secondary) }
-                    ForEach(Array(shown.prefix(300).enumerated()), id: \.offset) { _, n in
+                    ForEach(Array(shown.enumerated()), id: \.offset) { _, n in
                         HStack(alignment: .firstTextBaseline, spacing: 12) {
                             Text(Date(timeIntervalSince1970: n.at).formatted(date: .abbreviated, time: .standard)).font(.caption).monospacedDigit().foregroundStyle(.secondary).frame(width: 170, alignment: .leading)
                             VStack(alignment: .leading, spacing: 2) {

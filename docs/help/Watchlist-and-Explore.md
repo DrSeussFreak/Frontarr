@@ -23,7 +23,7 @@ The owner (the Plex account that owns the Plex server) with BackTrackarr connect
 1. Choose **Explore** in the menu.
 2. Pick a service. One that is not set up shows "(off)".
 3. Pick a list, then **Films** or **Shows**, or use the search box.
-4. **Show more** loads the next page.
+4. Scroll. The next titles load by themselves as you near the end.
 
 A ✓ means you have it. A ★ means it is on the watchlist. Click a title to see its scores and description. Depending on what you are allowed:
 

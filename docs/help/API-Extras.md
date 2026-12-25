@@ -283,9 +283,9 @@ See [Playing and resume](Playing-and-Resume.md).
 ## Plain-words search
 
 ### `GET /api/ask`
-Turns a sentence into a search of your own film and show libraries (up to 60 results). Without `ai`, it costs nothing and uses no AI service.
+Turns a sentence into a search of your own film and show libraries (up to 60 results, or all of them with `whole=1`). Without `ai`, it costs nothing and uses no AI service.
 - **Who:** signed in.
-- **Query / body:** `q`; `ai=1` to have an AI read the words through BackTrackarr (Gemini first, then OpenAI); `claude=1` is a yes to using Claude for this one question, and counts only from the owner.
+- **Query / body:** `q`; `whole=1` (then `cards`, `view` and `total` come instead of `results`); `ai=1` to have an AI read the words through BackTrackarr (Gemini first, then OpenAI); `claude=1` is a yes to using Claude for this one question, and counts only from the owner.
 - **Answer:** `can_ai`, `ai` (which service read it), `needs_claude` (the owner must say yes to Claude), `ai_problem`, `understood`, `unknown`, `results` (title cards).
 - **Errors:** 400 no words. AI failures are put in `ai_problem`, and the answer then comes from the no-AI reading.
 

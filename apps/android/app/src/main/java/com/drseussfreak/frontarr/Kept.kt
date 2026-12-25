@@ -360,10 +360,11 @@ object Kept {
         return obj("total" to total, "marks" to JSONArray(), "cards" to arr(cards("$where ORDER BY " + keptOrder(q["sort"] ?: "", q["desc"] == "1") + " LIMIT 100 OFFSET $at", *a.toTypedArray())))
     }
 
-    private fun search(text: String): JSONObject {
-        val e = keptLike(text.trim())
-        if (e.isEmpty()) return obj("cards" to JSONArray())
-        return obj("cards" to arr(cards("WHERE t.type IN('movie','show','episode','artist','album','track') AND t.title LIKE ? ESCAPE '\\' ORDER BY t.title LIKE ? ESCAPE '\\' DESC, t.type IN('episode','track'), t.sort LIMIT 100", "%$e%", "$e%")))
+    private fun search(q: Map<String, String>): JSONObject {
+        val e = keptLike((q["q"] ?: "").trim()); val at = maxOf(0, q["offset"]?.toIntOrNull() ?: 0)
+        if (e.isEmpty()) return obj("cards" to JSONArray(), "total" to 0)
+        val where = "WHERE t.type IN('movie','show','episode','artist','album','track') AND t.title LIKE ? ESCAPE '\\'"
+        return obj("total" to number("SELECT count(*) FROM titles t $where", "%$e%"), "cards" to arr(cards("$where ORDER BY t.title LIKE ? ESCAPE '\\' DESC, t.type IN('episode','track'), t.sort, t.key LIMIT 100 OFFSET $at", "%$e%", "$e%")))
     }
 
     private fun title(key: String): JSONObject? {
@@ -407,7 +408,7 @@ object Kept {
             path == "home/genres" -> JSONArray()
             path == "home" -> home()
             path == "items" -> items(q)
-            path == "search" -> search(q["q"] ?: "")
+            path == "search" -> search(q)
             path == "lists" -> lists()
             path == "lists/play" -> listsPlay(q["kind"] ?: "", q["group"] ?: "")
             path.startsWith("title/") -> title(path.substringAfter("/"))

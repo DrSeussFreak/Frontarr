@@ -271,16 +271,22 @@ func (a *app) ask(c *call) (any, error) {
 			out["ai"] = by
 		}
 	}
-	cs, err := a.askRun(c.u, p)
+	keys, err := a.askRun(c.u, p)
 	if err != nil {
 		return nil, err
 	}
-	out["understood"], out["unknown"], out["results"] = nonNil(p.said), nonNil(unknown), cs
+	out["understood"], out["unknown"] = nonNil(p.said), nonNil(unknown)
+	if wantsWhole(c.r) {
+		return out, a.whole(c.u, keys, out)
+	}
+	if out["results"], err = a.st.cardsByKeys(c.u.ID, keys[:min(60, len(keys))]); err != nil {
+		return nil, err
+	}
 	return out, nil
 }
 
 // askRun finds the titles a plan describes, in the person's own libraries.
-func (a *app) askRun(u *user, p askPlan) ([]card, error) {
+func (a *app) askRun(u *user, p askPlan) ([]string, error) {
 	var secs []any
 	for _, s := range a.sections(u) {
 		if ownSection.MatchString(s["id"]) && (s["type"] == "movie" || s["type"] == "show") {
@@ -288,13 +294,13 @@ func (a *app) askRun(u *user, p askPlan) ([]card, error) {
 		}
 	}
 	if len(secs) == 0 {
-		return []card{}, nil
+		return []string{}, nil
 	}
 	order := p.order
 	if order == "" {
 		order = "ifnull(i.audience,ifnull(i.rating,0)) DESC, i.year DESC"
 	}
-	sqlq := `SELECT i.key, i.title FROM items i LEFT JOIN state s ON s.user_id=? AND s.key=i.key WHERE i.section IN (?` + strings.Repeat(",?", len(secs)-1) + `) AND ` + strings.Join(p.where, " AND ") + ` ORDER BY ` + order + ` LIMIT 60`
+	sqlq := `SELECT i.key, i.title FROM items i LEFT JOIN state s ON s.user_id=? AND s.key=i.key WHERE i.section IN (?` + strings.Repeat(",?", len(secs)-1) + `) AND ` + strings.Join(p.where, " AND ") + ` ORDER BY ` + order + `, i.key`
 	args := append(append([]any{u.ID}, secs...), p.args...)
 	rows, err := a.st.db.Query(sqlq, args...)
 	if err != nil {
@@ -308,29 +314,18 @@ func (a *app) askRun(u *user, p askPlan) ([]card, error) {
 		}
 	}
 	rows.Close()
-	at := map[string]int{}
-	for i, k := range keys {
-		at[k] = i
-	}
 	// Titles the AI named come in the order it named them, unless a sort was asked for.
 	if len(p.titles) > 0 && p.order == "" {
-		named := map[string]int{}
+		named, at := map[string]int{}, map[string]int{}
 		for i, t := range p.titles {
 			if _, ok := named[strings.ToLower(t)]; !ok {
 				named[strings.ToLower(t)] = i
 			}
 		}
 		for i, k := range keys {
-			at[k] = named[names[i]]*100 + i
+			at[k] = named[names[i]]
 		}
+		sort.SliceStable(keys, func(i, j int) bool { return at[keys[i]] < at[keys[j]] })
 	}
-	cs, err := a.st.cardsByKeys(u.ID, keys)
-	if err != nil {
-		return nil, err
-	}
-	sort.SliceStable(cs, func(i, j int) bool { return at[cs[i].Key] < at[cs[j].Key] })
-	if cs == nil {
-		cs = []card{}
-	}
-	return cs, nil
+	return nonNil(keys), nil
 }

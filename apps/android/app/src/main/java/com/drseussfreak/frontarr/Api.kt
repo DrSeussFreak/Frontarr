@@ -40,7 +40,7 @@ fun JSONObject.strings(k: String): List<String> = optJSONArray(k).strings()
 fun obj(vararg p: Pair<String, Any?>) = JSONObject().apply { p.forEach { put(it.first, it.second) } }
 fun JSONObject.copy() = JSONObject(toString())
 
-data class Card(val key: String, val type: String, val title: String, val year: Int = 0, val thumb: String = "", val show: String = "", val showKey: String = "", val showThumb: String = "", val season: Int = 0, val episode: Int = 0, val duration: Long = 0, val offset: Long = 0, val watched: Boolean = false, val left: Int = 0) {
+data class Card(val key: String, val type: String, val title: String, val year: Int = 0, val thumb: String = "", val show: String = "", val showKey: String = "", val showThumb: String = "", val season: Int = 0, val episode: Int = 0, val duration: Long = 0, val offset: Long = 0, val watched: Boolean = false, val left: Int = 0, val nth: Int = 0) {
     val isSound get() = type == "artist" || type == "album" || type == "track"
     val picture get() = if (type == "episode" || type == "track") showThumb.ifEmpty { thumb } else thumb
     val number get() = "S$season E$episode"
@@ -48,7 +48,7 @@ data class Card(val key: String, val type: String, val title: String, val year: 
     val detail get() = when (type) { "episode" -> "$number · $title"; "album", "track" -> show; else -> if (year > 0) "$year" else "" }
     val spoken get() = listOf(heading, detail, if (watched) "watched" else if (left > 0) "$left unwatched" else "").filter { it.isNotEmpty() }.joinToString()
 }
-fun JSONObject.card() = Card(s("key"), s("type"), s("title"), optInt("year"), s("thumb"), s("show"), s("showKey"), s("showThumb"), optInt("season"), optInt("episode"), optLong("duration"), optLong("offset"), optBoolean("watched"), optInt("left"))
+fun JSONObject.card() = Card(s("key"), s("type"), s("title"), optInt("year"), s("thumb"), s("show"), s("showKey"), s("showThumb"), optInt("season"), optInt("episode"), optLong("duration"), optLong("offset"), optBoolean("watched"), optInt("left"), optInt("nth"))
 fun JSONObject.cards(k: String) = list(k).map { it.card() }
 
 /** [locked]: the lock is shut. [confirm]: the PIN is wanted once more for this. */
@@ -222,6 +222,28 @@ object Api {
         withContext(Dispatchers.IO) { ask(method, path, q, body, direct = direct) }
     }
     suspend fun get(path: String, vararg q: Pair<String, String>): JSONObject = call("GET", path, q.toMap()) as? JSONObject ?: JSONObject()
+    /** An answer that older servers gave as a plain list. */
+    suspend fun any(path: String, q: Map<String, String>): JSONObject = call("GET", path, q).let { it as? JSONObject ?: obj("cards" to (it as? JSONArray ?: JSONArray())) }
+    /** Parts of a long list wait for nothing else, and one scrolled past is really given up. */
+    private val parts by lazy { http.newBuilder().dispatcher(okhttp3.Dispatcher()).build() }
+    suspend fun part(path: String, q: Map<String, String>): JSONObject {
+        if (onCopy) return any(path, q)
+        val c = parts.newCall(Request.Builder().url("$server/api/$path?" + q.entries.joinToString("&") { it.key + "=" + URLEncoder.encode(it.value, "UTF-8") }).build())
+        val got = kotlinx.coroutines.suspendCancellableCoroutine<Pair<Int, String>?> { k ->
+            k.invokeOnCancellation { c.cancel() }
+            fun done(v: Pair<Int, String>?) { if (k.isActive) k.resumeWith(Result.success(v)) }
+            c.enqueue(object : okhttp3.Callback {
+                override fun onFailure(call: okhttp3.Call, e: IOException) = done(null)
+                override fun onResponse(call: okhttp3.Call, response: okhttp3.Response) = done(try { response.use { it.code to (it.body?.string() ?: "") } } catch (e: IOException) { null })
+            })
+        }
+        if (got?.first == 410) throw Failure("This list has changed. Loading it again.", code = 410)
+        if (got?.first == 200) withContext(Dispatchers.Default) { runCatching { JSONObject(got.second) }.getOrNull() }?.let { return it }
+        // A hiccup on the way: the list asks for this part again itself, and the app isn't "without a server" for it.
+        if (got != null && between(got.first)) throw Failure("That part didn’t come. Trying again.", code = got.first)
+        // Anything else goes the usual way: the other address, the phone's own copy, the lock.
+        return any(path, q)
+    }
     suspend fun getAll(path: String, vararg q: Pair<String, String>): JSONArray = call("GET", path, q.toMap()) as? JSONArray ?: JSONArray()
     suspend fun post(path: String, vararg b: Pair<String, Any?>): JSONObject = call("POST", path, body = obj(*b)) as? JSONObject ?: JSONObject()
     suspend fun delete(path: String, vararg b: Pair<String, Any?>) { call("DELETE", path, body = obj(*b)) }

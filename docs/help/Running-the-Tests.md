@@ -112,6 +112,7 @@ The copy is made again on each build, so it holds your latest code only after a 
 | `live_test.go` | Plex's live messages. |
 | `together_test.go` | Remote control, watching together, share links. |
 | `backup_test.go` | Backup, restore and undo. |
+| `whole_test.go` | Long lists: 50,000 made-up titles, any part quickly, and hidden libraries never in a length. |
 | `lists_speed_test.go`, `upnext_speed_test.go` | A large library stays quick. |
 | `lang_test.go` | Every dictionary in `web/lang` is sound. |
 | `dvr_test.go`, `cast_test.go`, `reports_test.go`, `abs_test.go` | Recording, Chromecast, reports, Audiobookshelf. |

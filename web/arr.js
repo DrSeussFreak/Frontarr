@@ -93,11 +93,10 @@
   }
 
   // ---- queue, calendar, missing and history ----
-  async function apps(what, only, pg) {
+  async function apps(what, only) {
     what = ['queue', 'calendar', 'missing', 'history'].includes(what) ? what : 'queue';
     if (only === 'all') only = '';
-    const page = Math.max(1, +pg || 1);
-    const d = await api('arr/list/' + what + '?' + new URLSearchParams({ app: only || '', page }));
+    const d = await api('arr/list/' + what + '?' + new URLSearchParams({ app: only || '' }));
     if (!d.apps.length) return [h('h1', {}, 'Queue and calendar'), h('p', {}, 'Connect Sonarr, Radarr, Lidarr or Readarr first.'), h('a', { className: 'btn main-btn', href: '#/arr' }, 'Connect an app')];
     if (what === 'queue') { const timer = setTimeout(() => { if (!document.querySelector('dialog[open]') && !document.querySelector('.player')) route(); }, 15000); leave = () => clearTimeout(timer); }
     const link = (w, a) => '#/apps/' + w + (a ? '/' + a : '');
@@ -111,12 +110,15 @@
       h('button', { onclick: () => { const block = h('input', { type: 'checkbox', style: 'min-height:0' }), keepIt = h('input', { type: 'checkbox', style: 'min-height:0' }); sure('Take this out of the queue?', r.title + (r.sub ? ' · ' + r.sub : ''), 'Remove', async () => { await api('arr/queue/remove', { app: r.app, id: r.id, blocklist: block.checked, keep: keepIt.checked }); toast('Removed from the queue.'); reload(); },
         h('label', { className: 'tick' }, block, h('span', {}, 'Never take this release again', h('small', { className: 'dim' }, 'It goes on the blocklist, and the app looks for another.'))), h('label', { className: 'tick' }, keepIt, h('span', {}, 'Leave it in the download client'))); } }, 'Remove…')));
     if (what === 'calendar') { let last = ''; d.items.forEach(r => { const dn = day(r.when); if (dn !== last) { rows.push(h('h3', { style: 'margin-top:18px' }, dn || 'No date yet')); last = dn; } rows.push(h('div', { className: 'plan', style: 'grid-template-columns:minmax(0,1fr) auto' }, h('div', {}, rowTitle(r), dim(r.sub, tag(r))), h('span', { className: 'dim' }, r.have ? 'On disk' : ''))); }); }
-    if (what === 'missing') rows = d.items.map(r => { const kind = (d.apps.find(a => a.name === r.app) || {}).kind, args = kind === 'sonarr' ? { episodes: [r.episode] } : kind === 'lidarr' ? { album: r.album } : {}, q = kind === 'sonarr' ? { id: r.series, episode: r.episode } : kind === 'lidarr' ? { id: r.series, album: r.album } : { id: r.series };
-      return h('div', { className: 'plan', style: 'grid-template-columns:minmax(0,1fr) auto' }, h('div', {}, rowTitle(r), dim(r.sub, day(r.when), tag(r))), h('div', { className: 'bar', style: 'margin:0' }, h('button', { onclick: post('arr/do', { app: r.app, do: 'search', id: r.series, ...args }, () => toast(r.appTitle + ' is searching.')) }, 'Search'), kind !== 'readarr' && h('button', { onclick: () => releases(r.app, q, r.title + (r.sub ? ' · ' + r.sub : '')) }, 'Choose a release'))); });
-    if (what === 'history') rows = d.items.map(histRow);
+    const rowOf = what === 'history' ? histRow : r => { const kind = (d.apps.find(a => a.name === r.app) || {}).kind, args = kind === 'sonarr' ? { episodes: [r.episode] } : kind === 'lidarr' ? { album: r.album } : {}, q = kind === 'sonarr' ? { id: r.series, episode: r.episode } : kind === 'lidarr' ? { id: r.series, album: r.album } : { id: r.series };
+      return h('div', { className: 'plan', style: 'grid-template-columns:minmax(0,1fr) auto' }, h('div', {}, rowTitle(r), dim(r.sub, day(r.when), tag(r))), h('div', { className: 'bar', style: 'margin:0' }, h('button', { onclick: post('arr/do', { app: r.app, do: 'search', id: r.series, ...args }, () => toast(r.appTitle + ' is searching.')) }, 'Search'), kind !== 'readarr' && h('button', { onclick: () => releases(r.app, q, r.title + (r.sub ? ' · ' + r.sub : '')) }, 'Choose a release'))); };
+    if (what === 'missing' || what === 'history') rows = d.items.map(rowOf);
     const empty = { queue: 'Nothing is downloading.', calendar: 'Nothing is due in the next 30 days.', missing: 'Nothing monitored is missing.', history: 'Nothing has happened yet.' }[what];
-    const more = (what === 'missing' || what === 'history') && h('div', { className: 'bar' }, page > 1 && h('a', { className: 'btn', href: '#/apps/' + what + '/' + (only || 'all') + '/' + (page - 1) }, 'Newer'), d.items.length >= 50 && h('a', { className: 'btn', href: '#/apps/' + what + '/' + (only || 'all') + '/' + (page + 1) }, 'Older'), h('span', { className: 'dim' }, plural(d.total, 'in all', 'in all')));
-    return [h('h1', {}, 'Queue and calendar'), tabs, ...d.problems.map(p => h('p', { className: 'bad' }, p)), ...(rows.length ? rows : [h('p', {}, empty)]), more];
+    // Missing and History can be long and come a part at a time: the rest loads as it's scrolled to.
+    const list = h('div', {}, rows), long = (what === 'missing' || what === 'history') && d.items.length >= 50;
+    let shown = d.items.length, full = d.total;
+    const more = long && endless(list, async n => { const x = await api('arr/list/' + what + '?' + new URLSearchParams({ app: only || '', page: n })); if (!x.items.length) return null; shown += x.items.length; full = x.total; return x.items.map(rowOf); }, () => full - shown);
+    return [h('h1', {}, 'Queue and calendar'), tabs, ...d.problems.map(p => h('p', { className: 'bad' }, p)), rows.length ? list : h('p', {}, empty), more];
   }
 
   // ---- Connections: every copy, its name, its order, where new titles go ----

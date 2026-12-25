@@ -26,9 +26,10 @@ var mixedKinds = []string{"movie", "show", "season", "episode"}
 // smartView is a smart list as it's shown: in its order, without what's
 // left out or (with Unwatched) watched.
 type smartView struct {
-	Cards   []card
-	Out     []card // left out by hand, in their places
-	Watched int    // hidden by "Only unwatched"
+	Keys    []string // everything shown
+	Cards   []card   // the first of them, as many as asked for
+	Out     []card   // left out by hand, in their places
+	Watched int      // hidden by "Only unwatched"
 }
 
 // keyOfSeries is what keeps a title next to its series.
@@ -70,7 +71,7 @@ func placeNew(kept []string, fresh []card, at string, series map[string]string) 
 	return append(slices.Clone(kept), add...)
 }
 
-func (s *store) smartView(userID int64, l *list, sm *smart, max int) (smartView, error) {
+func (s *store) smartView(userID int64, l *list, sm *smart, most int) (smartView, error) {
 	var v smartView
 	base := *sm
 	base.Limit = 0
@@ -78,8 +79,30 @@ func (s *store) smartView(userID int64, l *list, sm *smart, max int) (smartView,
 	if own {
 		base.Sort, base.Desc, base.Then = "show", false, ""
 	}
-	all, err := s.smartCards(userID, &base, playMost)
+	// Only what deciding needs is read for every title, so a list of tens of
+	// thousands is quick; the cards are read for the few that are asked for.
+	q, args, err := base.from(userID)
 	if err != nil {
+		return v, err
+	}
+	rows, err := s.db.Query(`SELECT i.key,i.type,ifnull(i.show_key,''),s.offset,s.views,i.leaf_count,s.viewed_leaves`+q+base.order(), args...)
+	if err != nil {
+		return v, err
+	}
+	defer rows.Close()
+	var all []card
+	for rows.Next() {
+		var c card
+		var views, leaves, seen int
+		if err := rows.Scan(&c.Key, &c.Type, &c.ShowKey, &c.Offset, &views, &leaves, &seen); err != nil {
+			return v, err
+		}
+		if c.Watched = views > 0; c.Type == "show" || c.Type == "season" {
+			c.Watched = leaves > 0 && seen >= leaves
+		}
+		all = append(all, c)
+	}
+	if err := rows.Err(); err != nil {
 		return v, err
 	}
 	out := map[string]bool{}
@@ -107,12 +130,15 @@ func (s *store) smartView(userID int64, l *list, sm *smart, max int) (smartView,
 			kept = append(kept, k)
 		}
 		rows.Close()
-		byKey, series := map[string]card{}, map[string]string{}
+		byKey, series, had := map[string]card{}, map[string]string{}, map[string]bool{}
+		for _, k := range kept {
+			had[k] = true
+		}
 		var fresh []card
 		for _, c := range all {
 			byKey[c.Key] = c
 			series[c.Key] = keyOfSeries(c)
-			if !slices.Contains(kept, c.Key) {
+			if !had[c.Key] {
 				fresh = append(fresh, c)
 			}
 		}
@@ -129,23 +155,25 @@ func (s *store) smartView(userID int64, l *list, sm *smart, max int) (smartView,
 			}
 		}
 	}
+	var left []string
 	for _, c := range all {
 		switch {
 		case out[c.Key]:
-			v.Out = append(v.Out, c)
+			left = append(left, c.Key)
 		case sm.Unwatched && c.Watched && c.Offset == 0:
 			v.Watched++
 		default:
-			v.Cards = append(v.Cards, c)
+			v.Keys = append(v.Keys, c.Key)
 		}
 	}
-	if sm.Limit > 0 && len(v.Cards) > sm.Limit {
-		v.Cards = v.Cards[:sm.Limit]
+	if sm.Limit > 0 && len(v.Keys) > sm.Limit {
+		v.Keys = v.Keys[:sm.Limit]
 	}
-	if len(v.Cards) > max {
-		v.Cards = v.Cards[:max]
+	if v.Cards, err = s.cardsByKeys(userID, v.Keys[:min(most, len(v.Keys))]); err != nil {
+		return v, err
 	}
-	return v, nil
+	v.Out, err = s.cardsByKeys(userID, left)
+	return v, err
 }
 
 func (s *store) keepOrder(id int64, keys []string) error {
@@ -195,12 +223,12 @@ func (a *app) smartEdit(c *call, l *list, op string, item, next spot, after, on 
 	case "move":
 		if sm.Sort != "own" {
 			// Moving a title makes the order your own, starting from what's shown.
-			v, err := a.st.smartView(c.u.ID, l, &sm, playMost)
+			v, err := a.st.smartView(c.u.ID, l, &sm, 0)
 			if err != nil {
 				return nil, err
 			}
-			var keys []string
-			for _, x := range append(v.Cards, v.Out...) {
+			keys := v.Keys
+			for _, x := range v.Out {
 				keys = append(keys, x.Key)
 			}
 			if err := a.st.keepOrder(l.ID, keys); err != nil {
@@ -210,7 +238,7 @@ func (a *app) smartEdit(c *call, l *list, op string, item, next spot, after, on 
 			if err := save(); err != nil {
 				return nil, err
 			}
-		} else if _, err := a.st.smartView(c.u.ID, l, &sm, playMost); err != nil { // takes in new matches first
+		} else if _, err := a.st.smartView(c.u.ID, l, &sm, 0); err != nil { // takes in new matches first
 			return nil, err
 		}
 		var kept []string
@@ -338,7 +366,7 @@ func (a *app) smartExtras(u *user, l *list, out map[string]any) error {
 	if err := json.Unmarshal(l.Rules, &sm); err != nil {
 		return err
 	}
-	v, err := a.st.smartView(u.ID, l, &sm, playMost)
+	v, err := a.st.smartView(u.ID, l, &sm, 0)
 	if err != nil {
 		return err
 	}
@@ -346,7 +374,7 @@ func (a *app) smartExtras(u *user, l *list, out map[string]any) error {
 		v.Out = []card{}
 	}
 	out["out"] = v.Out
-	out["counts"] = map[string]int{"shown": len(v.Cards), "watched": v.Watched, "out": len(v.Out)}
+	out["counts"] = map[string]int{"shown": len(v.Keys), "watched": v.Watched, "out": len(v.Out)}
 	return nil
 }
 

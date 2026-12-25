@@ -19,6 +19,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -42,7 +44,11 @@ fun HomeShelf(row: JSONObject) {
     val o = rowOpt(title)
     val size = posterSize() * (rowSizes.firstOrNull { it.first == o.s("size").ifEmpty { "m" } }?.third ?: 1f)
     val list = rememberLazyListState()
-    fun more() { if (loading || cards.size >= total) return; loading = true; Api.run({ loading = false }) { try { val d = Api.get("home/row", "title" to title, "offset" to cards.size.toString()); cards = cards + d.cards("cards"); total = d.optInt("total", total) } finally { loading = false } } }
+    fun more() { if (loading || cards.size >= total) return; loading = true; Api.scope.launch {
+        // One that fails is asked for again.
+        for (w in Whole.waits) { try { val at = cards.size; val d = Api.get("home/row", "title" to title, "offset" to "$at"); if (at == cards.size) { cards = cards + d.cards("cards"); total = if (d.list("cards").isEmpty()) cards.size else d.optInt("total", total) }; break } catch (e: java.io.IOException) { delay(w) } }
+        loading = false
+    } }
     val near by remember { derivedStateOf { (list.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0) >= cards.size - 6 } }
     LaunchedEffect(near, cards.size) { if (near) more() }
     CompositionLocalProvider(LocalRow provides title, LocalRowChange provides if (Tv.on) ({ changing = true }) else null) { Column(Modifier.padding(bottom = 18.dp)) {

@@ -55,7 +55,7 @@ func (a *app) folders(c *call) (any, error) {
 	if q == nil {
 		q = url.Values{}
 	}
-	q.Set("X-Plex-Container-Size", "5000")
+	q.Set("X-Plex-Container-Size", "100000")
 	mc, err := p.get(c.r.Context(), path, q)
 	if err != nil {
 		return nil, err

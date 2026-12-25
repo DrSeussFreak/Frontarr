@@ -79,12 +79,6 @@ private struct ShelfPoster: View {
     }
 }
 
-private struct ShelfGrid<Content: View>: View {
-    @Environment(Model.self) private var model
-    @ViewBuilder let content: Content
-    var body: some View { LazyVGrid(columns: [GridItem(.adaptive(minimum: model.posterSize), spacing: 14, alignment: .top)], spacing: 18) { content }.padding(.horizontal) }
-}
-
 private struct SeriesPoster: View {
     let series: ShelfSeries
     let library: String
@@ -107,10 +101,18 @@ struct ShelfView: View {
     @State private var show = ""
     @State private var text = ""
     @State private var search = ""
-    @State private var page = 0
+    /// Audiobookshelf's own pages, of 60.
+    @State private var books = Whole<ShelfBook>(size: 60)
+    @State private var series = Whole<ShelfSeries>(size: 60)
+    @State private var plexOnly: [Card] = []
     private var podcasts: Bool { model.shelf.first { $0.id == library }?.kind == "podcast" }
+    private var asked: [String] { [tab, sort, show, search] }
+    /// Searching looks through the books and the series at once.
+    private var inBooks: Bool { tab == "books" || !search.isEmpty }
+    private var inSeries: Bool { tab == "series" || !search.isEmpty }
     var body: some View {
-        ScrollView {
+        // The books are the long list, and scroll the page; series (when shown) and "Only in Plex" are lists inside it.
+        WholeScroll(whole: books, look: .tiles(model.posterSize, ratio: 1)) { _, b in ShelfPoster(book: b) } top: {
             VStack(alignment: .leading, spacing: 18) {
                 HStack {
                     if !podcasts { Picker("What to show", selection: $tab) { Text("Books").tag("books"); Text("Series").tag("series") }.pickerStyle(.segmented).labelsHidden().fixedSize() }
@@ -119,27 +121,49 @@ struct ShelfView: View {
                         Picker("Show", selection: $show) { Text("Everything").tag(""); Text("Started").tag("started"); Text("Not started").tag("new"); Text("Finished").tag("finished") }.fixedSize()
                     }
                 }.padding(.horizontal)
-                Loading(id: [tab, sort, show, search, String(page)] as [String]) { try await load() } show: { d in
-                    VStack(alignment: .leading, spacing: 18) {
-                        if let s = d.series, !s.isEmpty { ShelfGrid { ForEach(s) { SeriesPoster(series: $0, library: library) } } }
-                        if let l = d.items, !l.isEmpty { ShelfGrid { ForEach(l) { ShelfPoster(book: $0) } } }
-                        if (d.items ?? []).isEmpty, (d.series ?? []).isEmpty { ContentUnavailableView(search.isEmpty ? "Nothing here yet" : "Nothing found", systemImage: "books.vertical") }
-                        if let n = d.pages, n > 1 {
-                            HStack { Button("Earlier") { page -= 1 }.disabled(page == 0); Text("Page \(page + 1) of \(n)").foregroundStyle(.secondary); Button("Later") { page += 1 }.disabled(page >= n - 1) }.padding(.horizontal)
-                        }
-                        if let l = d.plexOnly, !l.isEmpty { Text("Only in Plex").font(.title2.bold()).padding(.horizontal); PosterGrid(cards: l) }
-                    }
-                }
-            }.padding(.vertical)
+                WholeProblem(text: books.problem ?? series.problem)
+                if inSeries, series.total > 0 { WholeGrid(whole: series, look: .tiles(model.posterSize, ratio: 1)) { _, s in SeriesPoster(series: s, library: library) }.padding(.horizontal) }
+                if !books.ready, books.problem == nil { ProgressView().frame(maxWidth: .infinity).padding() }
+                if books.isEmpty, series.total == 0 { ContentUnavailableView(search.isEmpty ? "Nothing here yet" : "Nothing found", systemImage: "books.vertical") }
+            }.padding(.top)
+        } bottom: {
+            if inBooks, !plexOnly.isEmpty { Text("Only in Plex").font(.title2.bold()).padding(); PosterGrid(cards: plexOnly).padding(.bottom) }
         }
         .searchable(text: $text, prompt: "Search this library")
-        .task(id: text) { try? await Task.sleep(for: .milliseconds(300)); if !Task.isCancelled, search != text { page = 0; search = text } }
-        .onChange(of: [tab, sort, show]) { page = 0 }
+        .task(id: text) { try? await Task.sleep(for: .milliseconds(300)); if !Task.isCancelled, search != text { search = text } }
+        .onChange(of: asked) { books.jump(to: 0) }
+        .task(id: asked + [String(model.changes)]) { await load() }
     }
-    private func load() async throws -> ShelfList {
-        if !search.isEmpty { return try await model.get("abs/library/" + library, ["q": search]) }
-        if tab == "series" { return try await model.get("abs/library/\(library)/series", ["page": String(page)]) }
-        return try await model.get("abs/library/" + library, ["page": String(page), "sort": sort, "show": show, "plex": podcasts ? "" : "1"])
+    private func load() async {
+        let path = "abs/library/" + library, size = 60
+        if !search.isEmpty {
+            books.start = { let d: ShelfList = try await model.get(path, ["q": search]); series.set(d.series ?? []); return .init(total: d.items?.count ?? 0, items: d.items ?? []) }
+            plexOnly = []
+            return await books.keepLoading(model)
+        }
+        if tab == "series" {
+            plexOnly = []
+            series.start = {
+                let d: ShelfList = try await model.get(path + "/series", ["page": "0"])
+                return .init(total: d.total ?? 0, items: d.series ?? []) { at in let x: ShelfList = try await model.get(path + "/series", ["page": String(at / size)]); return (x.total ?? 0, x.series ?? []) }
+            }
+            await series.keepLoading(model)
+            if !Task.isCancelled { books.start = nil; books.set([]) }
+            return
+        }
+        let q = ["sort": sort, "show": show]
+        var last = 0
+        books.start = {
+            let d: ShelfList = try await model.get(path, q.merging(["page": "0"]) { $1 })
+            last = max(0, (d.pages ?? 1) - 1)
+            return .init(total: d.total ?? 0, items: d.items ?? []) { at in let x: ShelfList = try await model.get(path, q.merging(["page": String(at / size)]) { $1 }); return (x.total ?? 0, x.items ?? []) }
+        }
+        await books.keepLoading(model)
+        guard !Task.isCancelled else { return }
+        series.start = nil; series.set([])
+        // What only Plex has comes with the last page.
+        let only = podcasts || !show.isEmpty ? nil : try? await model.get(path, ["page": String(last), "sort": sort, "plex": "1"]) as ShelfList
+        if !Task.isCancelled { plexOnly = only?.plexOnly ?? [] }
     }
 }
 
@@ -148,7 +172,7 @@ struct ShelfSeriesView: View {
     let series: ShelfSeries
     var body: some View {
         Loading(id: series) { try await model.get("abs/series/\(series.library ?? "")/\(series.id)") as ShelfList } show: { d in
-            ScrollView { ShelfGrid { ForEach(d.items ?? []) { ShelfPoster(book: $0, under: $0.series) } }.padding(.vertical) }
+            ScrollView { WholeAll(items: d.items ?? [], look: .tiles(model.posterSize, ratio: 1)) { _, b in ShelfPoster(book: b, under: b.series) }.padding() }
         }.navigationTitle(series.name)
     }
 }
@@ -196,7 +220,7 @@ struct BookView: View {
             if let t = d.description { Text(t).textSelection(.enabled).frame(maxWidth: 640, alignment: .leading) }
         }
     }
-    private func part<V: View>(_ name: String, @ViewBuilder _ rows: () -> V) -> some View { VStack(alignment: .leading, spacing: 0) { Text(name).font(.title2.bold()).padding(.bottom, 8); rows() }.frame(maxWidth: 860, alignment: .leading) }
+    private func part<V: View>(_ name: String, @ViewBuilder _ rows: () -> V) -> some View { LazyVStack(alignment: .leading, spacing: 0) { Text(name).font(.title2.bold()).padding(.bottom, 8); rows() }.frame(maxWidth: 860, alignment: .leading) }
     private func row(_ title: String, _ time: String, icon: String?, _ act: @escaping () -> Void) -> some View {
         VStack(spacing: 0) { Button(action: act) { HStack { if let icon { Image(systemName: icon).foregroundStyle(.tint) }; Text(title); Spacer(); Text(time).monospacedDigit().foregroundStyle(.secondary) }.padding(.vertical, 9).contentShape(.rect) }.buttonStyle(.plain); Divider() }
     }

@@ -112,13 +112,7 @@ struct Shelf: View {
 struct PosterGrid: View {
     @Environment(Model.self) private var model
     let cards: [Card]
-    var end: () -> Void = {}
-    var body: some View {
-        let size = model.posterSize
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: size), spacing: 14, alignment: .top)], spacing: 18) {
-            ForEach(Array(cards.enumerated()), id: \.offset) { i, c in Poster(card: c).onAppear { if i == cards.count - 1 { end() } } }
-        }.scrollTargetLayout().padding(.horizontal)
-    }
+    var body: some View { WholeAll(items: cards, look: .tiles(model.posterSize, ratio: cards.shape)) { _, c in Poster(card: c) }.padding(.horizontal) }
 }
 
 struct HomeView: View {
@@ -137,29 +131,39 @@ struct HomeView: View {
 struct SearchView: View {
     @Environment(Model.self) private var model
     @State private var text = ""
-    @State private var cards: [Card]?
+    @State private var whole = Whole<Card>()
+    /// Something was searched for, so what is found (or not) shows.
+    @State private var looked = false
+    @State private var shape: CGFloat = 2 / 3
     /// Read as plain words instead, until the words change.
     @State private var plain = ""
     var body: some View {
-        ScrollView {
+        WholeScroll(whole: whole, look: .tiles(model.posterSize, ratio: shape)) { _, c in Poster(card: c) } top: {
             VStack(alignment: .leading, spacing: 12) {
-                if !plain.isEmpty { PlainWords(q: plain) { cards = $0 }.id(plain) }
+                if !plain.isEmpty { PlainWords(q: plain, whole: whole).id(plain) }
                 else if !text.trimmingCharacters(in: .whitespaces).isEmpty { Button("Read it as plain words") { plain = text.trimmingCharacters(in: .whitespaces) }.help("Like “90s comedies under 2 hours”") }
             }.padding([.horizontal, .top]).frame(maxWidth: .infinity, alignment: .leading)
-            if let cards, !cards.isEmpty { PosterGrid(cards: cards).padding(.vertical) }
-            else if cards != nil, plain.isEmpty { ContentUnavailableView("Nothing in your library matches.", systemImage: "magnifyingglass", description: Text("Try part of the title, or an actor’s name, or read it as plain words, like “90s comedies under 2 hours”.")) }
-            else if plain.isEmpty { ContentUnavailableView("Search your library", systemImage: "magnifyingglass", description: Text("Titles, people, music and books.")) }
+            if plain.isEmpty {
+                WholeProblem(text: whole.problem)
+                if !looked { ContentUnavailableView("Search your library", systemImage: "magnifyingglass", description: Text("Titles, people, music and books.")) }
+                else if whole.isEmpty { ContentUnavailableView("Nothing in your library matches.", systemImage: "magnifyingglass", description: Text("Try part of the title, or an actor’s name, or read it as plain words, like “90s comedies under 2 hours”.")) }
+                else if whole.total > 0 { Text(count(whole.total, "title")).font(.subheadline).foregroundStyle(.secondary).padding(.horizontal).padding(.top, 8) }
+            }
         }
         .searchable(text: $text, prompt: "Titles, people, music, books").modifier(FocusSearch())
         .task(id: Door.shared.words) { if let w = Door.shared.words { text = w; Door.shared.words = nil } }
         .task(id: text + "\n" + plain) {
             let q = text.trimmingCharacters(in: .whitespaces)
             if !plain.isEmpty { if plain == q { return }; plain = ""; return }
-            guard !q.isEmpty else { cards = nil; return }
+            guard !q.isEmpty else { looked = false; whole.start = nil; whole.set([]); return }
             try? await Task.sleep(for: .milliseconds(250))
             guard !Task.isCancelled else { return }
-            await model.attempt { let c = (try await model.get("search", ["q": q]) as Cards).cards; if !Task.isCancelled { cards = c } }
+            whole.ask(model, "search", ["q": q]) { shape = $0.cards.shape }
+            await whole.keepLoading(model)
+            if !Task.isCancelled { looked = true; whole.jump(to: 0) }
         }
+        // Something was marked watched or changed: the same search again, in place.
+        .onChange(of: model.changes) { if looked { Task { try? await whole.load() } } }
     }
 }
 
@@ -169,8 +173,8 @@ struct SearchView: View {
 struct PlainWords: View {
     @Environment(Model.self) private var model
     let q: String
-    let found: ([Card]?) -> Void
-    struct Answer: Decodable { var understood, unknown: [String]; var results: [Card]; var can_ai, needs_claude: Bool; var ai, ai_problem: String }
+    let whole: Whole<Card>
+    struct Answer: Decodable { var understood, unknown: [String]; var results, cards: [Card]?; var view: String?; var total: Int?; var can_ai, needs_claude: Bool; var ai, ai_problem: String }
     @State private var a: Answer?
     @State private var busy: LocalizedStringKey?
     var body: some View {
@@ -187,15 +191,21 @@ struct PlainWords: View {
                 } else if a.can_ai, a.ai.isEmpty {
                     HStack { Button("Have AI read it") { ai(claude: false) }; Text("Gemini first, then OpenAI. Claude only if you say yes.").foregroundStyle(.secondary) }
                 }
-                if a.results.isEmpty { Text("Nothing matches all of that. Try fewer words.").foregroundStyle(.secondary) }
-                else if a.results.count == 60 { Text("The best 60 results").foregroundStyle(.secondary) }
-                else if a.results.count == 1 { Text("1 result").foregroundStyle(.secondary) }
-                else { Text("\(a.results.count) results").foregroundStyle(.secondary) }
+                if whole.total == 0 { Text("Nothing matches all of that. Try fewer words.").foregroundStyle(.secondary) }
+                else if whole.total == 1 { Text("1 result").foregroundStyle(.secondary) }
+                else { Text("\(whole.total.formatted()) results").foregroundStyle(.secondary) }
             } else { HStack { ProgressView().controlSize(.small); Text(busy ?? "Looking…").foregroundStyle(.secondary) } }
         }
-        .task { found(nil); await model.attempt { try await ask([:]) } }
+        .task { whole.start = nil; whole.set([]); await model.attempt { try await ask([:]) } }
     }
-    private func ask(_ more: [String: String]) async throws { let x: Answer = try await model.get("ask", more.merging(["q": q]) { $1 }); a = x; found(x.results) }
+    private func ask(_ more: [String: String]) async throws {
+        let x: Answer = try await model.get("ask", more.merging(["q": q, "whole": "1"]) { $1 }), l = x.cards ?? x.results ?? []
+        // The same words again, without AI, if the server forgets the list; with AI only what is asked here counts.
+        whole.start = { Whole<Card>.begin(model, view: x.view, total: x.total, l, "ask", ["q": q], 100) }
+        try await whole.load()
+        if more.isEmpty { whole.start = { let y: Answer = try await model.get("ask", ["q": q, "whole": "1"]); return Whole<Card>.begin(model, view: y.view, total: y.total, y.cards ?? y.results ?? [], "ask", ["q": q], 100) } }
+        a = x
+    }
     private func ai(claude: Bool) {
         busy = claude ? "Asking Claude…" : "Asking AI…"
         Task { await model.attempt { try await ask(claude ? ["ai": "1", "claude": "1"] : ["ai": "1"]) }; busy = nil }
@@ -207,20 +217,14 @@ struct LibraryView: View {
     @Environment(\.play) private var play
     let library: Library
     @State private var s = Smart()
-    @State private var cards: [Card] = []
-    @State private var total = 0
-    /// Where in the whole list the first title loaded is. The strip jumps by moving it.
-    @State private var start = 0
-    @State private var jumps = 0
+    @State private var whole = Whole<Card>()
     @State private var marks: [ListMark] = []
-    @State private var seen = 0
     @State private var big: String?
     @State private var folders = false
     @State private var opened: Bool?
     /// The filters sit beside the titles and start open.
     var filtering: Binding<Bool> { Binding(get: { opened ?? (model.prefs["filters"]?.flag != false) }, set: { on in if on != filtering.wrappedValue { opened = on; model.keep("filters", .bool(on)) } }) }
     @State private var started = false
-    @State private var asked = 0
     @State private var managing = false
     var kinds: [(String, String)] {
         switch library.kind { case "artist": [("artist", "Artists"), ("album", "Albums"), ("track", "Tracks")]; case "audiobook": [("artist", "Authors"), ("album", "Books"), ("track", "Parts")]; case "show": [("show", "Shows"), ("episode", "Episodes")]; default: [("movie", "Movies")] }
@@ -246,82 +250,48 @@ struct LibraryView: View {
         }
         .sheet(isPresented: $managing) { ManageLibrary(library: library) }
         .onAppear { if !started { started = true; s = model.prefs["library"]?[library.id]?.read(Smart.self) ?? Smart(); if s.type.isEmpty || model.prefs["library"]?[library.id] == nil { s.type = library.type } } }
-        .task(id: [s, jumps, model.changes] as [AnyHashable]) {
+        .task(id: [s, model.changes] as [AnyHashable]) {
             guard started, s.type != "movie" || library.type == "movie" else { return }
             try? await Task.sleep(for: .milliseconds(200))
             guard !Task.isCancelled else { return }
-            asked += 1
-            await fetch(start)
+            whole.ask(model, "items", query.merging(["marks": "1"]) { $1 }) { marks = $0.marks ?? [] }
+            await whole.keepLoading(model)
         }
         // New titles here, or its scan ended (Live). A long list isn't pulled from under a reader who is far down it.
-        .onChange(of: Live.shared.library(library.id)) { if started, !folders, seen < 24 { asked += 1; Task { await fetch(start) } } }
+        .onChange(of: Live.shared.library(library.id)) { if started, !folders, whole.first < 24 { Task { try? await whole.load() } } }
         .onChange(of: s) { _, new in
-            start = 0
+            whole.jump(to: 0)
             var all = model.prefs["library"] ?? .object([:])
             all[library.id] = .of(new)
             if all != model.prefs["library"] { model.keep("library", all) }
         }
     }
-    func query(_ at: Int) -> [String: String] {
+    var query: [String: String] {
         struct Group: Encodable { var match: String; var rules: [Rule] }
         let r = s.rules.filter(\.ready)
-        var q = ["section": library.id, "type": s.type, "sort": s.sort, "desc": s.desc ? "1" : "", "then": s.then ?? "", "thenDesc": s.thenDesc == true ? "1" : "", "offset": String(at)]
+        var q = ["section": library.id, "type": s.type, "sort": s.sort, "desc": s.desc ? "1" : "", "then": s.then ?? "", "thenDesc": s.thenDesc == true ? "1" : ""]
         if !r.isEmpty, let d = try? JSONEncoder().encode(Group(match: s.match, rules: r)) { q["rules"] = String(decoding: d, as: UTF8.self) }
         return q
     }
-    func fetch(_ at: Int) async {
-        let mine = asked, fresh = at == start
-        await model.attempt {
-            var q = query(at)
-            if fresh { q["marks"] = "1" }
-            let r: Cards = try await model.get("items", q)
-            guard mine == asked, fresh || at == start + cards.count else { return }
-            cards = fresh ? r.cards : cards + r.cards
-            total = r.total ?? cards.count
-            if fresh { marks = r.marks ?? [] }
-        }
-    }
-    func more() async { await fetch(start + cards.count) }
-    /// The hundred titles before the first one loaded; the list stays where it was.
-    func earlier(_ p: ScrollViewProxy) async {
-        let mine = asked, at = max(0, start - 100)
-        await model.attempt {
-            let r: Cards = try await model.get("items", query(at))
-            guard mine == asked else { return }
-            let new = Array(r.cards.prefix(start - at))
-            cards = new + cards; start = at
-            try? await Task.sleep(for: .milliseconds(50))
-            p.scrollTo(new.count, anchor: .top)
-        }
-    }
-    func go(_ m: ListMark) { start = m.at; seen = 0; jumps += 1 }
     /// Typing a letter jumps to it when the list is by title.
     func typed(_ k: KeyPress) -> KeyPress.Result {
         guard k.modifiers.isDisjoint(with: [.command, .control, .option]), let c = k.characters.uppercased().first else { return .ignored }
         guard let m = marks.first(where: { $0.label == (c.isNumber ? "#" : String(c)) && $0.count > 0 }) else { return .ignored }
-        go(m); return .handled
+        whole.jump(to: m.at); return .handled
     }
     var titles: some View {
         HStack(spacing: 0) {
-            ScrollViewReader { p in
-                ScrollView {
-                    HStack {
-                        Text(count(total, "title")).font(.subheadline).foregroundStyle(.secondary)
-                        if start > 0 { Button("Show earlier titles") { Task { await earlier(p) } }.controlSize(.small) }
-                        Spacer()
-                    }.padding(.horizontal).id("top")
-                    PosterGrid(cards: cards) { if start + cards.count < total { Task { await more() } } }.padding(.bottom)
-                }
-                .onScrollTargetVisibilityChange(idType: Int.self, threshold: 0.4) { seen = $0.min() ?? seen }
-                .onChange(of: jumps) { p.scrollTo("top", anchor: .top) }
-                .focusable().focusEffectDisabled().onKeyPress(characters: .alphanumerics) { typed($0) }
+            WholeScroll(whole: whole, look: .tiles(model.posterSize, ratio: ["artist", "album", "track"].contains(s.type) ? 1 : 2 / 3)) { _, c in Poster(card: c) } top: {
+                Text(count(whole.total, "title")).font(.subheadline).foregroundStyle(.secondary).padding(.horizontal)
+                WholeProblem(text: whole.problem)
             }
-            if marks.count > 1 { MarkStrip(marks: marks, current: start + seen, big: $big, jump: go) }
+            .focusable().focusEffectDisabled().onKeyPress(characters: .alphanumerics) { typed($0) }
+            if marks.count > 1 { MarkStrip(marks: marks, current: whole.line, big: $big) { whole.jump(to: $0.at) } }
         }.overlay { BigMark(label: big) }
     }
     func shuffle() {
         Task { await model.attempt {
-            var q = query(0)
+            var q = query
             q["sort"] = "random"
             if library.type == "show", s.type == "show" { q["type"] = "episode"; q["rules"] = "" }
             if library.type == "artist" { q["type"] = "track"; if s.type != "track" { q["rules"] = "" } }
@@ -424,7 +394,7 @@ struct DetailPage: View {
         let all = episodes.reduce(into: [Int]()) { if !$0.contains($1.season ?? 0) { $0.append($1.season ?? 0) } }, at = season ?? next?.season ?? all.first ?? 1
         VStack(alignment: .leading, spacing: 4) {
             HStack { Text("Episodes").font(.title3.bold()); Spacer(); if all.count > 1 { Picker("Season", selection: Binding(get: { at }, set: { season = $0 })) { ForEach(all, id: \.self) { Text($0 == 0 ? "Specials" : "Season \($0)").tag($0) } }.labelsHidden().fixedSize() } }
-            ForEach(episodes.filter { ($0.season ?? 0) == at }) { e in
+            WholeAll(items: episodes.filter { ($0.season ?? 0) == at }, look: .rows(87)) { _, e in VStack(spacing: 0) {
                 HStack(spacing: 14) {
                     NavigationLink(value: e) {
                         HStack(spacing: 14) {
@@ -436,12 +406,12 @@ struct DetailPage: View {
                     Button("Play \(e.title)", systemImage: "play.fill") { play.card(e) }.labelStyle(.iconOnly).buttonStyle(.bordered)
                 }.padding(.vertical, 6)
                 Divider()
-            }
+            } }
         }.padding(.horizontal)
     }
     func tracks(_ t: [Card]) -> some View {
-        VStack(spacing: 0) {
-            ForEach(Array(t.enumerated()), id: \.element.id) { i, x in
+        WholeAll(items: t, look: .rows(38)) { i, x in
+            VStack(spacing: 0) {
                 Button { model.sound.play(t, at: i) } label: { HStack { Text("\(x.episode ?? i + 1)").foregroundStyle(.secondary).frame(width: 34, alignment: .trailing); Text(x.title).lineLimit(1); Spacer(); Text(clock((x.duration ?? 0) / 1000)).foregroundStyle(.secondary).monospacedDigit() }.padding(.vertical, 10).contentShape(.rect) }
                     .buttonStyle(.plain).contextMenu { Button("Play next") { model.sound.add([x], next: true) }; Button("Add to queue") { model.sound.add([x], next: false) } }
                 Divider()
@@ -659,32 +629,46 @@ struct PhotosView: View {
     @Environment(Model.self) private var model
     let query: [String: String]
     var title: String?
-    @State private var open: Photo?
+    @State private var whole = Whole<Photo>()
+    @State private var open: PhotoAt?
     @State private var album: Photo?
     var body: some View {
-        Loading(id: query) { try await model.get("photos", query) as [Photo] } show: { l in
-            ScrollView {
-                PhotoGrid(photos: l, album: { album = $0 }, show: { open = $0 }).padding(.vertical)
-            }
-            .navigationDestination(item: $album) { PhotosView(query: ["key": $0.key], title: $0.title) }
-            .sheet(item: $open) { p in Sheet(title: p.title) { PhotoPager(photos: l.filter { $0.album != true }, at: p) } }
+        Loading(id: query) { whole.ask(model, "photos", query); try await whole.load() } show: { _ in
+            PhotoGrid(whole: whole, words: true, album: { album = $0 }, show: { open = PhotoAt(id: $0) })
+                .navigationDestination(item: $album) { PhotosView(query: ["key": $0.key], title: $0.title) }
+                .sheet(item: $open) { p in Sheet(title: "Photos") { PhotoPager(whole: whole, at: p.id) } }
         }.navigationTitle(title ?? "Photos")
     }
 }
+/// The photo opened, by its place in the list.
+struct PhotoAt: Identifiable { let id: Int }
 struct PhotoPager: View {
     @Environment(Model.self) private var model
     @Environment(\.play) private var play
     @Environment(\.dismiss) private var dismiss
-    let photos: [Photo]
-    @State var at: Photo
+    let whole: Whole<Photo>
+    @State var at: Int
+    @State private var tries = 0
     var body: some View {
-        AsyncImage(url: model.image(at.thumb, "photo")) { $0.resizable().scaledToFit() } placeholder: { ProgressView() }
-            .frame(maxWidth: .infinity, maxHeight: .infinity).accessibilityLabel(at.title)
+        let p = whole[at]
+        AsyncImage(url: p.flatMap { model.image($0.thumb, "photo") }) { x in
+            if let i = x.image { i.resizable().scaledToFit() }
+            // One that fails is asked for again.
+            else { ProgressView().task(id: x.error == nil) { if x.error != nil { try? await Task.sleep(for: .seconds(min(30, 1 + Double(tries) * 3))); if !Task.isCancelled { tries += 1 } } } }
+        }
+            .id("\(at) \(tries)")
+            .frame(maxWidth: .infinity, maxHeight: .infinity).accessibilityLabel(p?.title ?? "")
             .gesture(DragGesture().onEnded { g in if abs(g.translation.width) > 50 { step(g.translation.width < 0 ? 1 : -1) } })
-            .overlay { if at.video == true { Button { dismiss(); play.f(.init(key: at.key)) } label: { Label("Play video", systemImage: "play.fill").padding(6) }.mainButton() } }
+            .overlay { if let p, p.video == true { Button { dismiss(); play.f(.init(key: p.key)) } label: { Label("Play video", systemImage: "play.fill").padding(6) }.mainButton() } }
             .toolbar { ToolbarItemGroup { Button("Previous", systemImage: "chevron.left") { step(-1) }.keyboardShortcut(.leftArrow, modifiers: []); Button("Next", systemImage: "chevron.right") { step(1) }.keyboardShortcut(.rightArrow, modifiers: []) } }
+            .onChange(of: at, initial: true) { whole.also = at }.onDisappear { whole.also = nil }
     }
-    func step(_ n: Int) { if let i = photos.firstIndex(of: at), photos.indices.contains(i + n) { at = photos[i + n] } }
+    /// The next one that isn't an album.
+    func step(_ n: Int) {
+        var i = at + n
+        while i >= 0, i < whole.total, whole[i]?.album == true { i += n }
+        if i >= 0, i < whole.total { tries = 0; at = i }
+    }
 }
 
 struct ArrView: View {

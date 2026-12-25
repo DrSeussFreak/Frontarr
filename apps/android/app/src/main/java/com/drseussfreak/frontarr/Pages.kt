@@ -51,7 +51,15 @@ import java.util.Locale
 @Composable
 fun Picture(path: String, kind: String = "poster", name: String = "", ratio: Float = 2f / 3, modifier: Modifier = Modifier) = Box(modifier.aspectRatio(ratio).clip(MaterialTheme.shapes.medium).background(MaterialTheme.colorScheme.surfaceVariant), Alignment.Center) {
     Text(name, Modifier.padding(6.dp).clearAndSetSemantics { }, style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    Api.image(path, kind)?.let { AsyncImage(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
+    Api.image(path, kind)?.let { Shown(it, null, ContentScale.Crop) }
+}
+
+/** A picture that is asked for again, while it is on the page, until it comes. */
+@Composable
+fun Shown(url: String, name: String?, scale: ContentScale) {
+    var tries by remember(url) { mutableIntStateOf(0) }; var failed by remember(url) { mutableStateOf(false) }
+    if (failed) LaunchedEffect(url, tries) { delay(listOf(800L, 2500, 6000, 15000, 30000, 60000)[minOf(tries, 5)]); failed = false; tries++ }
+    key(url, tries) { AsyncImage(url, name, Modifier.fillMaxSize(), contentScale = scale, onError = { failed = true }) }
 }
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -113,29 +121,29 @@ class PosterCells(val size: Dp) : GridCells {
 }
 
 @Composable
-fun PosterGrid(cards: List<Card>, top: @Composable () -> Unit = {}, state: LazyGridState = rememberLazyGridState(), end: () -> Unit = {}) = LazyVerticalGrid(PosterCells(posterSize()), Modifier.fillMaxSize(), state, contentPadding = PaddingValues(12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-    item(span = { GridItemSpan(maxLineSpan) }) { top() }
-    itemsIndexed(cards, key = { i, c -> "$i${c.key}" }) { i, c -> if (i == cards.lastIndex) LaunchedEffect(cards.size) { end() }; Poster(c) }
-}
-
-@Composable
 fun SearchPage() {
-    var text by rememberSaveable { mutableStateOf("") }; var cards by remember { mutableStateOf<List<Card>?>(null) }
+    var text by rememberSaveable { mutableStateOf("") }; val whole = remember { Whole.of<Card>("search") }; val grid = rememberLazyGridState()
     // Read as plain words instead, until the words change.
-    var plain by rememberSaveable { mutableStateOf("") }
+    var plain by rememberSaveable { mutableStateOf("") }; var looked by rememberSaveable { mutableStateOf("") }
     LaunchedEffect(Door.words) { if (Door.words.isNotEmpty()) { text = Door.words; plain = ""; Door.words = "" } }
     // Asked again when the words change, and when what is found may have changed (Live.kt): then quietly, the words staying as they are.
-    LaunchedEffect(text, plain, Live.lists, Api.changes) { if (plain.isNotEmpty()) return@LaunchedEffect; if (text.isBlank()) cards = null else { delay(250); Api.loading.incrementAndGet(); try { Api.attempt { cards = Api.get("search", "q" to text.trim()).cards("cards") } } finally { Api.loading.decrementAndGet() } } }
-    PosterGrid(cards ?: listOf(), {
+    LaunchedEffect(text, plain, Live.lists, Api.changes) {
+        if (plain.isNotEmpty()) return@LaunchedEffect
+        val q = text.trim(); if (q.isEmpty()) { looked = ""; whole.start = null; whole.set(listOf()); return@LaunchedEffect }
+        delay(250); whole.ask("search", mapOf("q" to q), JSONObject::card); whole.keepLoading()
+        if (looked != q) { looked = q; grid.scrollToItem(0) }
+    }
+    WholePosters(whole, grid) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             OutlinedTextField(text, { text = it; plain = "" }, Modifier.widthIn(max = 560.dp).fillMaxWidth(), label = { Text("Titles, people, music, books") }, singleLine = true)
-            if (plain.isNotEmpty()) PlainWords(plain) { cards = it }
+            if (plain.isNotEmpty()) PlainWords(plain, whole)
             else {
-                if (cards?.isEmpty() == true) Dim("Nothing in your library matches. Try part of the title, or an actor’s name, or read it as plain words, like “90s comedies under 2 hours”.")
-                if (text.isNotBlank()) OutlinedButton({ plain = text.trim() }, Modifier.focusRing()) { Text("Read it as plain words") }
+                if (looked.isNotEmpty() && whole.total == 0) Dim("Nothing in your library matches. Try part of the title, or an actor’s name, or read it as plain words, like “90s comedies under 2 hours”.")
+                if (text.isNotBlank()) OutlinedButton({ plain = text.trim(); looked = "" }, Modifier.focusRing()) { Text("Read it as plain words") }
+                if (looked.isNotEmpty() && whole.total > 0) Dim(count(whole.total, "title"))
             }
         }
-    })
+    }
 }
 
 fun smart(type: String) = obj("type" to type, "match" to "all", "rules" to JSONArray(), "sort" to "title", "desc" to false, "limit" to 0)
@@ -146,61 +154,46 @@ fun ready(r: JSONObject): Boolean = if (r.has("rules") && !r.isNull("rules")) r.
 fun LibraryPage(lib: JSONObject) {
     val id = lib.s("id"); val kind = lib.s("kind"); val nav = LocalNav.current; val wide = LocalWide.current
     var s by remember { mutableStateOf(smart(lib.s("type")).apply { Api.settings.optJSONObject("library")?.optJSONObject(id)?.let { o -> o.keys().forEach { k -> if (!o.isNull(k) && o.s(k).isNotEmpty()) put(k, o.get(k)) } } }) }
-    // start: where in the whole list the first title loaded is. The strip jumps by moving it.
-    var start by rememberSaveable { mutableIntStateOf(0) }; var jumps by remember { mutableIntStateOf(0) }; var marks by remember { mutableStateOf(listOf<Mark>()) }; var big by remember { mutableStateOf<String?>(null) }; val grid = rememberLazyGridState()
-    var cards by remember { mutableStateOf(listOf<Card>()) }; var total by remember { mutableIntStateOf(-1) }; var asked by remember { mutableIntStateOf(0) }
+    val whole = remember { Whole.of<Card>("items|$id") }; var marks by remember { mutableStateOf(listOf<Mark>()) }; var big by remember { mutableStateOf<String?>(null) }; val grid = rememberLazyGridState(); val scope = rememberCoroutineScope()
     var open by remember { mutableStateOf(wide && !Tv.on && Api.settings.optBoolean("filters", true)) }
     var manage by remember { mutableStateOf(false) }
     if (manage) ManageLibrary(id, lib.s("title")) { manage = false }
-    fun set(n: JSONObject) { s = n; start = 0; Api.keep("library", (Api.settings.optJSONObject("library") ?: JSONObject()).copy().put(id, n)) }
-    fun query(at: Int, type: String = s.s("type"), sort: String = s.s("sort")): Array<Pair<String, String>> {
+    fun set(n: JSONObject) { s = n; scope.launch { grid.scrollToItem(0) }; Api.keep("library", (Api.settings.optJSONObject("library") ?: JSONObject()).copy().put(id, n)) }
+    fun query(type: String = s.s("type"), sort: String = s.s("sort")): Map<String, String> {
         val r = if (type == s.s("type")) s.list("rules").filter(::ready) else listOf()
-        return arrayOf("section" to id, "type" to type, "sort" to sort, "desc" to if (s.optBoolean("desc")) "1" else "", "then" to s.s("then"), "thenDesc" to if (s.optBoolean("thenDesc")) "1" else "", "offset" to "$at", "rules" to if (r.isEmpty()) "" else obj("match" to s.s("match"), "rules" to JSONArray(r)).toString())
+        return mapOf("section" to id, "type" to type, "sort" to sort, "desc" to if (s.optBoolean("desc")) "1" else "", "then" to s.s("then"), "thenDesc" to if (s.optBoolean("thenDesc")) "1" else "", "rules" to if (r.isEmpty()) "" else obj("match" to s.s("match"), "rules" to JSONArray(r)).toString())
     }
-    val fetch: suspend (Int) -> Unit = { at ->
-        val my = asked; val fresh = at == start
-        Api.loading.incrementAndGet()
-        try { Api.attempt {
-            val d = Api.get("items", *query(at), "marks" to if (fresh) "1" else "")
-            if (my == asked && (fresh || at == start + cards.size)) { cards = if (fresh) d.cards("cards") else cards + d.cards("cards"); total = d.optInt("total"); if (fresh) marks = d.marks() }
-        } } finally { Api.loading.decrementAndGet() }
+    LaunchedEffect(s.toString(), Api.changes) {
+        delay(200); whole.ask("items", query() + ("marks" to "1"), JSONObject::card) { marks = it.marks() }
+        whole.keepLoading()
     }
-    // The hundred titles before the first one loaded; the list stays where it was.
-    suspend fun earlier() {
-        val my = asked; val at = maxOf(0, start - 100)
-        Api.attempt {
-            val d = Api.get("items", *query(at)).cards("cards")
-            if (my == asked) { val new = d.take(start - at); cards = new + cards; start = at; grid.scrollToItem(new.size + 1) }
-        }
-    }
-    var jumped by remember { mutableIntStateOf(0) }
-    LaunchedEffect(s.toString(), jumps, Api.changes) { if (jumps == jumped) delay(200); asked++; fetch(start); if (jumps != jumped) { jumped = jumps; if (cards.isNotEmpty()) grid.scrollToItem(if (start == 0) 0 else 1) } }
     // New titles here, its scan ended, something was watched, or it is simply time (Live.kt). A long list isn't pulled
     // from under a reader who is far down it: it is asked for when they are back near the top.
     val news = Live.library(id); var heard by remember { mutableIntStateOf(news) }
     val nearTop by remember { derivedStateOf { grid.firstVisibleItemIndex < 24 } }
-    LaunchedEffect(news, nearTop) { if (news != heard && nearTop) { heard = news; asked++; fetch(start) } }
-    val scope = rememberCoroutineScope(); val on = s.list("rules").count(::ready)
+    LaunchedEffect(news, nearTop) { if (news != heard && nearTop) { heard = news; try { whole.load() } catch (e: java.io.IOException) { } } }
+    val on = s.list("rules").count(::ready)
     Row(Modifier.fillMaxSize()) {
         Box(Modifier.weight(1f)) {
-            PosterGrid(cards, {
+            WholePosters(whole, grid, s.s("type") in listOf("artist", "album", "track")) {
                 Column {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), itemVerticalAlignment = Alignment.CenterVertically) {
                         val kinds = when (kind) { "artist" -> listOf("artist" to "Artists", "album" to "Albums", "track" to "Tracks"); "audiobook" -> listOf("artist" to "Authors", "album" to "Books", "track" to "Parts"); "show" -> listOf("show" to "Shows", "episode" to "Episodes"); else -> listOf("movie" to "Movies") } + ("folders" to "Folders")
                         Choice("Show", kinds, s.s("type"), show = true) { if (it == "folders") nav.open(FolderPage(id, "", lib.s("title"))) else set(s.copy().put("type", it)) }
                         OutlinedButton({ open = !open; if (wide && !Tv.on) Api.keep("filters", open) }, Modifier.focusRing()) { Text((if (open) "Hide filters" else "Filters") + if (on > 0) " ($on on)" else "") }
                         SortChoices(s, ::set)
-                        if (kind != "audiobook") OutlinedButton({ Api.run { nav.all(Api.get("items", *query(0, when (kind) { "show" -> "episode"; "artist" -> "track"; else -> s.s("type") }, "random")).cards("cards")) } }, Modifier.focusRing()) { Text("Shuffle") }
+                        if (kind != "audiobook") OutlinedButton({ Api.run { nav.all(Api.get("items", *query(when (kind) { "show" -> "episode"; "artist" -> "track"; else -> s.s("type") }, "random").toList().toTypedArray()).cards("cards")) } }, Modifier.focusRing()) { Text("Shuffle") }
                         if (Api.me?.optBoolean("owner") == true && id.all(Char::isDigit)) OutlinedButton({ manage = true }, Modifier.focusRing()) { Text("Manage library") }
                     }
                     if (open && !wide) FilterPanel(s, lib, ::set)
-                    Row(verticalAlignment = Alignment.CenterVertically) { if (total >= 0) Dim(count(total, "title"), Modifier.padding(6.dp)); if (start > 0) TextButton({ scope.launch { earlier() } }, Modifier.focusRing()) { Text("Show earlier titles") } }
+                    if (whole.total >= 0) Dim(count(whole.total, "title"), Modifier.padding(6.dp))
                 }
-            }, grid) { if (start + cards.size < total) scope.launch { fetch(start + cards.size) } }
+            }
             BigMark(big)
         }
-        val seen by remember { derivedStateOf { maxOf(0, grid.firstVisibleItemIndex - 1) } }
-        if (marks.size > 1) MarkStrip(marks, start + seen, { big = it }) { m -> start = m.at; jumps++ }
+        // The strip follows the last title of the first line, so a letter jumped to is the one that stands out.
+        val seen by remember { derivedStateOf { val l = grid.layoutInfo.visibleItemsInfo.filter { it.index > 0 }; val y = l.firstOrNull { it.offset.y + it.size.height / 2 >= 0 }?.offset?.y; maxOf(0, (l.lastOrNull { it.offset.y == y }?.index ?: 1) - 1) } }
+        if (marks.size > 1) MarkStrip(marks, seen, { big = it }) { m -> scope.launch { grid.scrollToItem(if (m.at == 0) 0 else m.at + 1) } }
         if (open && wide) { VerticalDivider(); Box(Modifier.width(280.dp).fillMaxHeight().verticalScroll(rememberScrollState()).padding(14.dp)) { FilterPanel(s, lib, ::set) } }
     }
 }
@@ -289,7 +282,11 @@ fun day(s: Long): String = SimpleDateFormat("EEEE, MMMM d", Locale.getDefault())
 
 
 @Composable
-fun PhotosPage(q: Pair<String, String>) = Loading(q, { Api.getAll("photos", q).objects() }) { l -> PhotoGrid(l) { if (l.isEmpty()) Dim("This album is empty.") } }
+fun PhotosPage(q: Pair<String, String>) {
+    val whole = remember(q) { Whole.of<JSONObject>("photos|$q") }
+    LaunchedEffect(q, Api.changes) { whole.ask("photos", mapOf(q), { it }); whole.keepLoading() }
+    PhotoGrid(whole) { if (whole.total == 0) Dim("This album is empty.") }
+}
 
 @Composable
 fun ArrPage() {

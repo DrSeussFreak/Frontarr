@@ -5,6 +5,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -147,15 +148,22 @@ private val shows = listOf("queue" to "Queue", "calendar" to "Calendar", "missin
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ArrListsPage() {
-    var what by rememberSaveable { mutableStateOf("queue") }; var app by rememberSaveable { mutableStateOf("") }; var page by rememberSaveable { mutableIntStateOf(1) }; var beat by remember { mutableIntStateOf(0) }
+    var what by rememberSaveable { mutableStateOf("queue") }; var app by rememberSaveable { mutableStateOf("") }; var beat by remember { mutableIntStateOf(0) }
     var ask by remember { mutableStateOf<Ask?>(null) }; var removing by remember { mutableStateOf<JSONObject?>(null) }; val nav = LocalNav.current
     LaunchedEffect(what) { while (what == "queue") { delay(20_000); if (removing == null) beat++ } }
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
-        Row(Modifier.horizontalScroll(rememberScrollState()).padding(top = 12.dp), Arrangement.spacedBy(8.dp)) { shows.forEach { (k, t) -> Act(t, k == what) { what = k; page = 1 } } }
-        Loading("$what/$app/$page/$beat", { Api.get("arr/list/$what", "app" to app, "page" to "$page") }) { d ->
-            val apps = d.list("apps"); val rows = d.list("items")
-            LazyColumn(contentPadding = PaddingValues(vertical = 12.dp)) {
-                if (apps.size > 1) item { Choice("Which app", listOf("" to "All together") + apps.map { it.s("name") to it.s("title") }, app, show = true) { app = it; page = 1 } }
+        Row(Modifier.horizontalScroll(rememberScrollState()).padding(top = 12.dp), Arrangement.spacedBy(8.dp)) { shows.forEach { (k, t) -> Act(t, k == what) { what = k } } }
+        Loading("$what/$app/$beat", { Api.get("arr/list/$what", "app" to app, "page" to "1") }) { d ->
+            // Missing and history come in pages of 50; the next ones load as the end comes near, again until they come.
+            val apps = d.list("apps"); val paged = what == "missing" || what == "history"
+            var rows by remember(d) { mutableStateOf(d.list("items")) }; var ended by remember(d) { mutableStateOf(!paged || rows.size < 50) }; val state = rememberLazyListState()
+            val close by remember(d) { derivedStateOf { !ended && (state.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0) >= rows.size - 15 } }
+            LaunchedEffect(d, close, rows.size) {
+                var i = 0
+                while (close && !ended) try { val l = Api.get("arr/list/$what", "app" to app, "page" to "${1 + (rows.size + 49) / 50}").list("items"); ended = l.size < 50; rows = rows + l; break } catch (e: java.io.IOException) { delay(Whole.waits[minOf(i++, 5)]) }
+            }
+            LazyColumn(state = state, contentPadding = PaddingValues(vertical = 12.dp)) {
+                if (apps.size > 1) item { Choice("Which app", listOf("" to "All together") + apps.map { it.s("name") to it.s("title") }, app, show = true) { app = it } }
                 items(d.strings("problems")) { Text(it, color = MaterialTheme.colorScheme.error) }
                 if (rows.isEmpty()) item { Text(mapOf("queue" to "Nothing is downloading.", "calendar" to "Nothing is due in the next 30 days.", "missing" to "Nothing monitored is missing.")[what] ?: "Nothing has happened yet.", Modifier.padding(vertical = 20.dp)) }
                 items(rows) { r ->
@@ -176,7 +184,7 @@ fun ArrListsPage() {
                         HorizontalDivider(Modifier.padding(top = 6.dp))
                     }
                 }
-                if (what == "missing" || what == "history") item { Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) { if (page > 1) Act("Newer") { page-- }; if (rows.size >= 50) Act("Older") { page++ }; Dim("${d.optInt("total")} in all") } }
+                if (paged) item { if (ended) Dim("${d.optInt("total")} in all") else LinearProgressIndicator(Modifier.fillMaxWidth()) }
             }
         }
     }

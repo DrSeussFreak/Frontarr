@@ -23,8 +23,8 @@ Every title of all lists in one group, to play in a row. No title twice, 5000 at
 ### `GET /api/list/{id}`
 One list.
 - **Who:** signed in
-- **Query / body:** none
-- **Answer:** `list` (`id`, `name`, `kind`, `source`, `note`, `edited`, `rules`, `plex`), `total`, `cards` (up to 5000), `missing` (`title`, `year`: on the list but not in the library), `home` (is it on Home). Smart lists add `out` (titles left out by hand) and `counts` (`shown`, `watched`, `out`), and `mirror` (`on`, `made`, `at`, `gone`, `note`) when there is a copy on Plex. Usually also `next` (what Play starts), `place`, `end`, `again`, and `queue` when the list holds whole shows or seasons.
+- **Query / body:** `whole=1` for a list of any length, a part at a time (see [API: Browsing and titles](API-Browsing-and-Titles.md))
+- **Answer:** `list` (`id`, `name`, `kind`, `source`, `note`, `edited`, `rules`, `plex`), `total`, `cards` (up to 5000), `missing` (`title`, `year`: on the list but not in the library), `home` (is it on Home). Smart lists add `out` (titles left out by hand) and `counts` (`shown`, `watched`, `out`), and `mirror` (`on`, `made`, `at`, `gone`, `note`) when there is a copy on Plex. Usually also `next` (what Play starts), `place`, `end`, `again`, and `queue` when the list holds whole shows or seasons. With `whole=1`, `cards` is the first 100, `view` names the list, `plays` says if there is anything to play instead of sending `queue`, and `at` is the title at your place.
 - **Errors:** 404, "That list doesn't exist."
 
 ## Making and changing

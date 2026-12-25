@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
 	"slices"
 	"strconv"
 	"strings"
@@ -202,7 +203,12 @@ func (a *app) homeSources(c *call) ([]rowSrc, error) {
 		}
 		return fixed(up)(l, o)
 	})
+	hid := slices.Collect(maps.Keys(a.hiddenFor(c.u)))
 	byAdded := func(where string, args ...any) func(int, int) ([]card, int, error) {
+		if len(hid) > 0 { // not counted either
+			b, _ := json.Marshal(hid)
+			where, args = where+` AND i.section NOT IN (SELECT value FROM json_each(?))`, append(args, string(b))
+		}
 		return func(l, o int) ([]card, int, error) {
 			var n int
 			if err := a.st.db.QueryRow(`SELECT count(*) FROM items i WHERE `+where, args...).Scan(&n); err != nil {
@@ -233,6 +239,9 @@ func (a *app) homeSources(c *call) ([]rowSrc, error) {
 	}
 	for _, l := range ls {
 		add(l.Name, "#/list/"+strconv.FormatInt(l.ID, 10), func(lim, o int) ([]card, int, error) {
+			if len(a.hiddenFor(c.u)) > 0 {
+				return a.shownPart(c.u, l, lim, o)
+			}
 			cs, n, err := a.st.listCards(c.u.ID, l, o+lim)
 			if err != nil {
 				return nil, 0, err

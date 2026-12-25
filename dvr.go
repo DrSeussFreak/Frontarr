@@ -643,7 +643,7 @@ func (a *app) recentlyRecorded(ctx context.Context, titles []string) []map[strin
 	b, _ := json.Marshal(titles)
 	rows, err := a.st.db.QueryContext(ctx, `SELECT key,type,ifnull(title,''),ifnull(show_title,''),ifnull(season,0),ifnull(episode,0),ifnull(added_at,0),ifnull(thumb,'') FROM items
 		WHERE type IN ('episode','movie') AND added_at>?1 AND (CASE type WHEN 'episode' THEN show_title ELSE title END) COLLATE NOCASE IN (SELECT value FROM json_each(?2))
-		ORDER BY added_at DESC LIMIT 60`, time.Now().Unix()-30*86400, string(b))
+		ORDER BY added_at DESC LIMIT 5000`, time.Now().Unix()-30*86400, string(b))
 	if err != nil {
 		return out
 	}
