@@ -10,7 +10,7 @@ The common rules are on [HTTP API](HTTP-API.md). Cards are described on [API: Br
 All your lists, each with up to 4 cards, grouped as Music, TV, Movies, Audiobooks, Photos, Mixed, Empty.
 - **Who:** signed in
 - **Query / body:** none
-- **Answer:** a list of `id`, `name`, `kind`, `source`, `note`, `edited`, `rules` (smart lists), `count`, `group`, `cards`. The answer is kept ready; after 30 seconds it is worked out again in the background.
+- **Answer:** a list of `id`, `name`, `kind`, `source`, `note`, `edited`, `rules` (smart lists), `count`, `group`, `cards`. The answer is kept ready; a list that changed is worked out again at once, and after 30 seconds all of it is, in the background.
 - **Errors:** none of its own
 
 ### `GET /api/lists/play`

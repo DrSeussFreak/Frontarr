@@ -169,8 +169,10 @@ func TestWatchlistInSmallPages(t *testing.T) {
 		a.st.db.QueryRow(copyCounts["watchlist"], u.ID).Scan(&n)
 		return n
 	}
+	// BackTrackarr's own watchlist, older and empty, is not the one counted.
+	a.st.db.Exec(`UPDATE lists SET source='backtrackarr',source_key='5' WHERE user_id=? AND kind='watchlist'`, u.ID)
 	for _, most = range []int{10, 20, 50, 200} {
-		a.st.db.Exec(`DELETE FROM list_items WHERE list_id=(SELECT id FROM lists WHERE user_id=? AND kind='watchlist')`, u.ID)
+		a.st.db.Exec(`DELETE FROM list_items WHERE list_id=(SELECT id FROM lists WHERE user_id=? AND source='watchlist')`, u.ID)
 		sent = 0
 		if err := a.copier.copy(context.Background(), u, false); err != nil || count() != 60 {
 			t.Errorf("Plex gives %d at once: %d of 60 copied, %v", most, count(), err)

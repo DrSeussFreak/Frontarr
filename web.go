@@ -973,39 +973,48 @@ func (s *store) listCards(userID int64, l *list, max int) ([]card, int, error) {
 }
 
 func (a *app) lists(c *call) (any, error) {
-	return a.keptListsPage(c.u, wantsFresh(c.r), func() (any, error) { return a.listsPage(c.u) })
+	return a.keptListsPage(c.u, wantsFresh(c.r))
 }
 
-func (a *app) listsPage(u *user) (any, error) {
+// listsPage works out the lists page. A list in kept that hasn't changed since
+// is taken from there.
+func (a *app) listsPage(u *user, kept map[int64]madeList) ([]listEntry, map[int64]madeList, error) {
+	changed, err := a.st.listsChanged() // before reading them, so a change made meanwhile isn't missed
+	if err != nil {
+		return nil, nil, err
+	}
 	ls, err := a.st.userLists(u.ID, "1")
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	type entry struct {
-		*list
-		Count int    `json:"count"`
-		Group string `json:"group"`
-		Cards []card `json:"cards"`
-	}
-	out, hides := []entry{}, len(a.hiddenFor(u)) > 0
+	out, made, hides := []listEntry{}, map[int64]madeList{}, len(a.hiddenFor(u)) > 0
 	for _, l := range ls {
+		if m, ok := kept[l.ID]; ok && m.n == changed[l.ID] {
+			var sm smart
+			if len(l.Rules) == 0 || json.Unmarshal(l.Rules, &sm) == nil && !asksLists(sm.Rules) {
+				l.Plex = ""
+				m.list = l
+				out, made[l.ID] = append(out, m.listEntry), m
+				continue
+			}
+		}
 		cs, n, err := a.st.listCards(u.ID, l, 4)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		if hides { // the count and the pictures say nothing about hidden libraries
 			if cs, n, err = a.shownPart(u, l, 4, 0); err != nil {
-				return nil, err
+				return nil, nil, err
 			}
 		}
-		g := a.listGroup(u, l)
+		e := listEntry{l, n, a.listGroup(u, l), cs}
 		l.Plex = ""
-		out = append(out, entry{l, n, g, cs})
+		out, made[l.ID] = append(out, e), madeList{changed[l.ID], e}
 	}
-	slices.SortStableFunc(out, func(x, y entry) int {
+	slices.SortStableFunc(out, func(x, y listEntry) int {
 		return slices.Index(listGroups, x.Group) - slices.Index(listGroups, y.Group)
 	})
-	return out, nil
+	return out, made, nil
 }
 
 // The sections lists are shown in, in this order.
@@ -1292,7 +1301,7 @@ var copyCounts = map[string]string{
 	"smart":       `SELECT count(*) FROM lists WHERE user_id=? AND source IN('plex','collection') AND rules<>'' AND hidden=0`,
 	"smartLive":   `SELECT count(*) FROM lists WHERE user_id=? AND source IN('plex','collection') AND rules='' AND plex<>'' AND hidden=0`,
 	"collections": `SELECT count(*) FROM lists WHERE user_id=? AND kind='collection' AND hidden=0`,
-	"watchlist":   `SELECT count(*) FROM list_items WHERE list_id=(SELECT id FROM lists WHERE user_id=? AND kind='watchlist')`,
+	"watchlist":   `SELECT count(*) FROM list_items WHERE list_id=(SELECT id FROM lists WHERE user_id=? AND source='watchlist')`, // not BackTrackarr's
 	"full":        `SELECT count(*) FROM items i INDEXED BY items_full JOIN state s ON s.key=i.key WHERE s.user_id=? AND i.detail_at>0`,
 }
 
