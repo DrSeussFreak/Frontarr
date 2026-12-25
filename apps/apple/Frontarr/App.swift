@@ -168,6 +168,7 @@ struct RootView: View {
                     List(selection: Binding(get: { place }, set: { if let v = $0 { if place != v { path = NavigationPath() }; place = v } })) {
                         ForEach(lay.top.compactMap { by[$0] }) { sideRow($0) }
                         ForEach(lay.groups) { g in
+                          if g.single { Section { ForEach(g.items.compactMap { by[$0] }) { sideRow($0) } } } else {
                             Section(isExpanded: Binding(get: { !g.shut }, set: { open in if open == g.shut { model.fold(g.id) } })) {
                                 ForEach(g.items.compactMap { by[$0] }) { sideRow($0) }
                             } header: {
@@ -175,6 +176,7 @@ struct RootView: View {
                                 if sideNarrow { Divider().help(g.title).accessibilityLabel(Text(LocalizedStringKey(g.title))) }
                                 else { Text(LocalizedStringKey(g.title)).foregroundStyle(g.shut && g.items.contains(place ?? "") ? AnyShapeStyle(model.accent) : AnyShapeStyle(.secondary)) }
                             }
+                          }
                         }
                         Section {
                             Button { editingSide = true } label: { Label(sideNarrow ? "" : "Edit menu", systemImage: "slider.horizontal.3") }.buttonStyle(.plain).selectionDisabled().help("Move, hide and rename what’s in the menu").accessibilityLabel("Edit menu")

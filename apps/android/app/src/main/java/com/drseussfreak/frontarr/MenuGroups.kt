@@ -7,11 +7,11 @@ package com.drseussfreak.frontarr
  * change all three together.
  */
 object MenuGroups {
-    val GROUPS = listOf("library" to "Library", "lists" to "Lists", "discover" to "Discover", "yours" to "Yours", "manage" to "Manage")
+    val GROUPS = listOf("movies" to "Movies", "tv" to "TV", "live" to "Live TV", "books" to "Books", "music" to "Music", "photos" to "Photos", "other" to "Other libraries", "lists" to "Playlists", "discover" to "Discover", "yours" to "Yours", "manage" to "Manage")
     /** Every entry any Frontarr app has, in the order its group shows it. The libraries themselves come first in
      *  Library, pinned lists last in Lists. BackTrackarr's three pages have one id on the web and another in the apps. */
     val IN = linkedMapOf(
-        "library" to listOf("live", "dvr"),
+        "live" to listOf("live", "dvr"),
         "lists" to listOf("watchlist", "fixed", "smart", "collection"),
         "discover" to listOf("foryou", "explore", "requests", "add"),
         "yours" to listOf("notices", "bthistory", "bt/history", "btcalendar", "bt/calendar", "year", "btyear", "bt/year", "reports", "downloads", "together", "remote"),
@@ -24,8 +24,11 @@ object MenuGroups {
     private val rankOf = IN.values.flatMap { l -> l.mapIndexed { i, id -> id to 10 + i } }.toMap()
 
     /** An entry as the menu's rules see it: pin is a list somebody pinned, kind a group or divider made by hand. */
-    data class Entry(val id: String, val pin: Boolean = false, val kind: String = "")
-    data class Group(val id: String, val title: String, val items: List<String>, val shut: Boolean)
+    data class Entry(val id: String, val pin: Boolean = false, val kind: String = "", val media: String = "")
+    /** A library goes by its kind (media): films, shows, music, audiobooks, photos. Audiobookshelf's are books. */
+    private val MEDIA = mapOf("movie" to "movies", "show" to "tv", "artist" to "music", "audiobook" to "books", "photo" to "photos")
+    /** single: one entry only, shown as that entry with no heading over it, and never folded. */
+    data class Group(val id: String, val title: String, val items: List<String>, val shut: Boolean, val single: Boolean = items.size == 1)
     /** all: every entry this person may have, hidden ones too, in menu order, each with its group. */
     data class Layout(val all: List<Pair<String, String>>, val top: List<String>, val groups: List<Group>, val bottom: List<String>, val hidden: List<String>)
 
@@ -36,7 +39,8 @@ object MenuGroups {
         e.id == "settings" -> "bottom"
         e.id in named -> named.getValue(e.id)
         e.pin -> "lists"
-        e.id.startsWith("lib") || e.id.startsWith("abs") -> "library"
+        e.id.startsWith("abs") -> "books"
+        e.id.startsWith("lib") -> MEDIA[e.media] ?: "other"
         else -> "yours"
     }
     private fun rank(id: String) = rankOf[id] ?: when { id == "home" -> 0; id == "search" -> 1; id.startsWith("lib") -> 2; id.startsWith("abs") -> 3; else -> 99 }
@@ -50,7 +54,7 @@ object MenuGroups {
             .sortedWith(compareBy({ where(it.second) }, { at(it.first) }, { rank(it.first) }, { it.third }))
         fun off(t: Triple<String, String, Int>) = t.second != "bottom" && t.first in hidden
         fun of(g: String) = all.filter { it.second == g && !off(it) }.map { it.first }
-        return Layout(all.map { it.first to it.second }, of("top"), GROUPS.map { (id, title) -> Group(id, title, of(id), id in shut) }.filter { it.items.isNotEmpty() }, of("bottom"), all.filter(::off).map { it.first })
+        return Layout(all.map { it.first to it.second }, of("top"), GROUPS.map { (id, title) -> of(id).let { Group(id, title, it, it.size > 1 && id in shut) } }.filter { it.items.isNotEmpty() }, of("bottom"), all.filter(::off).map { it.first })
     }
 
     /** The order to save after an entry is put before or after another one of its own group; null when they aren't in the same group. */

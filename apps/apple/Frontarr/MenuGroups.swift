@@ -5,11 +5,11 @@ import Foundation
 /// server (apps/mac/check-menu.sh tries it). The web and Android hold the same table (web/menu.js,
 /// MenuGroups.kt): change all three together.
 enum MenuGroups {
-    static let groups: [(id: String, title: String)] = [("library", "Library"), ("lists", "Lists"), ("discover", "Discover"), ("yours", "Yours"), ("manage", "Manage")]
+    static let groups: [(id: String, title: String)] = [("movies", "Movies"), ("tv", "TV"), ("live", "Live TV"), ("books", "Books"), ("music", "Music"), ("photos", "Photos"), ("other", "Other libraries"), ("lists", "Playlists"), ("discover", "Discover"), ("yours", "Yours"), ("manage", "Manage")]
     /// Every entry any Frontarr app has, in the order its group shows it. The libraries themselves come first in
     /// Library, pinned lists last in Lists. BackTrackarr's three pages have one id on the web and another in the apps.
     static let inGroup: [String: [String]] = [
-        "library": ["live", "dvr"],
+        "live": ["live", "dvr"],
         "lists": ["watchlist", "fixed", "smart", "collection"],
         "discover": ["foryou", "explore", "requests", "add"],
         "yours": ["notices", "bthistory", "bt/history", "btcalendar", "bt/calendar", "year", "btyear", "bt/year", "reports", "downloads", "together", "remote"],
@@ -22,8 +22,11 @@ enum MenuGroups {
     private static let rankOf: [String: Int] = { var d = [String: Int](); for (_, l) in inGroup { for (i, id) in l.enumerated() { d[id] = 10 + i } }; return d }()
 
     /// An entry as the menu's rules see it: pin is a list somebody pinned, kind a group or divider made by hand.
-    struct Entry { var id: String; var pin = false; var kind = "" }
-    struct Group: Identifiable { let id, title: String; let items: [String]; let shut: Bool }
+    struct Entry { var id: String; var pin = false; var kind = ""; var media = "" }
+    /// A library goes by its kind (media): films, shows, music, audiobooks, photos. Audiobookshelf's are books.
+    private static let mediaGroup = ["movie": "movies", "show": "tv", "artist": "music", "audiobook": "books", "photo": "photos"]
+    /// single: one entry only, shown as that entry with no heading over it, and never folded.
+    struct Group: Identifiable { let id, title: String; let items: [String]; let shut: Bool; var single: Bool { items.count == 1 } }
     /// all: every entry this person may have, hidden ones too, in menu order, each with its group.
     struct Layout { let all: [(id: String, group: String)]; let top: [String]; let groups: [Group]; let bottom: [String]; let hidden: [String] }
 
@@ -34,7 +37,8 @@ enum MenuGroups {
         if e.id == "settings" { return "bottom" }
         if let g = named[e.id] { return g }
         if e.pin { return "lists" }
-        if e.id.hasPrefix("lib") || e.id.hasPrefix("abs") { return "library" }
+        if e.id.hasPrefix("abs") { return "books" }
+        if e.id.hasPrefix("lib") { return mediaGroup[e.media] ?? "other" }
         return "yours"
     }
     private static func rank(_ id: String) -> Int { rankOf[id] ?? (id == "home" ? 0 : id == "search" ? 1 : id.hasPrefix("lib") ? 2 : id.hasPrefix("abs") ? 3 : 99) }
@@ -53,7 +57,7 @@ enum MenuGroups {
         let off = Set(hidden)
         func isOff(_ x: (id: String, group: String, n: Int)) -> Bool { x.group != "bottom" && off.contains(x.id) }
         func of(_ g: String) -> [String] { all.filter { $0.group == g && !isOff($0) }.map(\.id) }
-        return Layout(all: all.map { ($0.id, $0.group) }, top: of("top"), groups: groups.map { Group(id: $0.id, title: $0.title, items: of($0.id), shut: shut.contains($0.id)) }.filter { !$0.items.isEmpty }, bottom: of("bottom"), hidden: all.filter(isOff).map(\.id))
+        return Layout(all: all.map { ($0.id, $0.group) }, top: of("top"), groups: groups.map { g in let l = of(g.id); return Group(id: g.id, title: g.title, items: l, shut: l.count > 1 && shut.contains(g.id)) }.filter { !$0.items.isEmpty }, bottom: of("bottom"), hidden: all.filter(isOff).map(\.id))
     }
 
     /// The order to save after an entry is put before or after another one of its own group; nil when they aren't in the same group.

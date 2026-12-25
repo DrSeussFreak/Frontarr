@@ -736,7 +736,7 @@ struct Done: Codable { var id: Int? }
     var side: SideOrder { get { prefs["side"]?.read(SideOrder.self) ?? SideOrder() } set { keep("side", .of(newValue)) } }
     var places: [Place] { let all = allPlaces, off = Set(sideMenu(of: all).hidden); return all.filter { !off.contains($0.id) } }
     /// The menu as it is laid out for this person: top, groups, bottom and what is hidden (MenuGroups).
-    func menuEntries(_ all: [Place]) -> [MenuGroups.Entry] { all.map { MenuGroups.Entry(id: $0.id, pin: $0.list != nil, kind: $0.kind) } }
+    func menuEntries(_ all: [Place]) -> [MenuGroups.Entry] { all.map { MenuGroups.Entry(id: $0.id, pin: $0.list != nil, kind: $0.kind, media: $0.library?.kind ?? "") } }
     func sideMenu(of all: [Place]) -> MenuGroups.Layout { MenuGroups.layout(menuEntries(all), order: side.order ?? [], hidden: side.hidden ?? [], owner: me?.owner == true, shut: menuShut) }
     var sideMenu: MenuGroups.Layout { sideMenu(of: allPlaces) }
     /// Which groups are folded is kept on this Mac, for each person apart.

@@ -1,16 +1,22 @@
-The menu is the list of pages down the side of Frontarr: the sidebar on the web and the Mac, the drawer on a phone. Since Android 0.2.56 and Mac 0.2.22 it is in groups, the same in all three apps.
+The menu is the list of pages down the side of Frontarr: the sidebar on the web and the Mac, the drawer on a phone. Since Android 0.2.57 and Mac 0.2.23 it is in groups by kind of media, the same in all three apps.
 
 ## In plain words
 
-Home and Search are at the top. Under them are five groups, each with a small heading. Click or tap a heading to fold the group away or open it again. Settings is always the last thing in the menu.
+Home and Search are at the top. Under them are groups, one for each kind of thing you have, each with a small heading. Click or tap a heading to fold the group away or open it again. A group with only one thing in it shows just that thing, with no heading. Settings is always the last thing in the menu.
 
 ## The groups
 
 | Group | What is in it |
 |---|---|
 | (no heading) | **Home**, **Search** |
-| **Library** | your Plex libraries, your Audiobookshelf libraries, **Live TV**, **DVR** |
-| **Lists** | **Watchlist**, **Playlists**, **Smart lists**, **Collections**, and any list you pinned |
+| **Movies** | every film library |
+| **TV** | every show library |
+| **Live TV** | **Live TV**, **DVR** |
+| **Books** | audiobook libraries from Plex and from Audiobookshelf, together |
+| **Music** | every music library |
+| **Photos** | every photo library |
+| **Other libraries** | a library of any other kind |
+| **Playlists** | **Watchlist**, **Playlists**, **Smart lists**, **Collections**, and any list you pinned |
 | **Discover** | **For you**, **Explore**, **Requests**, and **Add titles** (owner only) |
 | **Yours** | **Notices**, **History**, **Calendar**, **Your year**, **Year in BackTrackarr**, **Reports**, **Downloads**, **Watch together**, **Remote** |
 | **Manage** (owner only) | **Activity**, **Connections**, **Queue and calendar**, **Checkup**, **Libraries**, **Plex copy**, **Webhooks** |
@@ -42,16 +48,17 @@ A hidden entry can still be opened: **Settings**, then **Menu**, lists what is h
 
 ## Pinned lists
 
-Open a playlist or collection and choose **Pin to menu**. It is added at the end of **Lists**. Remove it with **Unpin from menu** or with ✕ in **Edit menu**. See [Playlists and collections](Playlists-and-Collections.md).
+Open a playlist or collection and choose **Pin to menu**. It is added at the end of **Playlists**. Remove it with **Unpin from menu** or with ✕ in **Edit menu**. See [Playlists and collections](Playlists-and-Collections.md).
 
 ## What changed from the old menu
 
+- For one version (Android 0.2.56, Mac 0.2.22) all libraries, Live TV and DVR were in one group called **Library**, and the lists were under **Lists**. They are now split by kind, and **Lists** is called **Playlists**.
 - The menu used to be one long list in any order you liked. An order saved before is still used, inside each group. Nothing is lost.
 - You could make your own groups and dividers. Those are gone; the fixed groups replace them. What was saved for them stays in your settings but is not shown.
 - The web's settings page was called **Customize**. It is **Settings** now, like in the apps.
 
 ## For developers
 
-The table of groups is in one file per app, each with its own test: `web/menu.js` (`tests/menu_test.js`), `apps/android/.../MenuGroups.kt` (`MenuGroupsTest.kt`) and `apps/apple/Frontarr/MenuGroups.swift` (`apps/mac/check-menu.sh`). Change all three together. The tests check that every entry lands in exactly one group, that an older saved order still shows every entry, and that owner-only entries never show for anyone else. Entry ids never change: the saved order (`side.order` in a person's settings) is a flat list of ids. Folded groups are kept on the device under `menuShut:<person>`.
+The table of groups is in one file per app, each with its own test: `web/menu.js` (`tests/menu_test.js`), `apps/android/.../MenuGroups.kt` (`MenuGroupsTest.kt`) and `apps/apple/Frontarr/MenuGroups.swift` (`apps/mac/check-menu.sh`). Change all three together. The tests check that every entry lands in exactly one group, that an older saved order still shows every entry, and that owner-only entries never show for anyone else. Entry ids never change: the saved order (`side.order` in a person's settings) is a flat list of ids. A library is placed by its kind (movie, show, artist, audiobook, photo); anything from Audiobookshelf goes to Books. Folded groups are kept on the device under `menuShut:<person>`.
 
 Related pages: [Settings](Settings.md), [Home](Home-Screen.md), [Web app](Web-App.md), [Mac app](Mac-App.md), [Android app](Android-App.md).

@@ -476,10 +476,11 @@ fun allPlaces(): List<Place> {
     val names = side.optJSONObject("names") ?: JSONObject(); val by = out.associateBy { it.id }
     return menuLayout(out).all.mapNotNull { by[it.first] }.map { if (names.s(it.id).isEmpty()) it else it.copy(title = names.s(it.id)) }
 }
+fun menuEntry(p: Place) = MenuGroups.Entry(p.id, p.list != null, p.kind, p.library?.let { it.s("kind").ifEmpty { it.s("type") } } ?: "")
 /** The menu as it is laid out for this person: top, groups, bottom and what is hidden (MenuGroups). */
 fun menuLayout(all: List<Place> = allPlaces()): MenuGroups.Layout {
     val side = Api.settings.optJSONObject("side") ?: JSONObject()
-    return MenuGroups.layout(all.map { MenuGroups.Entry(it.id, it.list != null, it.kind) }, side.strings("order"), side.strings("hidden"), Api.me?.optBoolean("owner") == true, menuShut())
+    return MenuGroups.layout(all.map(::menuEntry), side.strings("order"), side.strings("hidden"), Api.me?.optBoolean("owner") == true, menuShut())
 }
 fun places(): List<Place> { val all = allPlaces(); val h = menuLayout(all).hidden; return all.filter { it.id !in h } }
 

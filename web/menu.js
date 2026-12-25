@@ -4,12 +4,14 @@
 // tests/menu_test.js can try it by itself. The Android and Mac apps hold the
 // same table (MenuGroups.kt, MenuGroups.swift): change all three together.
 const MENU = (() => {
-  const GROUPS = [['library', 'Library'], ['lists', 'Lists'], ['discover', 'Discover'], ['yours', 'Yours'], ['manage', 'Manage']];
-  // Every entry any Frontarr app has, in the order its group shows it. The
-  // libraries themselves come first in Library, pinned lists last in Lists.
+  const GROUPS = [['movies', 'Movies'], ['tv', 'TV'], ['live', 'Live TV'], ['books', 'Books'], ['music', 'Music'], ['photos', 'Photos'], ['other', 'Other libraries'], ['lists', 'Playlists'], ['discover', 'Discover'], ['yours', 'Yours'], ['manage', 'Manage']];
+  // A library goes by its kind (media): films, shows, music, audiobooks, photos. Audiobookshelf's are books.
+  const MEDIA = { movie: 'movies', show: 'tv', artist: 'music', audiobook: 'books', photo: 'photos' };
+  // Every entry any Frontarr app has, in the order its group shows it.
+  // Pinned lists come last in Playlists.
   // BackTrackarr's three pages have one id on the web and another in the apps.
   const IN = {
-    library: ['live', 'dvr'],
+    live: ['live', 'dvr'], movies: [], tv: [], books: [], music: [], photos: [], other: [],
     lists: ['watchlist', 'fixed', 'smart', 'collection'],
     discover: ['foryou', 'explore', 'requests', 'add'],
     yours: ['notices', 'bthistory', 'bt/history', 'btcalendar', 'bt/calendar', 'year', 'btyear', 'bt/year', 'reports', 'downloads', 'together', 'remote'],
@@ -31,7 +33,8 @@ const MENU = (() => {
     if (id === 'settings') return 'bottom';
     if (named[id]) return named[id];
     if (x.pin) return 'lists';
-    if (id.startsWith('lib') || id.startsWith('abs')) return 'library';
+    if (id.startsWith('abs')) return 'books';
+    if (id.startsWith('lib')) return MEDIA[x.media] || 'other';
     return 'yours';
   }
   const rank = x => rankOf[x.id] || (x.id === 'home' ? 0 : x.id === 'search' ? 1 : String(x.id).startsWith('lib') ? 2 : String(x.id).startsWith('abs') ? 3 : 99);
@@ -55,7 +58,8 @@ const MENU = (() => {
     const of = g => all.filter(x => x.group === g && !x.off);
     return {
       all, top: of('top'), bottom: of('bottom'), hidden: all.filter(x => x.off),
-      groups: GROUPS.map(([id, title]) => ({ id, title, items: of(id), shut: shut.includes(id) })).filter(g => g.items.length),
+      // A group with one entry is just that entry: no heading over a lone child, and nothing to fold.
+      groups: GROUPS.map(([id, title]) => { const items = of(id), single = items.length === 1; return { id, title, items, single, shut: !single && shut.includes(id) }; }).filter(g => g.items.length),
     };
   }
 
