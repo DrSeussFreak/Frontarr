@@ -9,12 +9,11 @@ import Foundation
 // web/lang, like every other sentence on screen.
 
 enum WhatsNew {
-    static let version = "0.2.30"
+    static let version = "0.2.31"
     static let items = [
-        "Less on each page. Play stays in front with the two or three things you use most beside it; the rest is under More, in the same order on the web, the Mac and Android.",
-        "On a film or show: Mark as watched and Add to a list are now beside Play; the rest is under More.",
-        "On a playlist: Play all, Shuffle and Edit stay out; Start over, Show on Home, Pin to menu, Rename and Delete are under More.",
-        "A few names are now the same in every app, such as “Instant mix”, “Clear filters” and “Save as a smart playlist”.",
+        "A film or show page has Ask for this, under More, when requests are on.",
+        "The DVR page has Open the guide.",
+        "The clean-up reaches the rest of the app: the same words on an empty Home, Lists and Downloads page in every Frontarr app.",
     ]
 
     enum After { case show, quiet, fresh }

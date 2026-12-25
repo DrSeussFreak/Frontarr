@@ -29,7 +29,7 @@ struct ListsView: View {
         Loading(id: kind, remember: "lists") { try await model.get("lists") as [ListInfo] } show: { all in
             let l = all.filter { $0.kind == kind && (find.isEmpty || $0.name.localizedCaseInsensitiveContains(find)) }
             if kind == "watchlist", !all.filter({ $0.kind == kind }).isEmpty { Watchlists(all: all.filter { $0.kind == kind }) }
-            else if l.isEmpty { ContentUnavailableView(find.isEmpty ? "Nothing here yet" : "No list with that name", systemImage: "list.bullet", description: find.isEmpty ? Text("Make one with the plus button.") : nil) }
+            else if l.isEmpty { ContentUnavailableView(find.isEmpty ? "Nothing here yet" : "No list with that name", systemImage: "list.bullet", description: find.isEmpty ? Text("Lists from Plex arrive after your libraries are copied. You can also make one with New.") : nil) }
             let names = all.filter { $0.kind == kind }.reduce(into: [String]()) { n, x in if let g = x.group, !n.contains(g) { n.append(g) } }
             List {
                 if names.count > 1 {

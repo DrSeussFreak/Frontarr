@@ -316,6 +316,8 @@ struct DetailPage: View {
     let d: Detail
     @State private var season: Int?
     @State private var more = More()
+    @State private var asking = false
+    @State private var canAsk = false // requests are on for this person
     @State private var adding = false
     @State private var files = false
     @State private var editing = false
@@ -345,6 +347,8 @@ struct DetailPage: View {
         }
         .task(id: c.key) { if !c.isSound { more = (try? await model.get("more/" + c.key)) ?? More() } }
         .sheet(isPresented: $adding) { AddToList(card: c) }
+        .sheet(isPresented: $asking) { AskFor(title: c.title + ((c.year ?? 0) > 0 ? " (\(c.year!))" : "")) }
+        .task { canAsk = await AskFor.offered(model) }
         .sheet(isPresented: $files) { FilesView(name: c.title, files: d.files ?? []) }
         .sheet(isPresented: $editing) { EditTitle(card: c) }
     }
@@ -382,6 +386,7 @@ struct DetailPage: View {
                 if d.inContinue == true { Button("Remove from Continue", systemImage: "minus.circle") { dropContinue(model, c) } }
                 Menu("My rating", systemImage: "star") { Picker("My rating", selection: Binding(get: { Int((d.myRating ?? 0).rounded()) }, set: rate)) { Text("Not rated").tag(0); ForEach((1...10).reversed(), id: \.self) { Text("\($0) of 10").tag($0) } }.pickerStyle(.inline) }
                 ShareItems(key: c.key, next: next)
+                if canAsk, c.type == "movie" || c.type == "show" { Button("Ask for this", systemImage: "questionmark.bubble") { asking = true } }
                 if let t = d.tracks { Button("Play next", systemImage: "text.insert") { model.sound.add(t, next: true) }; Button("Add to queue", systemImage: "text.append") { model.sound.add(t, next: false) } }
                 if !(d.files ?? []).isEmpty { Button("File details", systemImage: "doc.text.magnifyingglass") { files = true } }
                 if model.me?.owner == true, c.key.allSatisfy(\.isNumber), ["movie", "show", "season", "episode", "artist", "album", "track"].contains(c.type) { Button("Edit…", systemImage: "pencil") { editing = true } }

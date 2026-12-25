@@ -30,7 +30,7 @@ The row is the same on the web, the Mac and Android: the main action first, a fe
 | **Remove from Continue** | More | Takes it off Continue watching |
 | **My rating** | More (Android: in the row) | **Not rated**, or 1 to 10 of 10 |
 | **Share** (Mac: **Copy a link**), **Play on another device** | More | See [Watch together](Watch-Together.md) |
-| **Ask for this** | More (web, Android) | When requests are on |
+| **Ask for this** | More | When requests are on (on the Mac from 0.2.31) |
 | **Play next**, **Add to queue** | More, for music (Mac, Android) | Into the music queue |
 | **File details** | More | What the file holds. It can also **Find subtitles** |
 | **Edit…** | More | Owner only (see [Editing metadata and posters](Editing-Metadata-and-Posters.md)) |

@@ -2,6 +2,13 @@
 "name": "Español",
 "code": "es",
 "strings": {
+"The clean-up reaches the rest of the app: the same words on an empty Home, Lists and Downloads page in every Frontarr app.": "La limpieza llega al resto de la app: las mismas palabras en una página vacía de Inicio, Listas y Descargas en todas las apps de Frontarr.",
+"In a library, the second sort and Manage library are under More on the web too.": "En una biblioteca, el segundo orden y Gestionar biblioteca están en Más también en la web.",
+"A film or show page has Ask for this, under More, when requests are on.": "La página de una película o serie tiene Pedir esto, en Más, cuando las peticiones están activadas.",
+"The DVR page has Open the guide.": "La página de DVR tiene Abrir la guía.",
+"Nothing here yet. Lists from Plex arrive after your libraries are copied. You can also make one with New.": "Aún no hay nada. Las listas de Plex llegan cuando se han copiado tus bibliotecas. También puedes crear una con Nueva.",
+"Lists from Plex arrive after your libraries are copied. You can also make one with New.": "Las listas de Plex llegan cuando se han copiado tus bibliotecas. También puedes crear una con Nueva.",
+"Nothing is downloaded yet. Open a film or an episode and choose Download.": "Aún no hay nada descargado. Abre una película o un episodio y elige Descargar.",
 "Less on each page. Play stays in front with the two or three things you use most beside it; the rest is under More, in the same order on the web, the Mac and Android.": "Menos en cada página. Reproducir queda delante con las dos o tres cosas que más usas al lado; el resto está en Más, en el mismo orden en la web, el Mac y Android.",
 "On a film or show: Play, Download, Mark as watched and Add to a list stay out; Start over, Share, Play on another device and the rest are under More.": "En una película o serie: Reproducir, Descargar, Marcar como visto y Añadir a una lista quedan fuera; Empezar de nuevo, Compartir, Reproducir en otro dispositivo y lo demás están en Más.",
 "On a film or show: Mark as watched and Add to a list are now beside Play; the rest is under More.": "En una película o serie: Marcar como visto y Añadir a una lista están ahora junto a Reproducir; el resto está en Más.",

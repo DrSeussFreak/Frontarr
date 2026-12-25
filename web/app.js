@@ -826,7 +826,7 @@ async function rowPanel(title, apply, hidden) {
 const pages = {
   async home() {
     const d = await api('home');
-    if (!d.rows.length) return [h('h1', {}, 'Nothing here yet'), h('p', {}, 'Frontarr shows its own copy of your Plex library. It fills in while the copy runs.'), h('a', { className: 'btn main-btn', href: '#/copy' }, 'See the copy')];
+    if (!d.rows.length) return [h('h1', {}, 'Nothing here yet'), h('p', {}, 'Frontarr is still copying your library from Plex.'), h('a', { className: 'btn main-btn', href: '#/copy' }, 'See the copy')];
     const hp = prefs().home || {};
     // On the Continue rows, a right-click or long press offers Remove from Continue.
     const keep = c => { const e = card(c); e.addEventListener('contextmenu', ev => { ev.preventDefault(); const m = ask(rowName(c), h('p', { className: 'dim' }, 'It comes back by itself when you play it again.'), h('div', { className: 'bar' }, h('button', { className: 'main-btn', onclick: ev2 => { m.close(); dropContinue(c)(ev2); } }, 'Remove from Continue'), h('a', { className: 'btn', href: '#/title/' + c.key, onclick: () => m.close() }, 'Open'))); }); return e; };
@@ -910,9 +910,12 @@ const pages = {
     const shuffle = tryIt(async () => { const q = query(0); q.set('sort', 'random'); if (s.type === 'show') { q.set('type', 'episode'); q.set('rules', ''); } else if (music) q.set('type', 'track'); playAll((await api('items?' + q)).cards); });
     leave = () => { clearTimeout(timer); clearTimeout(dragTimer); removeEventListener('keydown', onKey); };
     const list = whole({ first: got(await fetch1()), again: async () => got(await fetch1()), tile: card, klass: 'grid', moved: here }), sel = chooser(list);
+    const sorts = sortPick(menu, s, changed); if (!s.then) sorts[2].hidden = sorts[3].hidden = true;
     return [h('h1', {}, sec.title), h('div', { className: 'bar' },
       pickList('Show', [...(music ? [['artist', book ? 'Authors' : 'Artists'], ['album', book ? 'Books' : 'Albums'], ['track', book ? 'Parts' : 'Tracks']] : sec.type === 'movie' ? [['movie', 'Movies']] : [['show', 'Shows'], ['episode', 'Episodes']]), ['folders', 'Folders']], s.type, e => { if (e.target.value === 'folders') { location.hash = '#/folders/' + encodeURIComponent(id); return; } s.type = e.target.value; changed(); }),
-      'Sort', sortPick(menu, s, changed), !book && h('button', { onclick: shuffle }, 'Shuffle'), sel.btn, canManage(sec) && h('a', { className: 'btn', href: '#/manage/' + id }, 'Manage library'), count), h('div', { className: 'lib' }, panel, h('div', { className: 'with-strip' }, h('div', {}, list.el), abc)), big, sel.bar].filter(Boolean);
+      'Sort', sorts, !book && h('button', { onclick: shuffle }, 'Shuffle'), sel.btn,
+      // The rest is under More, as on Android: a second sort, and managing the library (owner).
+      more(!s.then && h('button', { onclick: e => { sorts[2].hidden = sorts[3].hidden = false; e.currentTarget.remove(); (sorts[2].matches('select') ? sorts[2] : sorts[2].querySelector('select'))?.focus(); } }, 'Then sort by…'), canManage(sec) && h('a', { className: 'btn', href: '#/manage/' + id }, 'Manage library')), count), h('div', { className: 'lib' }, panel, h('div', { className: 'with-strip' }, h('div', {}, list.el), abc)), big, sel.bar].filter(Boolean);
   },
   // A library as its folders on disk. The way down is kept in the address:
   // each folder's key and name, so Back and Forward work and links can be shared.
@@ -1088,7 +1091,7 @@ const pages = {
       return [names.length > 1 && tabs, box];
     };
     return [h('div', { className: 'bar' }, h('h1', {}, { smart: 'Smart lists', fixed: 'Playlists', collection: 'Collections', watchlist: 'Watchlist' }[only] || 'Lists'), only !== 'watchlist' && only !== 'smart' && only !== 'collection' && h('a', { className: 'btn main-btn', href: '#/new/fixed' }, 'New playlist'), (!only || only === 'smart') && h('a', { className: 'btn main-btn', href: '#/smart' }, 'New smart playlist'), (!only || only === 'collection') && h('a', { className: 'btn main-btn', href: '#/new/collection' }, 'New collection'), (!only || only === 'collection') && h('a', { className: 'btn', href: '#/smart/collection' }, 'New smart collection')),
-      group('Smart lists', l => l.kind === 'smart', (!only || only === 'smart') && 'A smart list fills itself from rules you choose, like unwatched comedies under 100 minutes.'), group('Watchlist', l => l.kind === 'watchlist'), group('Playlists', l => l.kind === 'fixed'), group('Collections', l => l.kind === 'collection'), only && only !== 'smart' && !ls.length && h('p', { className: 'dim' }, 'Nothing here yet. Lists are copied from Plex after your libraries.')].flat().filter(Boolean);
+      group('Smart lists', l => l.kind === 'smart', (!only || only === 'smart') && 'A smart list fills itself from rules you choose, like unwatched comedies under 100 minutes.'), group('Watchlist', l => l.kind === 'watchlist'), group('Playlists', l => l.kind === 'fixed'), group('Collections', l => l.kind === 'collection'), only && only !== 'smart' && !ls.length && h('p', { className: 'dim' }, 'Nothing here yet. Lists from Plex arrive after your libraries are copied. You can also make one with New.')].flat().filter(Boolean);
   },
   async list(id) {
     const look = () => api('list/' + id + '?whole=1');
@@ -1253,7 +1256,7 @@ const pages = {
     if (which === 'all') return tracked();
     const q = localStorage.downloadQuality || 'original', list = h('div'), note = h('div');
     const draw = () => { const l = savedFiles(); list.replaceChildren(...(l.length ? l.map(x => h('div', { className: 'plan' }, h('span', {}, h('a', { href: '#/title/' + x.key }, x.name), h('small', { className: 'dim', style: 'display:block' }, (x.quality === 'smaller' ? 'Smaller copy' : 'Original') + ' · ' + new Date(x.at).toLocaleString())),
-      h('button', { onclick: tryIt(() => saveFile(x)) }, 'Download again'), h('button', { onclick: () => { localStorage.savedFiles = JSON.stringify(savedFiles().filter(y => y.key !== x.key)); draw(); trackSoon(); } }, 'Forget'))) : [h('p', { className: 'dim' }, 'Nothing downloaded from this browser yet. Open a film or an episode and choose Download.')])); };
+      h('button', { onclick: tryIt(() => saveFile(x)) }, 'Download again'), h('button', { onclick: () => { localStorage.savedFiles = JSON.stringify(savedFiles().filter(y => y.key !== x.key)); draw(); trackSoon(); } }, 'Forget'))) : [h('p', { className: 'dim' }, 'Nothing is downloaded yet. Open a film or an episode and choose Download.')])); };
     draw();
     // What the owner removed, or turned off, shows once the server has answered.
     trackNow().then(() => { draw(); const gone = JSON.parse(localStorage.removedFiles || '[]'); note.replaceChildren(...[

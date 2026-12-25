@@ -66,7 +66,7 @@ fun ListsPage(kind: String) = Loading(kind to Live.lists, { Api.getAll("lists").
         val names = mine.map { it.s("group") }.distinct(); if (section !in names) section = ""
         val l = mine.filter { it.s("name").contains(find, true) && (section.isEmpty() || it.s("group") == section) }
         if (names.size > 1) item { FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { (listOf("") + names).forEach { n -> FilterChip(n == section, { section = n }, { Text((n.ifEmpty { "All" }) + " (" + (if (n.isEmpty()) mine.size else mine.count { it.s("group") == n }) + ")") }, Modifier.focusRing()) } } }
-        if (l.isEmpty()) item { Dim(if (find.isEmpty()) "Nothing here yet. Make one with New." else "No list with that name.") }
+        if (l.isEmpty()) item { Dim(if (find.isEmpty()) "Nothing here yet. Lists from Plex arrive after your libraries are copied. You can also make one with New." else "No list with that name.") }
         l.groupBy { it.s("group") }.forEach { (g, part) ->
         item(key = "head$g") {
             fun go(mix: Boolean) = Api.run { val c = Api.getAll("lists/play", "kind" to kind, "group" to g).objects().map { it.card() }; nav.all(if (mix) c.shuffled() else c) }

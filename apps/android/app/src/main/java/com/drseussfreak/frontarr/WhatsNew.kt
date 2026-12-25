@@ -34,13 +34,10 @@ import androidx.compose.ui.unit.dp
  * web/lang, like every other sentence on screen.
  */
 object WhatsNew {
-    const val VERSION = "0.2.65"
+    const val VERSION = "0.2.66"
     val ITEMS = listOf(
-        "Less on each page. Play stays in front with the two or three things you use most beside it; the rest is under More, in the same order on the web, the Mac and Android.",
-        "On a film or show: Play, Download, Mark as watched and Add to a list stay out; Start over, Share, Play on another device and the rest are under More.",
-        "On a playlist: Play all, Shuffle and Edit stay out; Start over, Show on Home, Pin to menu, Rename and Delete are under More.",
-        "In a library: the second sort and Manage library are under More.",
-        "A few names are now the same in every app, such as “Instant mix”, “Clear filters” and “Save as a smart playlist”.",
+        "The clean-up reaches the rest of the app: the same words on an empty Home, Lists and Downloads page in every Frontarr app.",
+        "In a library, the second sort and Manage library are under More on the web too.",
     )
 
     enum class After { SHOW, QUIET, FRESH }

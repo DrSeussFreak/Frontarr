@@ -251,6 +251,7 @@ struct RecordingsView: View {
                         Text("Recording now" + (on.isEmpty ? "" : " (\(on.count))")).tag("now"); Text("Scheduled (\(soon.count))").tag("planned"); Text("Series rules (\(rules.count))").tag("rules")
                         Text("Recorded" + ((r.recorded ?? []).isEmpty ? "" : " (\(r.recorded!.count))")).tag("done"); Text("Failed" + ((r.failed ?? []).isEmpty ? "" : " (\(r.failed!.count))")).tag("failed")
                     }.pickerStyle(.segmented).labelsHidden()
+                    Button("Open the guide") { Door.shared.ask(.page("live")) }
                 }.padding()
                 HStack { Text((r.tuners ?? 0) > 0 ? "\(on.count) of \(r.tuners!) tuners recording now." : "\(on.count) recording now."); if clashes > 0 { Label("\(clashes) recordings clash", systemImage: "exclamationmark.triangle.fill").foregroundStyle(.red) } else { Text("No clashes.") } }.foregroundStyle(.secondary).padding(.horizontal)
                 if tab == "done", let l = r.recorded, !l.isEmpty {
