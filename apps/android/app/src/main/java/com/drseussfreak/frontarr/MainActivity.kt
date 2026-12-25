@@ -239,6 +239,7 @@ fun Shell(nav: Nav) {
                     items(lay.top.mapNotNull { by[it] }, key = { it.id }) { entry(it) }
                     // The groups (MenuGroups): a small heading that folds what is under it. A folded group still says the page you are on is in it.
                     lay.groups.forEach { g ->
+                        if (g.single) { item(key = "one:" + g.id) { Column(Modifier.padding(top = 8.dp)) { g.items.mapNotNull { by[it] }.forEach { entry(it) } } }; return@forEach }
                         item(key = "group:" + g.id) { val inside = g.shut && here in g.items; val name = Tr.of(g.title)
                             Text((if (g.shut) "▸  " else "▾  ") + name.uppercase(), Modifier.fillMaxWidth().padding(top = 8.dp).focusRing().clip(MaterialTheme.shapes.medium).selectable(false, role = Role.Button) { menuFold(g.id) }.padding(14.dp, 10.dp)
                                 .semantics { heading(); contentDescription = name; stateDescription = Tr.of(if (g.shut) "Folded" else "Open") }, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = if (inside) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant) }

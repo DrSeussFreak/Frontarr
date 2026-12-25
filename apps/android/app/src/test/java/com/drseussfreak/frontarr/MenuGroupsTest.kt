@@ -9,8 +9,9 @@ private typealias E = MenuGroups.Entry
 class MenuGroupsTest {
     private val M = MenuGroups
     // What the app builds for an owner with everything connected, in its old flat order.
-    private val flat = listOf("home", "search", "downloads", "lib1", "lib2", "abs9", "live", "dvr", "foryou", "notices", "requests", "watchlist", "smart", "fixed", "collection", "bt/history", "bt/calendar", "bt/year", "arr", "apps", "checkup", "reports", "together", "remote", "activity", "libraries", "hooks", "year", "settings")
-    private val items = flat.map { E(it) }
+    private val flat = listOf("home", "search", "downloads", "lib1", "lib2", "lib3", "abs9", "live", "dvr", "foryou", "notices", "requests", "watchlist", "smart", "fixed", "collection", "bt/history", "bt/calendar", "bt/year", "arr", "apps", "checkup", "reports", "together", "remote", "activity", "libraries", "hooks", "year", "settings")
+    private val media = mapOf("lib1" to "movie", "lib2" to "show", "lib3" to "movie")
+    private val items = flat.map { E(it, media = media[it] ?: "") }
     private fun groups(l: MenuGroups.Layout) = l.groups.associate { it.id to it.items }
     private fun placed(l: MenuGroups.Layout) = l.top + l.groups.flatMap { it.items } + l.bottom
 
@@ -19,24 +20,27 @@ class MenuGroupsTest {
         assertEquals(flat.sorted(), placed(l).sorted())
         assertEquals(flat.size, placed(l).toSet().size)
         assertEquals(listOf("home", "search"), l.top); assertEquals(listOf("settings"), l.bottom)
-        assertEquals(listOf("Library", "Lists", "Discover", "Yours", "Manage"), l.groups.map { it.title })
-        assertEquals(mapOf("library" to listOf("lib1", "lib2", "abs9", "live", "dvr"), "lists" to listOf("watchlist", "fixed", "smart", "collection"), "discover" to listOf("foryou", "requests"),
+        assertEquals(listOf("Movies", "TV", "Live TV", "Books", "Playlists", "Discover", "Yours", "Manage"), l.groups.map { it.title })
+        assertEquals(listOf("movies", "tv", "music", "books", "photos", "other", "other"), listOf("movie", "show", "artist", "audiobook", "photo", "clip", "").map { M.groupOf(E("lib9", media = it)) })
+        assertEquals(listOf("tv", "books"), l.groups.filter { it.single }.map { it.id })
+        assertEquals(listOf("movies"), M.layout(items, listOf(), listOf(), true, listOf("tv", "movies")).groups.filter { it.shut }.map { it.id })
+        assertEquals(mapOf("movies" to listOf("lib1", "lib3"), "tv" to listOf("lib2"), "live" to listOf("live", "dvr"), "books" to listOf("abs9"), "lists" to listOf("watchlist", "fixed", "smart", "collection"), "discover" to listOf("foryou", "requests"),
             "yours" to listOf("notices", "bt/history", "bt/calendar", "year", "bt/year", "reports", "downloads", "together", "remote"), "manage" to listOf("activity", "arr", "apps", "checkup", "libraries", "hooks")), groups(l))
         for ((g, l2) in M.IN) for (id in l2) assertEquals(id, g, M.groupOf(E(id)))
-        assertEquals(listOf("yours", "yours", "manage", "library", "lists", "yours"), listOf("bthistory", "btyear", "libraries", "lib7", "pin:list:4", "something-new").map { M.groupOf(E(it, pin = it.startsWith("pin:"))) })
+        assertEquals(listOf("yours", "yours", "manage", "other", "lists", "yours"), listOf("bthistory", "btyear", "libraries", "lib7", "pin:list:4", "something-new").map { M.groupOf(E(it, pin = it.startsWith("pin:"))) })
     }
     @Test fun ownerOnlyEntriesNeverShowForOthers() {
         val l = M.layout(items + E("add") + E("copy"), listOf("activity", "add", "copy", "home"), listOf(), false)
         assertEquals(listOf<String>(), l.all.map { it.first }.filter { it in M.OWNER })
-        assertEquals(listOf("library", "lists", "discover", "yours"), l.groups.map { it.id })
+        assertEquals(listOf("movies", "tv", "live", "books", "lists", "discover", "yours"), l.groups.map { it.id })
         assertEquals(listOf("lists"), M.layout(listOf("home", "watchlist", "settings").map { E(it) }, listOf(), listOf(), false).groups.map { it.id })
     }
     @Test fun anOlderSavedOrderStillShowsEveryEntry() {
-        val order = listOf("settings", "dvr", "collection", "gone-long-ago", "g:abc", "home", "lib2", "watchlist", "lib1", "search", "checkup")
+        val order = listOf("settings", "dvr", "collection", "gone-long-ago", "g:abc", "home", "lib3", "watchlist", "lib1", "search", "checkup", "live")
         val l = M.layout(items + E("g:abc", kind = "group") + E("d:x", kind = "divider"), order, listOf(), true)
         assertEquals(flat.sorted(), placed(l).sorted())
         assertEquals(listOf("home", "search"), l.top); assertEquals(listOf("settings"), l.bottom)
-        assertEquals(listOf("dvr", "lib2", "lib1", "abs9", "live"), groups(l)["library"])
+        assertEquals(listOf("lib3", "lib1"), groups(l)["movies"]); assertEquals(listOf("dvr", "live"), groups(l)["live"])
         assertEquals(listOf("collection", "watchlist", "fixed", "smart"), groups(l)["lists"])
         assertEquals("checkup", groups(l).getValue("manage").first())
     }
@@ -48,10 +52,11 @@ class MenuGroupsTest {
     }
     @Test fun anEntryMovesInsideItsGroupOnly() {
         assertNull(M.moved(items, listOf(), true, "dvr", "watchlist", false))
-        var order = M.moved(items, listOf(), true, "dvr", "lib1", false)!!
-        assertEquals(listOf("dvr", "lib1", "lib2", "abs9", "live"), groups(M.layout(items, order, listOf(), true))["library"])
-        order = M.moved(items, order, true, "lib1", "live", true)!!
-        assertEquals(listOf("dvr", "lib2", "abs9", "live", "lib1"), groups(M.layout(items, order, listOf(), true))["library"])
+        assertNull(M.moved(items, listOf(), true, "lib1", "lib2", false))
+        var order = M.moved(items, listOf(), true, "lib3", "lib1", false)!!
+        assertEquals(listOf("lib3", "lib1"), groups(M.layout(items, order, listOf(), true))["movies"])
+        order = M.moved(items, order, true, "live", "dvr", true)!!
+        assertEquals(listOf("dvr", "live"), groups(M.layout(items, order, listOf(), true))["live"])
         assertEquals(listOf("watchlist", "fixed", "smart", "collection"), groups(M.layout(items, order, listOf(), true))["lists"])
     }
     @Test fun manageStartsFoldedAndAChangeIsKept() {

@@ -152,7 +152,7 @@ struct ListView: View {
                         var s = model.side
                         s.pins = pinned ? (s.pins ?? []).filter { $0.id != pinID } : (s.pins ?? []) + [SidePin(id: pinID, href: "#/list/\(id)", title: l.name, icon: l.kind == "collection" ? "stack" : l.rules != nil ? "smart" : "list")]
                         model.side = s
-                        model.notice = pinned ? "“\(l.name)” is off the menu." : "“\(l.name)” is in the menu, under Lists."
+                        model.notice = pinned ? "“\(l.name)” is off the menu." : "“\(l.name)” is in the menu, under Playlists."
                     }
                     if l.kind != "watchlist" && !l.inBT { Menu("More", systemImage: "ellipsis.circle") { Button("Rename") { newName = l.name; renaming = true }; Button(l.source == "own" ? "Delete" : "Delete from Plex", role: .destructive) { deleting = true } } }
                 }

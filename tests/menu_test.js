@@ -4,8 +4,8 @@ load('web/menu.js');
 let bad = 0; const eq = (a, b, n) => { if (JSON.stringify(a) !== JSON.stringify(b)) { bad++; print('FAIL ' + n + ': ' + JSON.stringify(a) + ' want ' + JSON.stringify(b)); } };
 const M = MENU, it = id => ({ id, title: id });
 // What the web builds for an owner with everything connected, in its old flat order.
-const flat = ['home', 'search', 'lib1', 'lib2', 'abs9', 'live', 'dvr', 'watchlist', 'smart', 'fixed', 'collection', 'activity', 'arr', 'add', 'apps', 'checkup', 'libraries', 'foryou', 'explore', 'notices', 'requests', 'bthistory', 'btcalendar', 'btyear', 'reports', 'together', 'remote', 'year', 'downloads', 'copy', 'settings'];
-const items = flat.map(it), ids = l => l.map(x => x.id), groups = l => Object.fromEntries(l.groups.map(g => [g.id, ids(g.items)]));
+const flat = ['home', 'search', 'lib1', 'lib2', 'lib3', 'abs9', 'live', 'dvr', 'watchlist', 'smart', 'fixed', 'collection', 'activity', 'arr', 'add', 'apps', 'checkup', 'libraries', 'foryou', 'explore', 'notices', 'requests', 'bthistory', 'btcalendar', 'btyear', 'reports', 'together', 'remote', 'year', 'downloads', 'copy', 'settings'];
+const media = { lib1: 'movie', lib2: 'show', lib3: 'movie' }, items = flat.map(id => ({ id, title: id, media: media[id] })), ids = l => l.map(x => x.id), groups = l => Object.fromEntries(l.groups.map(g => [g.id, ids(g.items)]));
 
 // Every entry lands in exactly one place, and nothing is lost.
 let l = M.layout(items, {}, true, []);
@@ -13,28 +13,31 @@ const placed = [...ids(l.top), ...l.groups.flatMap(g => ids(g.items)), ...ids(l.
 eq([...placed].sort(), [...flat].sort(), 'every entry once');
 eq(new Set(placed).size, flat.length, 'none twice');
 eq(ids(l.top), ['home', 'search'], 'top'); eq(ids(l.bottom), ['settings'], 'bottom');
-eq(groups(l), { library: ['lib1', 'lib2', 'abs9', 'live', 'dvr'], lists: ['watchlist', 'fixed', 'smart', 'collection'], discover: ['foryou', 'explore', 'requests', 'add'],
+eq(groups(l), { movies: ['lib1', 'lib3'], tv: ['lib2'], live: ['live', 'dvr'], books: ['abs9'], lists: ['watchlist', 'fixed', 'smart', 'collection'], discover: ['foryou', 'explore', 'requests', 'add'],
   yours: ['notices', 'bthistory', 'btcalendar', 'year', 'btyear', 'reports', 'downloads', 'together', 'remote'], manage: ['activity', 'arr', 'apps', 'checkup', 'libraries', 'copy'] }, 'the groups as they come');
-eq(l.groups.map(g => g.title), ['Library', 'Lists', 'Discover', 'Yours', 'Manage'], 'headings in order');
+eq(l.groups.map(g => g.title), ['Movies', 'TV', 'Live TV', 'Books', 'Playlists', 'Discover', 'Yours', 'Manage'], 'headings in order');
+// By kind of media; a group with one entry has no heading of its own and can't be folded.
+eq(['movie', 'show', 'artist', 'audiobook', 'photo', 'clip', undefined].map(m => M.groupOf({ id: 'lib9', media: m })), ['movies', 'tv', 'music', 'books', 'photos', 'other', 'other'], 'libraries by kind');
+eq(l.groups.filter(g => g.single).map(g => g.id), ['tv', 'books'], 'single groups'); eq(M.layout(items, {}, true, ['tv', 'movies']).groups.filter(g => g.shut).map(g => g.id), ['movies'], 'a single group is never folded');
 // The apps' ids for BackTrackarr's pages and Webhooks go to the same groups.
 eq([M.groupOf(it('bt/history')), M.groupOf(it('bt/calendar')), M.groupOf(it('bt/year')), M.groupOf(it('hooks'))], ['yours', 'yours', 'yours', 'manage'], 'app ids');
-eq([M.groupOf(it('libraries')), M.groupOf(it('lib7')), M.groupOf({ id: 'list:4', pin: true }), M.groupOf(it('something-new'))], ['manage', 'library', 'lists', 'yours'], 'by kind');
+eq([M.groupOf(it('libraries')), M.groupOf(it('lib7')), M.groupOf({ id: 'list:4', pin: true }), M.groupOf(it('something-new')), M.groupOf(it('abs3'))], ['manage', 'other', 'lists', 'yours', 'books'], 'by kind');
 for (const [g, list] of Object.entries(M.IN)) for (const id of list) eq(M.groupOf(it(id)), g, 'table: ' + id);
 
 // Owner-only entries never show for anyone else, even when their saved order names them.
 const everyone = M.layout(items, { order: ['activity', 'add', 'copy', 'home'] }, false, []);
 eq(everyone.all.filter(x => M.OWNER.has(x.id)), [], 'owner-only left out');
-eq(everyone.groups.map(g => g.id), ['library', 'lists', 'discover', 'yours'], 'no Manage for others');
+eq(everyone.groups.map(g => g.id), ['movies', 'tv', 'live', 'books', 'lists', 'discover', 'yours'], 'no Manage for others');
 eq(groups(everyone).discover, ['foryou', 'explore', 'requests'], 'no Add titles for others');
 // A group with nothing in it for this person isn't shown.
 eq(M.layout(['home', 'watchlist', 'settings'].map(it), {}, false, []).groups.map(g => g.id), ['lists'], 'empty groups gone');
 
 // An older saved order (one flat list, with ids that no longer exist) still shows everything; it is used inside each group.
-const old = { order: ['settings', 'dvr', 'collection', 'gone-long-ago', 'g:abc', 'home', 'lib2', 'watchlist', 'lib1', 'search', 'checkup'], extra: [{ id: 'g:abc', kind: 'group', title: 'Mine' }, { id: 'd:x', kind: 'divider' }] };
+const old = { order: ['settings', 'dvr', 'collection', 'gone-long-ago', 'g:abc', 'home', 'lib3', 'watchlist', 'lib1', 'search', 'checkup', 'live'], extra: [{ id: 'g:abc', kind: 'group', title: 'Mine' }, { id: 'd:x', kind: 'divider' }] };
 l = M.layout([...items, ...old.extra], old, true, []);
 eq([...ids(l.top), ...l.groups.flatMap(g => ids(g.items)), ...ids(l.bottom)].sort(), [...flat].sort(), 'old order loses nothing');
 eq(ids(l.top), ['home', 'search'], 'old order: top'); eq(ids(l.bottom), ['settings'], 'old order: Settings stays last');
-eq(groups(l).library, ['dvr', 'lib2', 'lib1', 'abs9', 'live'], 'old order inside Library, new ones last');
+eq(groups(l).movies, ['lib3', 'lib1'], 'old order inside Movies'); eq(groups(l).live, ['dvr', 'live'], 'old order inside Live TV');
 eq(groups(l).lists, ['collection', 'watchlist', 'fixed', 'smart'], 'old order inside Lists');
 eq(groups(l).manage[0], 'checkup', 'old order inside Manage');
 
@@ -46,11 +49,11 @@ eq(l.groups.some(g => g.id === 'lists'), false, 'a group that is all hidden goes
 eq(groups(M.layout([...items, { id: 'list:4', title: 'Friday', pin: true }], {}, true, [])).lists, ['watchlist', 'fixed', 'smart', 'collection', 'list:4'], 'pins');
 
 // Moving: inside a group only, and the saved order then gives that order back.
-eq(M.moved(items, {}, true, 'dvr', 'watchlist', false), null, 'not across groups');
-let order = M.moved(items, {}, true, 'dvr', 'lib1', false);
-eq(groups(M.layout(items, { order }, true, [])).library, ['dvr', 'lib1', 'lib2', 'abs9', 'live'], 'moved first');
-order = M.moved(items, { order }, true, 'lib1', 'live', true);
-eq(groups(M.layout(items, { order }, true, [])).library, ['dvr', 'lib2', 'abs9', 'live', 'lib1'], 'moved last');
+eq(M.moved(items, {}, true, 'dvr', 'watchlist', false), null, 'not across groups'); eq(M.moved(items, {}, true, 'lib1', 'lib2', false), null, 'a film library not into TV');
+let order = M.moved(items, {}, true, 'lib3', 'lib1', false);
+eq(groups(M.layout(items, { order }, true, [])).movies, ['lib3', 'lib1'], 'moved first');
+order = M.moved(items, { order }, true, 'live', 'dvr', true);
+eq(groups(M.layout(items, { order }, true, [])).live, ['dvr', 'live'], 'moved last'); eq(groups(M.layout(items, { order }, true, [])).movies, ['lib3', 'lib1'], 'Movies kept');
 eq(groups(M.layout(items, { order }, true, [])).lists, ['watchlist', 'fixed', 'smart', 'collection'], 'other groups untouched');
 
 // Folding: Manage starts folded; a change is kept for that person only.

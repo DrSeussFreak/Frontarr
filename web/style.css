@@ -239,6 +239,7 @@ dialog h3{font-size:.9rem;margin:14px 0 6px;color:var(--dim)}
 /* The menu's groups: a small heading that folds what's under it */
 #side .side-sec,#side .side-items{display:grid;gap:2px}
 #side .side-items[hidden]{display:none}
+#side .side-one{margin-top:10px}
 #side .side-h{margin:10px 0 0;font-size:inherit}
 #side .side-h button{display:flex;gap:8px;align-items:center;background:none;border:0;color:var(--dim);font-size:.74rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;padding:8px 10px 4px;min-height:32px;text-align:left;width:100%;cursor:pointer;border-radius:8px}
 #side .side-h button:hover,#side .side-h button.on{color:var(--text)}

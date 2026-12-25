@@ -117,7 +117,7 @@ fun SideEditor(done: () -> Unit) {
     var dragging by remember { mutableStateOf<String?>(null) }
     var dy by remember { mutableFloatStateOf(0f) }
     val rowPx = with(LocalDensity.current) { 56.dp.toPx() }
-    fun move(id: String, target: String, after: Boolean) { MenuGroups.moved(all.map { MenuGroups.Entry(it.id, it.list != null, it.kind) }, side.strings("order"), Api.me?.optBoolean("owner") == true, id, target, after)?.let { o -> keepSide { it.put("order", JSONArray(o)) } } }
+    fun move(id: String, target: String, after: Boolean) { MenuGroups.moved(all.map(::menuEntry), side.strings("order"), Api.me?.optBoolean("owner") == true, id, target, after)?.let { o -> keepSide { it.put("order", JSONArray(o)) } } }
     // The menu it sits in does the scrolling: a second scroller in there has no height to fill, and the app stopped.
     Column(Modifier.width(300.dp).padding(10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Text("Long-press ⠿ and drag, or use the arrows, to move an entry inside its group. Settings always stays at the bottom.", Modifier.padding(6.dp), style = MaterialTheme.typography.bodySmall)

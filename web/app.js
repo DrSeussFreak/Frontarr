@@ -202,7 +202,7 @@ const languages = [['en-US', 'English (US)'], ['en-GB', 'English (UK)'], ['en-AU
 const arrange = (list, order) => [...list].sort((a, b) => { const i = x => { const n = (order || []).indexOf(x.id); return n < 0 ? 999 : n; }; return i(a) - i(b); });
 function sideItems() {
   const ic = { movie: 'movie', show: 'show', artist: 'music', audiobook: 'audiobook', photo: 'photo' }, order = ['movie', 'show', 'artist', 'audiobook', 'photo'];
-  const libs = [...me.sections].sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind)).map(s => ({ id: 'lib' + s.id, href: '#/library/' + s.id, icon: ic[s.kind] || 'stack', title: s.title }));
+  const libs = [...me.sections].sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind)).map(s => ({ id: 'lib' + s.id, href: '#/library/' + s.id, icon: ic[s.kind] || 'stack', title: s.title, media: s.kind || s.type }));
   return [{ id: 'home', href: '#/', icon: 'home', title: 'Home' }, { id: 'search', href: '#/search', icon: 'search', title: 'Search' }, ...libs, ...shelfSide(),
     ...(me.live ? [{ id: 'live', href: '#/live', icon: 'live', title: 'Live TV' }, { id: 'dvr', href: '#/dvr', icon: 'dvr', title: 'DVR' }] : []),
     { id: 'watchlist', href: '#/lists/watchlist', icon: 'star', title: 'Watchlist' }, { id: 'smart', href: '#/lists/smart', icon: 'smart', title: 'Smart lists' }, { id: 'fixed', href: '#/lists/fixed', icon: 'list', title: 'Playlists' }, { id: 'collection', href: '#/lists/collection', icon: 'stack', title: 'Collections' },
@@ -242,6 +242,7 @@ function drawTop() {
   if (!sideEditing) nav = h('nav', { 'aria-label': 'Menu' }, L.top.map(link), L.groups.map(g => {
     // A folded group still says that the page you're on is in it, and how many notices wait.
     const inside = g.shut && g.items.some(x => x.href === now), unread = g.shut ? g.items.reduce((t, x) => t + (x.badge || 0), 0) : 0;
+    if (g.single) return h('div', { className: 'side-sec side-one' }, g.items.map(link));
     const fold = () => { MENU.fold(localStorage, sideWho(), g.id); drawTop(); topbar.querySelector('#side-h-' + g.id)?.focus(); };
     return h('section', { className: 'side-sec', 'aria-labelledby': 'side-h-' + g.id },
       h('h2', { className: 'side-h' }, h('button', { id: 'side-h-' + g.id, className: inside ? 'on' : '', 'aria-expanded': String(!g.shut), 'aria-controls': 'side-g-' + g.id, title: g.title, onclick: fold }, h('span', { className: 'caret', 'aria-hidden': 'true' }, g.shut ? '▸' : '▾'), h('span', {}, g.title), unread ? count(unread) : null)),
@@ -305,9 +306,9 @@ function sideDrag(e, id, list) {
   const up = () => { removeEventListener('pointermove', move); removeEventListener('pointerup', up); removeEventListener('pointercancel', up); clear(); me0.classList.remove('dragging'); if (target) sideMove(id, target, after); };
   addEventListener('pointermove', move); addEventListener('pointerup', up); addEventListener('pointercancel', up);
 }
-// pinBtn puts a list or collection in the menu (under Lists), or takes it off.
+// pinBtn puts a list or collection in the menu (under Playlists), or takes it off.
 const pinned = id => sideCur().pins.some(x => x.id === id);
-const pinBtn = (id, href, title, ic) => h('button', { 'aria-pressed': String(pinned(id)), onclick: e => { const n = sideCur(), on = pinned(id); sideSave({ pins: on ? n.pins.filter(x => x.id !== id) : [...n.pins, { id, href, title, icon: ic }] }); e.currentTarget.setAttribute('aria-pressed', String(!on)); e.currentTarget.textContent = on ? 'Pin to menu' : 'Unpin from menu'; toast(on ? '“' + title + '” is off the menu.' : '“' + title + '” is in the menu, under Lists.'); } }, pinned(id) ? 'Unpin from menu' : 'Pin to menu');
+const pinBtn = (id, href, title, ic) => h('button', { 'aria-pressed': String(pinned(id)), onclick: e => { const n = sideCur(), on = pinned(id); sideSave({ pins: on ? n.pins.filter(x => x.id !== id) : [...n.pins, { id, href, title, icon: ic }] }); e.currentTarget.setAttribute('aria-pressed', String(!on)); e.currentTarget.textContent = on ? 'Pin to menu' : 'Unpin from menu'; toast(on ? '“' + title + '” is off the menu.' : '“' + title + '” is in the menu, under Playlists.'); } }, pinned(id) ? 'Unpin from menu' : 'Pin to menu');
 // Refresh libraries: tick one or more (remembered on this device), then Plex looks for new files in each.
 async function refreshLibraries() {
   const libs = await api('libraries'), kept = (() => { try { return JSON.parse(localStorage.refreshPicks || 'null'); } catch { return null; } })();
