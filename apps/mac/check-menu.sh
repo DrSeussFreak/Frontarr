@@ -63,7 +63,8 @@ order = M.reordered(items, order: [], owner: true, group: ["collection", "fixed"
 check(groups(M.layout(items, order: order, hidden: [], owner: true))["lists"] == ["collection", "fixed", "smart", "watchlist"], "a hidden entry keeps its place")
 
 // Folding: Manage starts folded.
-check(M.shut(nil) == ["manage"] && M.folded(M.shut(nil), "manage") == [] && M.folded(M.shut(nil), "lists") == ["manage", "lists"] && M.shut(["lists"]) == ["lists"], "Manage starts folded, a change is kept")
+check(M.shutOf(nil) == ["manage"] && M.shutOf([]) == [] && M.folded(M.shutOf(nil), "manage") == [] && M.folded(M.shutOf(nil), "lists") == ["manage", "lists"], "Manage starts folded, a change is kept")
+check(M.carry(["lists"], serverHas: false) == ["lists"] && M.carry(["lists"], serverHas: true) == nil && M.carry(nil, serverHas: false) == nil, "what this Mac kept is carried up once, only while the server has none")
 check(M.layout(items, order: [], hidden: [], owner: true, shut: ["manage"]).groups.last?.shut == true, "the layout says what is folded")
 exit(bad == 0 ? 0 : 1)
 S

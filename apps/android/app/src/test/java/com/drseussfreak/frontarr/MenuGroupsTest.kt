@@ -60,9 +60,11 @@ class MenuGroupsTest {
         assertEquals(listOf("watchlist", "fixed", "smart", "collection"), groups(M.layout(items, order, listOf(), true))["lists"])
     }
     @Test fun manageStartsFoldedAndAChangeIsKept() {
-        assertEquals(listOf("manage"), M.shut(null)); assertEquals(listOf("manage"), M.shut("not json"))
-        assertEquals(listOf<String>(), M.folded(M.shut(null), "manage")); assertEquals(listOf("manage", "lists"), M.folded(M.shut(null), "lists"))
-        assertEquals(listOf("lists"), M.shut("[\"lists\"]"))
+        assertEquals(listOf("manage"), M.shutOf(null)); assertEquals(listOf<String>(), M.shutOf(listOf()))
+        assertEquals(listOf<String>(), M.folded(M.shutOf(null), "manage")); assertEquals(listOf("manage", "lists"), M.folded(M.shutOf(null), "lists"))
+        // What this device kept for itself is carried up once, and only while the server has no folds.
+        assertEquals(listOf("lists"), M.carry("[\"lists\"]", false)); assertEquals(null, M.carry("[\"lists\"]", true))
+        assertEquals(null, M.carry(null, false)); assertEquals(null, M.carry("not json", false))
         assertTrue(M.layout(items, listOf(), listOf(), true, listOf("manage")).groups.first { it.id == "manage" }.shut)
     }
 }

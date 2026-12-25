@@ -134,7 +134,7 @@ object TvRows {
     fun plan(home: JSONObject, most: Int = 20): Pair<List<TvItem>, List<TvItem>> {
         fun item(c: Card, kind: Int): TvItem {
             val ep = c.type == "episode"
-            return TvItem(c.key, c.type, if (ep) c.show.ifEmpty { c.title } else c.title, if (ep) "${c.number} · ${c.title}" else if (c.year > 0) "${c.year}" else c.show,
+            return TvItem(c.key, c.type, if (ep) c.show.ifEmpty { c.title } else c.title, if (ep) "${c.number} · ${c.title}" else if (c.note.isNotEmpty()) c.note else if (c.year > 0) "${c.year}" else c.show,
                 if (ep) c.showThumb.ifEmpty { c.thumb } else c.thumb, false, c.offset, c.duration, c.season, c.episode, if (ep) c.title else "", kind, c.type == "movie" || c.type == "episode")
         }
         val next = ArrayList<TvItem>(); val row = ArrayList<TvItem>(); val seen = HashSet<String>()

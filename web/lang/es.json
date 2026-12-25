@@ -2,6 +2,12 @@
 "name": "Español",
 "code": "es",
 "strings": {
+"Fold a group of the menu in one Frontarr app and it is folded in all of them: on your Mac, on the web and on this phone. Each person has their own.": "Pliega un grupo del menú en una app de Frontarr y queda plegado en todas: en tu Mac, en la web y en este teléfono. Cada persona tiene los suyos.",
+"Fold a group of the menu in one Frontarr app and it is folded in all of them: on this Mac, on the web and on your phone. Each person has their own.": "Pliega un grupo del menú en una app de Frontarr y queda plegado en todas: en este Mac, en la web y en tu teléfono. Cada persona tiene los suyos.",
+"With no connection the change is remembered and sent later. What this phone had folded before was carried over.": "Sin conexión, el cambio se recuerda y se envía después. Lo que este teléfono tenía plegado se ha conservado.",
+"With no connection the change is remembered and sent later. What this Mac had folded before was carried over.": "Sin conexión, el cambio se recuerda y se envía después. Lo que este Mac tenía plegado se ha conservado.",
+"Home has a new row, New TV: the shows that just got an episode, one card for each show, saying which episode is the newest. Move it or hide it with Change, like any row.": "Inicio tiene una fila nueva, TV nueva: las series que acaban de recibir un episodio, una tarjeta por serie, que dice cuál es el episodio más nuevo. Muévela u ocúltala con Cambiar, como cualquier fila.",
+"New TV": "TV nueva",
 "The connected apps’ status page now says “left” after a download’s time, as the queue does. In Queue and calendar, a date from another year shows its year.": "La página de estado de las aplicaciones conectadas ahora dice «left» tras el tiempo de una descarga, como la cola. En Cola y calendario, una fecha de otro año muestra su año.",
 "In Queue and calendar, a date from another year now shows its year, in both the Calendar and the Missing list. Dates from this year stay short.": "En Cola y calendario, una fecha de otro año muestra ahora su año, tanto en el Calendario como en la lista Missing. Las fechas de este año siguen cortas.",
 "Every list is now whole: the scroll bar covers all of it from the start, with no “Show more”. That goes for libraries, music, search, playlists, collections, photos and books.": "Ahora todas las listas están completas: la barra de desplazamiento abarca la lista entera desde el principio, sin «Mostrar más». Vale para bibliotecas, música, búsqueda, listas de reproducción, colecciones, fotos y libros.",

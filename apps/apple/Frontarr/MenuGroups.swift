@@ -75,7 +75,11 @@ enum MenuGroups {
         return all.map { mine.contains($0) ? (next.next() ?? $0) : $0 }
     }
 
-    /// Which groups are folded is kept on this Mac, for each person apart: read from what was kept (nil: never changed).
-    static func shut(_ kept: [String]?) -> [String] { kept ?? startShut }
+    /// Which groups are folded is one of the person's settings ("menuShut"), the same in every app. The server keeps the newest.
+    struct Folds: Codable { var at: Double; var shut: [String] }
+    /// The folded groups from what was saved (nil: never changed).
+    static func shutOf(_ saved: [String]?) -> [String] { saved ?? startShut }
+    /// Before that, each Mac kept its own note. What to send up once, or nil: nothing kept, or the server has folds already.
+    static func carry(_ kept: [String]?, serverHas: Bool) -> [String]? { serverHas ? nil : kept }
     static func folded(_ now: [String], _ group: String) -> [String] { now.contains(group) ? now.filter { $0 != group } : now + [group] }
 }

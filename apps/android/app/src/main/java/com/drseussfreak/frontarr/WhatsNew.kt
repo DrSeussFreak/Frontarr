@@ -34,13 +34,11 @@ import androidx.compose.ui.unit.dp
  * web/lang, like every other sentence on screen.
  */
 object WhatsNew {
-    const val VERSION = "0.2.61"
+    const val VERSION = "0.2.62"
     val ITEMS = listOf(
-        "Every list is now whole: the scroll bar covers all of it from the start, with no “Show more”. That goes for libraries, music, search, playlists, collections, photos and books.",
-        "Jump to any letter or drag anywhere in a list, however long. Titles and posters load just ahead of you.",
-        "A poster or part of a list that doesn’t load is asked for again by itself, so no empty boxes are left.",
-        "Playlists and smart lists can be arranged anywhere in the list, not only near the top.",
-        "Update the Frontarr server too: long lists need the new server to show their full length.",
+        "Fold a group of the menu in one Frontarr app and it is folded in all of them: on your Mac, on the web and on this phone. Each person has their own.",
+        "With no connection the change is remembered and sent later. What this phone had folded before was carried over.",
+        "Home has a new row, New TV: the shows that just got an episode, one card for each show, saying which episode is the newest. Move it or hide it with Change, like any row.",
         "The connected apps’ status page now says “left” after a download’s time, as the queue does. In Queue and calendar, a date from another year shows its year.",
     )
 

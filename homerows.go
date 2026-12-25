@@ -221,6 +221,8 @@ func (a *app) homeSources(c *call) ([]rowSrc, error) {
 		}
 	}
 	add("New movies", "", byAdded(`i.type='movie'`))
+	a.rowPlace(c.u, "New movies", "New TV")
+	add("New TV", "", a.newTV(c.u, hid))
 	add("Continue listening", "", func(l, o int) ([]card, int, error) {
 		cs, err := a.continueListening(c.u)
 		if err != nil {
@@ -250,6 +252,49 @@ func (a *app) homeSources(c *call) ([]rowSrc, error) {
 		})
 	}
 	return srcs, nil
+}
+
+// newTV is the "New TV" row: the shows that got an episode most lately, the
+// newest first. One card for each show however many episodes came, saying
+// which episode is the newest, and opening the show. It reads the copy, which
+// Plex's live events keep current, so a show that arrived a minute ago with
+// one episode is there. Shows in libraries this person hid are left out.
+func (a *app) newTV(u *user, hid []string) func(int, int) ([]card, int, error) {
+	where, args := `e.type='episode' AND ifnull(e.show_key,'')<>''`, []any{}
+	if len(hid) > 0 {
+		b, _ := json.Marshal(hid)
+		where, args = where+` AND e.section NOT IN (SELECT value FROM json_each(?))`, append(args, string(b))
+	}
+	return func(l, o int) ([]card, int, error) {
+		var n int
+		if err := a.st.db.QueryRow(`SELECT count(*) FROM (SELECT 1 FROM items e JOIN items i ON i.key=e.show_key WHERE `+where+` GROUP BY e.show_key)`, args...).Scan(&n); err != nil {
+			return nil, 0, err
+		}
+		// With max() SQLite takes the other columns from the row that holds it: the newest episode's.
+		rows, err := a.st.db.Query(`SELECT i.key,i.title,ifnull(i.year,0),ifnull(i.thumb,''),ifnull(i.leaf_count,0),ifnull(s.viewed_leaves,0),
+ ifnull(n.season,0),ifnull(n.episode,0),ifnull(n.title,'')
+ FROM (SELECT e.show_key k,e.season,e.episode,e.title,max(e.added_at) at FROM items e JOIN items i ON i.key=e.show_key WHERE `+where+` GROUP BY e.show_key ORDER BY at DESC,e.show_key LIMIT ? OFFSET ?) n
+ JOIN items i ON i.key=n.k LEFT JOIN state s ON s.key=i.key AND s.user_id=? ORDER BY n.at DESC,n.k`, append(args, l, o, u.ID)...)
+		if err != nil {
+			return nil, 0, err
+		}
+		defer rows.Close()
+		cs := []card{}
+		for rows.Next() {
+			c := card{Type: "show"}
+			var leaves, seen int
+			var title string
+			if err := rows.Scan(&c.Key, &c.Title, &c.Year, &c.Thumb, &leaves, &seen, &c.Season, &c.Episode, &title); err != nil {
+				return nil, 0, err
+			}
+			c.Left = max(leaves-seen, 0)
+			c.Watched = leaves > 0 && c.Left == 0
+			c.Note = strings.TrimSuffix(fmt.Sprintf("S%d E%d · %s", c.Season, c.Episode, title), " · ")
+			c.Season, c.Episode = 0, 0 // the card is the show; the note carries the episode
+			cs = append(cs, c)
+		}
+		return cs, n, rows.Err()
+	}
 }
 
 // rowPart works out part of one row with its choices applied.

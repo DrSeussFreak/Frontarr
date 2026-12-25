@@ -69,7 +69,7 @@ function cardEl(c) {
   if (c.left) p.append(h('span', { className: 'mark', title: c.left + ' unwatched' }, c.left));
   else if (c.watched) p.append(h('span', { className: 'mark', title: 'Watched' }, '✓'));
   if (c.offset && c.duration) p.append(h('div', { className: 'prog' }, h('i', { style: 'width:' + Math.min(100, c.offset / c.duration * 100) + '%' })));
-  return h('a', { className: 'card', href: '#/title/' + c.key, title: c.title }, p, h('b', {}, ep ? c.show : c.title), h('small', {}, ep ? epNo(c) + ' · ' + c.title : c.year || ''));
+  return h('a', { className: 'card', href: '#/title/' + c.key, title: c.title }, p, h('b', {}, ep ? c.show : c.title), h('small', {}, ep ? epNo(c) + ' · ' + c.title : c.note || c.year || ''));
 }
 const grid = cs => h('div', { className: 'grid' }, cs.map(card));
 // Plex's addresses: shown as text with Change; nothing changes until Save, and
@@ -122,7 +122,7 @@ async function start() {
   if (await pickFirst()) return;
   if (me.locked) return lockScreen();
   bedFrom(me.bedtime && me.bedtime.in);
-  look(); drawTop(); route(); liveOpen();
+  look(); sideCarry(); drawTop(); route(); liveOpen();
   if (me.backtrackarr) loadCenter();
   if (me.backtrackarr) loadShelf(); // abs.js
   trackSoon();
@@ -142,12 +142,13 @@ function look() {
 }
 let saveTimer, unsaved = false;
 // Settings belong to the account; another device may have changed them.
-document.addEventListener('visibilitychange', async () => {
+async function prefsAgain() {
   if (document.hidden || unsaved || !me || !me.signedIn) return;
   const m = await api('me').catch(() => null);
   if (m && m.locked) return wasLocked();
   if (m && m.signedIn && !unsaved && JSON.stringify(m.prefs) !== JSON.stringify(me.prefs)) { me.prefs = m.prefs; look(); drawTop(); }
-});
+}
+document.addEventListener('visibilitychange', prefsAgain);
 function keep(change) {
   me.prefs = { ...prefs(), ...change }; look(); drawTop();
   clearTimeout(saveTimer); unsaved = true; saveTimer = setTimeout(() => api('prefs', me.prefs).catch(e => toast('Not saved: ' + e.message)).finally(() => { unsaved = false; }), 400);
@@ -220,7 +221,15 @@ let sideEditing = false;
 const sideCur = () => ({ order: [], hidden: [], names: {}, pins: [], ...(prefs().side || {}) });
 const sideAll = () => [...sideItems(), ...sideCur().pins.map(x => ({ ...x, pin: true }))];
 const sideWho = () => String((here() || {}).id || me.name || '');
-const sideLayout = () => MENU.layout(sideAll(), sideCur(), !!me.owner, MENU.shut(localStorage, sideWho()));
+const sideLayout = () => MENU.layout(sideAll(), sideCur(), !!me.owner, MENU.shutOf(prefs().menuShut));
+// Folding a group is saved by itself, at once, and the person's other open apps hear of it.
+const sideFold = v => { me.prefs = { ...prefs(), menuShut: v }; drawTop(); return api('pref', { key: 'menuShut', value: v }); };
+// Once after the update: the folds this browser kept for itself go to the server, if it has none yet.
+function sideCarry() {
+  const who = sideWho(), c = MENU.carry(localStorage, who, prefs().menuShut);
+  if (!c) { if (prefs().menuShut) MENU.forget(localStorage, who); return; }
+  api('pref', { key: 'menuShut', value: c }).then(r => { MENU.forget(localStorage, who); if (me && r.prefs) { me.prefs = { ...prefs(), menuShut: r.prefs.menuShut }; drawTop(); } }).catch(() => { });
+}
 const sideSave = change => keep({ side: { ...sideCur(), ...change } });
 // Before or after another entry of the same group.
 function sideMove(id, target, after) { const order = MENU.moved(sideAll(), sideCur(), !!me.owner, id, target, after); if (order) sideSave({ order }); }
@@ -241,7 +250,7 @@ function drawTop() {
     // A folded group still says that the page you're on is in it, and how many notices wait.
     const inside = g.shut && g.items.some(x => x.href === now), unread = g.shut ? g.items.reduce((t, x) => t + (x.badge || 0), 0) : 0;
     if (g.single) return h('div', { className: 'side-sec side-one' }, g.items.map(link));
-    const fold = () => { MENU.fold(localStorage, sideWho(), g.id); drawTop(); topbar.querySelector('#side-h-' + g.id)?.focus(); };
+    const fold = () => { sideFold(MENU.folded(prefs().menuShut, g.id, Date.now())).catch(e => toast('Not saved: ' + e.message)); topbar.querySelector('#side-h-' + g.id)?.focus(); };
     return h('section', { className: 'side-sec', 'aria-labelledby': 'side-h-' + g.id },
       h('h2', { className: 'side-h' }, h('button', { id: 'side-h-' + g.id, className: inside ? 'on' : '', 'aria-expanded': String(!g.shut), 'aria-controls': 'side-g-' + g.id, title: g.title, onclick: fold }, h('span', { className: 'caret', 'aria-hidden': 'true' }, g.shut ? '▸' : '▾'), h('span', {}, g.title), unread ? count(unread) : null)),
       h('div', { id: 'side-g-' + g.id, className: 'side-items', hidden: g.shut }, g.shut ? [] : g.items.map(link)));
@@ -285,7 +294,7 @@ function sideEditor(n, L) {
     L.top.length ? rows('At the top', L.top) : null, L.groups.map(g => rows(g.title, g.items)),
     L.hidden.length ? [h('h2', {}, 'Hidden'), h('ul', { className: 'side-list' }, L.hidden.map(x => h('li', { className: 'off' }, x.icon ? icon(x.icon) : null, h('span', {}, x.name), h('button', { 'aria-label': 'Show ' + x.name, onclick: () => sideSave({ hidden: n.hidden.filter(y => y !== x.id) }) }, 'Show'))))] : null,
     h('div', { className: 'bar' }, h('button', { 'aria-pressed': String(narrow), onclick: () => { localStorage.sideNarrow = narrow ? '' : '1'; drawTop(); } }, narrow ? 'Full width' : 'Icons only'),
-      h('button', { onclick: () => { if (confirm('Put the menu back the way it came? Your order, hidden entries, pins and names go.')) { localStorage.removeItem('sideW'); localStorage.removeItem('sideNarrow'); localStorage.removeItem('menuShut:' + sideWho()); keep({ side: {} }); } } }, 'Reset')),
+      h('button', { onclick: () => { if (confirm('Put the menu back the way it came? Your order, hidden entries, pins and names go.')) { localStorage.removeItem('sideW'); localStorage.removeItem('sideNarrow'); keep({ side: {} }); sideFold({ at: Date.now(), shut: ['manage'] }).catch(() => { }); } } }, 'Reset')),
     h('button', { className: 'main-btn', onclick: () => { sideEditing = false; drawTop(); } }, 'Done'));
 }
 // Dragging with a mouse, a pen or a finger: a line shows where it will land.
@@ -558,6 +567,7 @@ function liveOpen() {
   es.onmessage = e => {
     let n; try { n = JSON.parse(e.data); } catch { return; }
     if (n.what === 'hello') { if (!liveMissed) return; liveMissed = false; n = { what: 'all' }; } // back after a gap: whatever happened meanwhile
+    if (n.what === 'prefs') return prefsAgain(); // a setting changed in another of this person's apps: the menu's folds, say
     if (liveTouches(n)) liveSoon();
   };
   es.onerror = () => {

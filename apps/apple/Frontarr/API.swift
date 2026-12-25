@@ -13,6 +13,7 @@ struct Card: Codable, Hashable, Identifiable {
     var left: Int?
     var plain: Bool? // on Plex, not in Frontarr’s copy yet
     var nth: Int?    // in a whole list: how many times it came earlier in it
+    var note: String? // a line under the title in place of the year: a show’s newest episode in “New TV”
     var id: String { key }
     var picture: String? { ["episode", "track"].contains(type) ? (showThumb ?? thumb) : thumb }
     var isSound: Bool { ["artist", "album", "track"].contains(type) }
@@ -22,7 +23,7 @@ struct Card: Codable, Hashable, Identifiable {
         switch type {
         case "episode": "\(number) · \(title)"
         case "album", "track": show ?? ""
-        default: year.flatMap { $0 > 0 ? String($0) : nil } ?? ""
+        default: note ?? year.flatMap { $0 > 0 ? String($0) : nil } ?? ""
         }
     }
     var spoken: String { [heading, detail, watched == true ? "watched" : (left ?? 0) > 0 ? "\(left!) unwatched" : nil].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", ") }
@@ -740,10 +741,17 @@ struct Done: Codable { var id: Int? }
     func sideMenu(of all: [Place]) -> MenuGroups.Layout { MenuGroups.layout(menuEntries(all), order: side.order ?? [], hidden: side.hidden ?? [], owner: me?.owner == true, shut: menuShut) }
     var sideMenu: MenuGroups.Layout { sideMenu(of: allPlaces) }
     /// Which groups are folded is kept on this Mac, for each person apart.
-    private var shutKey: String { "menuShut:" + (me?.name ?? "") }
-    var menuShut: [String] { _ = folds; return MenuGroups.shut(UserDefaults.standard.stringArray(forKey: shutKey)) }
-    func fold(_ group: String) { UserDefaults.standard.set(MenuGroups.folded(menuShut, group), forKey: shutKey); folds += 1 }
-    private var folds = 0
+    // Which groups are folded is one of the person's settings, so it is the same in every app. With no server
+    // it is kept and sent later, like any setting; the server keeps the newest.
+    var menuShut: [String] { MenuGroups.shutOf(prefs["menuShut"]?.read(MenuGroups.Folds.self)?.shut) }
+    func fold(_ group: String) { keep("menuShut", .of(MenuGroups.Folds(at: (Date.now.timeIntervalSince1970 * 1000).rounded(), shut: MenuGroups.folded(menuShut, group)))) }
+    /// Once after the update: the folds this Mac kept for itself go to the server (at 1: only if it has none yet), then the note is dropped.
+    func carryFolds() {
+        let key = "menuShut:" + (me?.name ?? "")
+        guard let kept = UserDefaults.standard.stringArray(forKey: key) else { return }
+        if let l = MenuGroups.carry(kept, serverHas: prefs["menuShut"] != nil) { keep("menuShut", .of(MenuGroups.Folds(at: 1, shut: l))) }
+        UserDefaults.standard.removeObject(forKey: key)
+    }
     func rowOpt(_ title: String) -> RowOpt { prefs["home"]?["rows"]?[title]?.read(RowOpt.self) ?? RowOpt() }
 
     struct Theme: Codable, Identifiable {
@@ -772,8 +780,9 @@ struct Done: Codable { var id: Int? }
         if await choose() { if me?.signedIn != true { await load() }; changes += 1 }
         guard me?.signedIn == true, !unsaved, let m: Me = try? await get("me"), m.signedIn else { return }
         if m.locked == true { return Lock.shared.refused() }
-        guard !unsaved, m.prefs != me?.prefs else { return }
-        me?.prefs = m.prefs
+        guard !unsaved else { return }
+        if m.prefs != me?.prefs { me?.prefs = m.prefs }
+        carryFolds() // the server has just answered with this person's settings
     }
     var accent: Color {
         if draft == nil, !usingLight, let a = prefs["accent"]?.text, a.count == 7, let v = UInt(a.dropFirst(), radix: 16) { return Color(hex: v) }

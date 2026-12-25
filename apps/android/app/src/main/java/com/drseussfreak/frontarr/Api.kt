@@ -40,15 +40,15 @@ fun JSONObject.strings(k: String): List<String> = optJSONArray(k).strings()
 fun obj(vararg p: Pair<String, Any?>) = JSONObject().apply { p.forEach { put(it.first, it.second) } }
 fun JSONObject.copy() = JSONObject(toString())
 
-data class Card(val key: String, val type: String, val title: String, val year: Int = 0, val thumb: String = "", val show: String = "", val showKey: String = "", val showThumb: String = "", val season: Int = 0, val episode: Int = 0, val duration: Long = 0, val offset: Long = 0, val watched: Boolean = false, val left: Int = 0, val nth: Int = 0) {
+data class Card(val key: String, val type: String, val title: String, val year: Int = 0, val thumb: String = "", val show: String = "", val showKey: String = "", val showThumb: String = "", val season: Int = 0, val episode: Int = 0, val duration: Long = 0, val offset: Long = 0, val watched: Boolean = false, val left: Int = 0, val nth: Int = 0, /** A line under the title in place of the year: a show's newest episode in "New TV". */ val note: String = "") {
     val isSound get() = type == "artist" || type == "album" || type == "track"
     val picture get() = if (type == "episode" || type == "track") showThumb.ifEmpty { thumb } else thumb
     val number get() = "S$season E$episode"
     val heading get() = if (type == "episode") show.ifEmpty { title } else title
-    val detail get() = when (type) { "episode" -> "$number · $title"; "album", "track" -> show; else -> if (year > 0) "$year" else "" }
+    val detail get() = when (type) { "episode" -> "$number · $title"; "album", "track" -> show; else -> note.ifEmpty { if (year > 0) "$year" else "" } }
     val spoken get() = listOf(heading, detail, if (watched) "watched" else if (left > 0) "$left unwatched" else "").filter { it.isNotEmpty() }.joinToString()
 }
-fun JSONObject.card() = Card(s("key"), s("type"), s("title"), optInt("year"), s("thumb"), s("show"), s("showKey"), s("showThumb"), optInt("season"), optInt("episode"), optLong("duration"), optLong("offset"), optBoolean("watched"), optInt("left"), optInt("nth"))
+fun JSONObject.card() = Card(s("key"), s("type"), s("title"), optInt("year"), s("thumb"), s("show"), s("showKey"), s("showThumb"), optInt("season"), optInt("episode"), optLong("duration"), optLong("offset"), optBoolean("watched"), optInt("left"), optInt("nth"), s("note"))
 fun JSONObject.cards(k: String) = list(k).map { it.card() }
 
 /** [locked]: the lock is shut. [confirm]: the PIN is wanted once more for this. */
@@ -430,6 +430,7 @@ object Api {
         if (m.optBoolean("locked")) { Lock.refused(); return@launch }
         val p = m.optJSONObject("prefs") ?: return@launch
         if (saving?.isActive != true && p.toString() != settings.toString()) settings = p
+        if (!onCopy && saving?.isActive != true) menuCarry() // the server has just answered with this person's settings
     }
     fun mark(key: String, w: Boolean) = run({ changes++ }) { post("watched/$key", "watched" to w) }
     /** Off Up next until something newer happens there: more of it is watched, or a new episode arrives. */

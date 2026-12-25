@@ -478,18 +478,23 @@ func (a *app) upNext(u *user, now time.Time, cont []card) ([]card, error) {
 
 // upNextPlace puts Up next right after Continue watching in this person's
 // saved order of Home's rows, once, so every app shows it there.
-func (a *app) upNextPlace(u *user) {
+func (a *app) upNextPlace(u *user) { a.rowPlace(u, "Continue watching", "Up next") }
+
+// rowPlace puts a row that is new to Frontarr right after another in an order
+// of Home rows this person saved before it existed, once. With no saved order
+// the rows come as built, and a row already in the order stays where it is.
+func (a *app) rowPlace(u *user, after, row string) {
 	var p map[string]any
 	if json.Unmarshal(a.prefs(u), &p) != nil {
 		return
 	}
 	h, _ := p["home"].(map[string]any)
 	order, _ := h["order"].([]any)
-	i := slices.Index(order, any("Continue watching"))
-	if i < 0 || slices.Contains(order, any("Up next")) {
+	i := slices.Index(order, any(after))
+	if i < 0 || slices.Contains(order, any(row)) {
 		return
 	}
-	h["order"] = slices.Insert(order, i+1, any("Up next"))
+	h["order"] = slices.Insert(order, i+1, any(row))
 	if b, err := json.Marshal(p); err == nil {
 		a.st.setKV(fmt.Sprintf("prefs:%d", u.ID), string(b))
 	}

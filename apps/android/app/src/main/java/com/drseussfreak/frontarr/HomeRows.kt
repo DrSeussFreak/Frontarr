@@ -110,11 +110,17 @@ private fun RowChoices(title: String, close: () -> Unit, got: (JSONObject?) -> U
 fun sideNow(): JSONObject = (Api.settings.optJSONObject("side") ?: JSONObject()).copy()
 fun keepSide(f: (JSONObject) -> Unit) = Api.keep("side", sideNow().also(f))
 
-// Which groups are folded is kept on this device, for each person apart.
-private var folds by mutableIntStateOf(0)
-private fun shutKey() = "menuShut:" + (Api.me?.s("name") ?: "")
-fun menuShut(): List<String> { folds; return MenuGroups.shut(Api.prefs.getString(shutKey(), null)) }
-fun menuFold(group: String) { Api.prefs.edit().putString(shutKey(), JSONArray(MenuGroups.folded(menuShut(), group)).toString()).apply(); folds++ }
+// Which groups are folded is one of the person's settings ("menuShut": when it changed, and the groups), so it is
+// the same in every app. With no server it is kept and sent later, like any setting; the server keeps the newest.
+private fun shutNow(at: Long, shut: List<String>) = Api.keep("menuShut", JSONObject().put("at", at).put("shut", JSONArray(shut)))
+fun menuShut(): List<String> = MenuGroups.shutOf(Api.settings.optJSONObject("menuShut")?.takeIf { it.optJSONArray("shut") != null }?.strings("shut"))
+fun menuFold(group: String) = shutNow(System.currentTimeMillis(), MenuGroups.folded(menuShut(), group))
+/** Once after the update: the folds this device kept for itself go to the server (at 1: only if it has none yet), then the note is dropped. */
+fun menuCarry() {
+    val key = "menuShut:" + (Api.me?.s("name") ?: ""); val kept = Api.prefs.getString(key, null) ?: return
+    MenuGroups.carry(kept, Api.settings.has("menuShut"))?.let { shutNow(1, it) }
+    Api.prefs.edit().remove(key).apply()
+}
 
 /** The menu while it's being arranged: an entry moves inside its own group. Long-press ⠿ and drag (a line shows where it lands), or use the arrows. */
 @Composable

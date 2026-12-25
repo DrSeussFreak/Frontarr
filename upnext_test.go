@@ -140,7 +140,7 @@ func TestUpNextOnHome(t *testing.T) {
 	home := func() []card { return rows()["Up next"] }
 	a.st.setKV("prefs:7", `{"home":{"order":["New movies","Continue watching","Music"]}}`)
 	up := home()
-	if v := a.st.kv("prefs:7"); !strings.Contains(v, `"order":["New movies","Continue watching","Up next","Music"]`) {
+	if v := a.st.kv("prefs:7"); !strings.Contains(v, `"order":["New movies","New TV","Continue watching","Up next","Music"]`) {
 		t.Error("Up next should come right after Continue watching in the saved order:", v)
 	}
 	if !strings.Contains(keysOf(up), "3012") || strings.Contains(keysOf(up), "3011") {

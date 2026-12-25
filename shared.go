@@ -190,11 +190,61 @@ func (a *app) savePrefs(c *call) (any, error) {
 		return nil, bad("Those settings are too large to save.")
 	}
 	was := a.prefs(c.u)
+	folded := a.newestShut(was, in)
+	if b, err = json.Marshal(in); err != nil {
+		return nil, err
+	}
 	if err := a.st.setKV(fmt.Sprintf("prefs:%d", c.u.ID), string(b)); err != nil {
 		return nil, err
 	}
 	a.stampPrefs(c, was, in)
+	if folded {
+		a.sayPrefs(c.u.ID)
+	}
 	return map[string]bool{"ok": true}, nil
+}
+
+// ---- the menu's folded groups ----
+//
+// Which groups of the menu a person folded away is one of their settings,
+// "menuShut": {"at": when it was last changed, in milliseconds by the device's
+// clock, "shut": the groups' ids}. It is the same in every app they use, so a
+// group folded on the Mac is folded on the web and the phone too.
+//
+// The apps save all settings at once, and an app that has been open a while
+// would put back the folds it remembers. So the newest change wins here: folds
+// that are no newer than the ones kept are left out of whatever is saved. An
+// app carrying up the folds it kept for itself before this existed says at: 1,
+// which only counts while nothing is kept yet, so the first device to report
+// wins and nobody's menu jumps afterwards.
+
+const prefShut = "menuShut"
+
+func shutAt(v any) int64 {
+	m, _ := v.(map[string]any)
+	at, _ := m["at"].(float64)
+	return int64(at)
+}
+
+// newestShut leaves in the folds that are newest, the ones kept or the ones
+// arriving, and says whether the arriving ones were.
+func (a *app) newestShut(was json.RawMessage, in map[string]any) bool {
+	var old map[string]any
+	json.Unmarshal(was, &old)
+	if shutAt(in[prefShut]) > shutAt(old[prefShut]) {
+		return true
+	}
+	if v, ok := old[prefShut]; ok {
+		in[prefShut] = v
+	} else {
+		delete(in, prefShut)
+	}
+	return false
+}
+
+// sayPrefs tells this person's other open apps that a setting of theirs changed.
+func (a *app) sayPrefs(uid int64) {
+	a.say(notice{What: "prefs"}, func(id int64) bool { return id == uid })
 }
 
 // rate sets this person's own rating on Plex, 0 to 10; -1 clears it.

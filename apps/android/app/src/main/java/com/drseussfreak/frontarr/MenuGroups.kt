@@ -46,7 +46,7 @@ object MenuGroups {
     private fun rank(id: String) = rankOf[id] ?: when { id == "home" -> 0; id == "search" -> 1; id.startsWith("lib") -> 2; id.startsWith("abs") -> 3; else -> 99 }
     private fun where(g: String) = when (g) { "top" -> -1; "bottom" -> 99; else -> GROUPS.indexOfFirst { it.first == g } }
 
-    /** Sorts the entries into the menu. order and hidden are what the person saved; shut is the groups folded on this device. */
+    /** Sorts the entries into the menu. order and hidden are what the person saved; shut is the groups the person folded. */
     fun layout(entries: List<Entry>, order: List<String>, hidden: List<String>, owner: Boolean, shut: List<String> = listOf()): Layout {
         fun at(id: String) = order.indexOf(id).let { if (it < 0) 1_000_000 else it }
         val seen = HashSet<String>()
@@ -67,7 +67,9 @@ object MenuGroups {
         return ids
     }
 
-    /** Which groups are folded is kept on this device, for each person apart: read from what was kept (null: never changed). */
-    fun shut(kept: String?): List<String> = kept?.let { k -> runCatching { org.json.JSONArray(k).let { a -> (0 until a.length()).map { a.getString(it) } } }.getOrNull() } ?: START_SHUT
+    /** Which groups are folded is one of the person's settings, the same in every app (null: never changed). The server keeps the newest. */
+    fun shutOf(saved: List<String>?): List<String> = saved ?: START_SHUT
+    /** Before that, each device kept its own note. What to send up once, or null: nothing kept, a broken note, or the server has folds already. */
+    fun carry(kept: String?, serverHas: Boolean): List<String>? = if (serverHas) null else kept?.let { k -> runCatching { org.json.JSONArray(k).let { a -> (0 until a.length()).map { a.getString(it) } } }.getOrNull() }
     fun folded(now: List<String>, group: String): List<String> = if (group in now) now - group else now + group
 }

@@ -88,6 +88,7 @@ type card struct {
 	Left      int    `json:"left"`            // unwatched episodes of a show or season
 	Plain     bool   `json:"plain,omitempty"` // on Plex but not in the copy yet
 	Nth       int    `json:"nth,omitempty"`   // in a list holding a title more than once: which one this is
+	Note      string `json:"note,omitempty"`  // a line of its own under the title, in place of the year: a show's newest episode in "New TV"
 }
 
 const cardCols = `i.key,i.type,i.title,ifnull(i.year,0),i.thumb,i.show_title,i.show_key,

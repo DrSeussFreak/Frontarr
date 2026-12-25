@@ -73,16 +73,23 @@ const MENU = (() => {
     return ids;
   }
 
-  // Which groups are folded is kept on this device, for each person apart.
+  // Which groups are folded is one of the person's settings, kept on the server so
+  // it is the same in every app: menuShut = { at: when it changed, shut: [group ids] }.
+  // The server keeps the newest (shared.go).
+  const shutOf = v => v && Array.isArray(v.shut) ? v.shut.filter(x => typeof x === 'string') : [...START_SHUT];
+  function folded(v, group, at) {
+    const now = shutOf(v);
+    return { at, shut: now.includes(group) ? now.filter(x => x !== group) : [...now, group] };
+  }
+  // Before that, each device kept its own note. carry gives that note as folds to
+  // send up once (at: 1 only counts while the server has none), or null when there
+  // is nothing to carry; forget drops the note.
   const key = who => 'menuShut:' + (who || '');
-  function shut(store, who) {
-    try { const v = JSON.parse(store[key(who)] || 'null'); if (Array.isArray(v)) return v.filter(x => typeof x === 'string'); } catch { }
-    return [...START_SHUT];
+  function carry(store, who, v) {
+    if (v || store[key(who)] == null) return null;
+    try { const l = JSON.parse(store[key(who)]); if (Array.isArray(l)) return { at: 1, shut: l.filter(x => typeof x === 'string') }; } catch { }
+    return null;
   }
-  function fold(store, who, group) {
-    const now = shut(store, who), next = now.includes(group) ? now.filter(x => x !== group) : [...now, group];
-    store[key(who)] = JSON.stringify(next);
-    return next;
-  }
-  return { GROUPS, IN, OWNER, groupOf, layout, moved, shut, fold };
+  const forget = (store, who) => { delete store[key(who)]; };
+  return { GROUPS, IN, OWNER, groupOf, layout, moved, shutOf, folded, carry, forget };
 })();

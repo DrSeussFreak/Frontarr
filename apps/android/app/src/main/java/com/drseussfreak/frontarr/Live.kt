@@ -180,6 +180,7 @@ object Live {
     }
 
     private fun heard(n: LiveNotice) {
+        if (n.what == "prefs") { Api.refreshSettings(); return } // a setting changed in another of this person's apps: the menu's folds, say
         due.add(n, first = n.what == "hello" && !greeted)
         if (n.what == "hello") greeted = true
         soon()

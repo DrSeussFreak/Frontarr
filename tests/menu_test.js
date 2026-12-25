@@ -56,11 +56,13 @@ order = M.moved(items, { order }, true, 'live', 'dvr', true);
 eq(groups(M.layout(items, { order }, true, [])).live, ['dvr', 'live'], 'moved last'); eq(groups(M.layout(items, { order }, true, [])).movies, ['lib3', 'lib1'], 'Movies kept');
 eq(groups(M.layout(items, { order }, true, [])).lists, ['watchlist', 'fixed', 'smart', 'collection'], 'other groups untouched');
 
-// Folding: Manage starts folded; a change is kept for that person only.
-const store = {};
-eq(M.shut(store, 'ann'), ['manage'], 'Manage starts folded');
-eq(M.fold(store, 'ann', 'manage'), [], 'opened'); eq(M.fold(store, 'ann', 'lists'), ['lists'], 'folded');
-eq(M.shut(store, 'ann'), ['lists'], 'remembered'); eq(M.shut(store, 'bob'), ['manage'], 'each person apart');
-store['menuShut:bob'] = 'not json'; eq(M.shut(store, 'bob'), ['manage'], 'a broken note is ignored');
+// Folding: Manage starts folded; the folds are the person's own setting, stamped with the time.
+eq(M.shutOf(undefined), ['manage'], 'Manage starts folded'); eq(M.shutOf({ at: 5, shut: [] }), [], 'nothing folded is kept too'); eq(M.shutOf('junk'), ['manage'], 'a broken value is ignored');
+eq(M.folded(undefined, 'manage', 10), { at: 10, shut: [] }, 'opened'); eq(M.folded({ at: 10, shut: [] }, 'lists', 20), { at: 20, shut: ['lists'] }, 'folded');
+// What a device kept for itself before is carried up once, for that person only.
+const store = { 'menuShut:ann': '["lists"]', 'menuShut:bob': 'not json' };
+eq(M.carry(store, 'ann', undefined), { at: 1, shut: ['lists'] }, 'carried up'); eq(M.carry(store, 'ann', { at: 9, shut: [] }), null, 'not when the server has folds');
+eq(M.carry(store, 'bob', undefined), null, 'a broken note is not carried'); eq(M.carry(store, 'cat', undefined), null, 'nothing to carry');
+M.forget(store, 'ann'); eq(Object.keys(store), ['menuShut:bob'], 'forgotten for that person only');
 eq(M.layout(items, {}, true, ['manage']).groups.find(g => g.id === 'manage').shut, true, 'layout says folded');
 print(bad ? bad + ' failed' : 'menu: all pass');

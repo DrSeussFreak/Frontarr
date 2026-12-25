@@ -19,6 +19,7 @@ In the order they come unless you move them:
 | **Continue watching** | What you are part way through |
 | **Up next** | The next episode or film for you |
 | **New movies** | The films added most recently |
+| **New TV** | The shows that got an episode most recently, newest first. One card for each show, however many episodes came; under the name it says which episode is the newest (for example "S1 E2 · The Sorting Hat"). The card opens the show. |
 | **Continue listening** | Audiobooks you are part way through |
 | **New in** (library name) | The newest albums in each music or audiobook library |
 | A playlist or collection | Only if you put it on Home |

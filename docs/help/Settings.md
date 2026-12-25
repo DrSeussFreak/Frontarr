@@ -74,7 +74,7 @@ See [Playing and resume](Playing-and-Resume.md) and [Music](Music.md).
 | Setting | What it does | Kept |
 |---|---|---|
 | Menu | order inside each group, rename, hide. Arrange it on the menu itself with **Edit menu**; **Settings** → **Menu** lists what is hidden. See [The menu](The-Menu.md). | Yours |
-| Folded groups of the menu | which groups are folded away | This device, for each person |
+| Folded groups of the menu | which groups are folded away | Yours: the same in every app |
 | Menu width, icons only or full (web, Mac) | how wide the menu is | This device |
 | **Home rows** | order and show or hide the rows on Home. Web: arrows and Hide. Mac: drag and switches. Android: **Up**, **Down** and switches. | Yours |
 | **Keyboard shortcuts** (web) | change the letter keys. See [Keyboard shortcuts](Keyboard-Shortcuts.md) | Yours |

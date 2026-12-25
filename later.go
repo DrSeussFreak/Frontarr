@@ -197,6 +197,9 @@ func (a *app) savePref(c *call) (any, error) {
 	if json.Unmarshal(a.prefs(c.u), &p) != nil || p == nil {
 		p = map[string]any{}
 	}
+	if in.Key == prefShut && shutAt(in.Value) <= shutAt(p[prefShut]) {
+		return map[string]any{"ok": true, "prefs": a.prefs(c.u)}, nil // older folds: the ones kept stay
+	}
 	if in.Value == nil {
 		delete(p, in.Key)
 	} else {
@@ -210,6 +213,9 @@ func (a *app) savePref(c *call) (any, error) {
 		return nil, err
 	}
 	a.stamp(c.r, c.u.ID, "pref:"+in.Key)
+	if in.Key == prefShut {
+		a.sayPrefs(c.u.ID)
+	}
 	return map[string]any{"ok": true, "prefs": json.RawMessage(b)}, nil
 }
 

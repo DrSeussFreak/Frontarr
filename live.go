@@ -41,7 +41,7 @@ var (
 // notice is all a page is told: what kind of thing changed and which ids.
 // Never names, never anything secret; the page asks for the rest as itself.
 type notice struct {
-	What    string   `json:"what"` // "state": watched or progress; "title": its details; "library": new titles or a scan; "all": ask again for whatever is shown
+	What    string   `json:"what"` // "state": watched or progress; "title": its details; "library": new titles or a scan; "all": ask again for whatever is shown; "prefs": this person's settings changed on another device
 	Keys    []string `json:"keys,omitempty"`
 	Section string   `json:"section,omitempty"`
 }

@@ -24,7 +24,7 @@ Home and Search are at the top. Under them are groups, one for each kind of thin
 
 You only see what applies to you. A group with nothing in it for you is not shown. Not every app has every page: **Explore**, **Add titles** and **Plex copy** are on the web, **Webhooks** is a menu entry on the Mac and Android (on the web it is in Settings). See [App differences](App-Differences.md).
 
-**Manage** starts folded. Which groups are folded is remembered on that device, for each person separately. A folded group whose page you are on is highlighted, and on the web a folded **Yours** shows the number of unread notices.
+**Manage** starts folded. Which groups are folded is yours and is the same everywhere: fold **Manage** on the Mac and it is folded on the web and on your phone too, within a moment if they are open. Each person has their own, also on a shared device. With no connection the app remembers the change and sends it when the server is back; the newest change wins. (Before Android 0.2.62 and Mac 0.2.27 each device remembered its own; what your device had was carried over once.) A folded group whose page you are on is highlighted, and on the web a folded **Yours** shows the number of unread notices.
 
 Below the groups are **Edit menu** and, for the owner, **Refresh libraries** (see [Managing libraries](Managing-Libraries.md)).
 
@@ -59,6 +59,6 @@ Open a playlist or collection and choose **Pin to menu**. It is added at the end
 
 ## For developers
 
-The table of groups is in one file per app, each with its own test: `web/menu.js` (`tests/menu_test.js`), `apps/android/.../MenuGroups.kt` (`MenuGroupsTest.kt`) and `apps/apple/Frontarr/MenuGroups.swift` (`apps/mac/check-menu.sh`). Change all three together. The tests check that every entry lands in exactly one group, that an older saved order still shows every entry, and that owner-only entries never show for anyone else. Entry ids never change: the saved order (`side.order` in a person's settings) is a flat list of ids. A library is placed by its kind (movie, show, artist, audiobook, photo); anything from Audiobookshelf goes to Books. Folded groups are kept on the device under `menuShut:<person>`.
+The table of groups is in one file per app, each with its own test: `web/menu.js` (`tests/menu_test.js`), `apps/android/.../MenuGroups.kt` (`MenuGroupsTest.kt`) and `apps/apple/Frontarr/MenuGroups.swift` (`apps/mac/check-menu.sh`). Change all three together. The tests check that every entry lands in exactly one group, that an older saved order still shows every entry, and that owner-only entries never show for anyone else. Entry ids never change: the saved order (`side.order` in a person's settings) is a flat list of ids. A library is placed by its kind (movie, show, artist, audiobook, photo); anything from Audiobookshelf goes to Books. Folded groups are the setting `menuShut` (`{at, shut}`) in the person's settings on the server; the server keeps the newest (`shared.go`) and tells the person's other open apps with a `prefs` line on `/api/events`.
 
 Related pages: [Settings](Settings.md), [Home](Home-Screen.md), [Web app](Web-App.md), [Mac app](Mac-App.md), [Android app](Android-App.md).

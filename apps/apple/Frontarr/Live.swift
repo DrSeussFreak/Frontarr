@@ -129,6 +129,7 @@ func liveWait(_ failures: Int) -> Double { min(60, pow(2, Double(max(0, min(fail
     }
 
     private func heard(_ n: LiveNotice) {
+        if n.what == "prefs" { Task { await model?.refreshPrefs() }; return } // a setting changed in another of this person's apps: the menu's folds, say
         due.add(n, first: n.what == "hello" && !greeted)
         if n.what == "hello" { greeted = true }
         guard !due.isEmpty, drawing == nil else { return }
