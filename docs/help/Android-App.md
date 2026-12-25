@@ -4,16 +4,16 @@ One Android app serves phones, tablets, Google TV and Fire TV. It connects to a 
 
 ## In plain words
 
-Unlike the Mac app, it has no server inside. You give it your server's address and sign in. There is no store listing: you build the app file (an APK) and install it yourself.
+Unlike the Mac app, it has no server inside. You give it your server's address and sign in. There is no store listing: you download the app file (an APK) from the project's releases page, or build it, and install it yourself.
 
 ## How to use it
 
 ### Installing and updating
 
-1. In `apps/android`, run `./build.sh`. It needs the Android tools, Java and Gradle. It makes `build/Frontarr.apk`. (`./build.sh debug` makes a test build.)
+1. Download `Frontarr.apk` from the [latest release](https://github.com/DrSeussFreak/Frontarr/releases/latest). Or build it: in `apps/android`, run `./build.sh`. It needs the Android tools, Java and Gradle, and makes `build/Frontarr.apk`. (`./build.sh debug` makes a test build.)
 2. Copy the file to the device and install it. You may need to allow installs from outside a store.
 
-To update, build again and install over the old one. The first build makes a signing key in `~/.frontarr-signing`. **Back that folder up.** An update must be signed with the same key, or Android will not install it over the old app.
+To update, download or build again and install over the old one. A downloaded app and one you built yourself are signed with different keys, so Android will not install one over the other: stay with one, or remove the app first (its downloads and settings on that device go with it). The first build makes a signing key in `~/.frontarr-signing`. **Back that folder up.** An update must be signed with the same key, or Android will not install it over the old app.
 
 It needs Android 8 (API 26) or later.
 

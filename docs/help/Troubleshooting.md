@@ -14,7 +14,7 @@ What to try when something does not work, starting with the most common problems
 |---|---|---|
 | "Set Frontarr up first on the computer it runs on." | The first sign-in is only allowed from the computer the server runs on, unless the server was started with `SETUP_FROM=any`. | Do the first sign-in on that computer. The Docker image already sets `SETUP_FROM=any`. See [Server settings and environment](Server-Settings-and-Environment.md). |
 | "That Plex account doesn't own a server. The owner has to sign in first." | The first person to sign in must own the Plex server. | Sign in first with the account that owns the Plex server. See [Signing in and people](Signing-In-and-People.md). |
-| Portainer cannot pull the image | A private image needs a registry sign-in. | Add `ghcr.io` under Registries with a token that has only `read:packages`. See [Installing the server](Installing-the-Server.md). |
+| Portainer cannot pull the image | The image is public and needs no sign-in, so the machine cannot reach `ghcr.io`, or an old registry sign-in for `ghcr.io` has run out. | Check the machine's connection. Remove any `ghcr.io` entry under Registries, or renew its token. See [Installing the server](Installing-the-Server.md). |
 | The container stops at once and the log shows a `sudo chown -R ...` line | You gave the container a `user:` that cannot write to the data folder. | Run the command the log prints, or remove the `user:` line and let the server set the folder up by itself. |
 | The log says "Staying root, as before" | The container is not allowed to change user. | Nothing is broken. To run as an ordinary user, do not drop the rights it needs for that. See [Installing the server](Installing-the-Server.md). |
 

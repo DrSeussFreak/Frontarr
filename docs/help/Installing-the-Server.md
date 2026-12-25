@@ -16,8 +16,8 @@ Pick one way.
 
 ### With Portainer
 
-1. While the server image is private, Portainer needs permission to pull it (skip steps 1 and 2 if the image is public). Go to **Registries**, then **Add registry**, then **Custom registry**.
-2. Use the address `ghcr.io`. Turn authentication on. Enter your GitHub name and a GitHub token (classic) that has only the `read:packages` permission.
+1. The server image is public, so Portainer needs no sign-in to pull it.
+2. Open Portainer.
 3. Go to **Stacks**, then **Add stack**, then **Web editor**. Name the stack `frontarr`.
 4. Paste the file `deploy/portainer/stack.yml`. Everything is in it. No env file or variables are needed.
 5. Deploy the stack.
@@ -25,7 +25,7 @@ Pick one way.
 
 ### With Docker Compose
 
-1. While the image is private, log in to `ghcr.io` on that machine with a GitHub token that has only `read:packages` (for example with `docker login ghcr.io`).
+1. The image is public, so no login to `ghcr.io` is needed.
 2. Use `docker-compose.yml` from the project.
 3. Run `docker compose up -d`.
 4. Do the first sign-in (below).

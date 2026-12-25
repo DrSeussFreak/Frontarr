@@ -1,9 +1,7 @@
 # Frontarr for Portainer: Stacks -> Add stack -> Web editor. Name the stack
 # frontarr and paste this file. Everything is in here: no env file or variables.
 #
-# The image is private. First add it under Registries -> Add registry ->
-# Custom registry: ghcr.io, with authentication on, your GitHub name, and a
-# GitHub token (classic) that has only read:packages.
+# The image is public: no registry sign-in is needed.
 #
 # Then open http://<this server>:8788 and sign in with the Plex account that
 # owns the Plex server BEFORE putting Frontarr behind SWAG: the first owner of

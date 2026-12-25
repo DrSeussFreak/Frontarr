@@ -8,10 +8,10 @@ of the library's data and gives you the screens.
 - **Server + web app** (Go, this folder). `go run .` opens on http://127.0.0.1:8788.
 - **Mac app** (`apps/mac/build.sh`, code in `apps/apple`): native SwiftUI, with the server inside; installs to /Applications/DSF Tools.
   A new Mac asks for the server's address first; the server inside is offered under "No server yet?".
-- **Android app** (`apps/android/build.sh`): native Compose and Media3; one app for phones, tablets, Google TV and Fire TV.
+- **Android app** (`apps/android/build.sh`, or the APK on the [releases page](https://github.com/DrSeussFreak/Frontarr/releases/latest)): native Compose and Media3; one app for phones, tablets, Google TV and Fire TV.
   It connects to a running server, for example the Mac app at `<Mac's address>:8788`.
 - **Docker**: the always-on server, so the Mac app can be closed. `docker-compose.yml`, or `deploy/portainer/stack.yml` for Portainer;
-  `deploy/swag/frontarr.subdomain.conf.sample` puts it behind SWAG. GitHub builds the private image after every change to the server.
+  `deploy/swag/frontarr.subdomain.conf.sample` puts it behind SWAG. GitHub builds the public image `ghcr.io/drseussfreak/frontarr` after every change to the server.
   Then choose **Frontarr addresses** > **Change** in each app's Settings.
 
 ## What is copied from Plex
