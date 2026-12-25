@@ -1,0 +1,18 @@
+# Frontarr with Docker Compose: docker compose up -d
+# To build from source instead of pulling the published image:
+#   docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
+services:
+  frontarr:
+    # Frontarr makes the data folder its own by itself, then stops being root.
+    image: ghcr.io/drseussfreak/frontarr:latest
+    container_name: frontarr
+    restart: unless-stopped
+    ports:
+      - "8788:8788"
+    volumes:
+      - /opt/docker/frontarr/data:/data
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+          cpus: "1.00"

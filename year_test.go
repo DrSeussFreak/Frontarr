@@ -1,0 +1,26 @@
+package main
+
+import (
+	"strings"
+	"testing"
+	"time"
+)
+
+func TestYearInReview(t *testing.T) {
+	a, _, u, do := setup(t)
+	a.st.db.Exec(`INSERT INTO users(id,name,owner,account_token,server_token) VALUES(9,'Kid',0,'k','s')`)
+	at := time.Date(time.Now().Year(), 1, 2, 20, 0, 0, 0, time.Local).Unix()
+	a.st.db.Exec(`INSERT INTO plays VALUES('h1',1,'m1','movie','Film A','',0,0,?)`, at)
+	a.st.db.Exec(`INSERT INTO plays VALUES('h2',1,'m1','movie','Film A','',0,0,?)`, at+60)
+	a.st.db.Exec(`INSERT INTO plays VALUES('h3',9,'e1','episode','Ep','Show B',1,1,?)`, at)
+	a.st.db.Exec(`INSERT INTO plays VALUES('h4',1,'m2','movie','Future','',0,0,?)`, time.Now().Add(1000*time.Hour).Unix())
+	_, b := do("GET", "/api/year", nil)
+	if !strings.Contains(b, `"movies":2`) || !strings.Contains(b, `"title":"Film A","plays":2`) || strings.Contains(b, "Show B") || strings.Contains(b, "Future") {
+		t.Fatal(b)
+	}
+	_, b = do("GET", "/api/year?who=9", nil)
+	if !strings.Contains(b, `"episodes":1`) || !strings.Contains(b, "Show B") || strings.Contains(b, "Film A") {
+		t.Fatal(b)
+	}
+	_ = u
+}

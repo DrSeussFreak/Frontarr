@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="shortcut_continue">Seguir viendo</string>
+    <string name="shortcut_search">Buscar</string>
+    <string name="shortcut_live">TV en directo</string>
+    <string name="shortcut_downloads">Descargas</string>
+    <string-array name="say_search"><item>buscar</item><item>búsqueda</item></string-array>
+    <string-array name="say_live"><item>TV en directo</item><item>guía de TV</item><item>guía</item></string-array>
+    <string-array name="say_downloads"><item>descargas</item></string-array>
+</resources>

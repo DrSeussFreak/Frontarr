@@ -1,0 +1,8 @@
+apps
+.git
+*.md
+.github
+deploy
+data
+*.db*
+*_test.go

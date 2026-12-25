@@ -1,0 +1,44 @@
+## Frontarr for linuxserver SWAG
+# Copy to /config/nginx/proxy-confs/frontarr.subdomain.conf (drop .sample) and
+# restart SWAG. The certificate must cover frontarr.<your domain>: add "frontarr"
+# to SUBDOMAINS, or use a wildcard certificate.
+#
+# Sign in to Frontarr once at home (port 8788) before turning this on.
+#
+# If SWAG and Frontarr share a Docker network, keep $upstream_app frontarr (the
+# container name). Otherwise put the server's LAN IP there.
+#
+# Don't put Authelia or another sign-in in front: the phone, Mac and TV apps
+# can't get through it. Frontarr has its own sign-in, through Plex.
+
+server {
+    listen 443 ssl;
+    listen [::]:443 ssl;
+
+    server_name frontarr.*;
+
+    include /config/nginx/ssl.conf;
+
+    client_max_body_size 20m;
+
+    location / {
+        include /config/nginx/proxy.conf;
+        include /config/nginx/resolver.conf;
+        set $upstream_app frontarr;
+        set $upstream_port 8788;
+        set $upstream_proto http;
+        proxy_pass $upstream_proto://$upstream_app:$upstream_port;
+    }
+
+    # Video and music go straight through, instead of being kept on disk first.
+    location /stream/ {
+        include /config/nginx/proxy.conf;
+        include /config/nginx/resolver.conf;
+        proxy_buffering off;
+        proxy_max_temp_file_size 0;
+        set $upstream_app frontarr;
+        set $upstream_port 8788;
+        set $upstream_proto http;
+        proxy_pass $upstream_proto://$upstream_app:$upstream_port;
+    }
+}

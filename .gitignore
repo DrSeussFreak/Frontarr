@@ -1,0 +1,11 @@
+data/
+*.db
+*.db-wal
+*.db-shm
+/frontarr
+.env
+.DS_Store
+apps/*/build/
+.gradle/
+local.properties
+xcuserdata/

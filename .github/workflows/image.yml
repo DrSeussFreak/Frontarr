@@ -1,0 +1,86 @@
+name: Image
+
+on:
+  push:
+    branches: [main]
+    paths: ["*.go", "go.*", "web/**", "Dockerfile", ".dockerignore", ".github/workflows/image.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - run: go vet ./...
+      - run: go test ./...
+      - name: The container starts and answers
+        run: |
+          docker build -t frontarr:test .
+          docker run -d --name frontarr-test -p 8788:8788 frontarr:test
+          for i in $(seq 20); do curl -sf localhost:8788/healthz && break; sleep 1; done
+          curl -sf localhost:8788/api/me && curl -sf localhost:8788/themes.json | grep -q Matrix || { docker logs frontarr-test; exit 1; }
+      - name: Owns its data folder and doesn't stay root
+        run: |
+          set -e
+          up() { for i in $(seq 20); do curl -sf localhost:$1/healthz && return 0; sleep 1; done; docker logs $2; return 1; }
+          notroot() { u=$(ps -o uid= -p $(docker inspect -f '{{.State.Pid}}' $1) | tr -d ' '); echo "runs as uid $u"; [ "$u" != 0 ]; }
+          # An empty folder owned by root, as Docker makes it.
+          sudo mkdir -p /tmp/fr-root && sudo chown root:root /tmp/fr-root
+          docker run -d --name fr-root -p 8790:8788 -v /tmp/fr-root:/data frontarr:test
+          up 8790 fr-root && notroot fr-root
+          [ "$(stat -c %u:%g /tmp/fr-root)" = 65532:65532 ]
+          # A second start, with the folder already right.
+          docker restart fr-root && up 8790 fr-root && notroot fr-root
+          # A folder already made by the old busybox helper.
+          sudo mkdir -p /tmp/fr-old && sudo chown 65532:65532 /tmp/fr-old
+          docker run -d --name fr-old -p 8791:8788 -v /tmp/fr-old:/data frontarr:test
+          up 8791 fr-old && notroot fr-old
+          # PUID/PGID, as in linuxserver images.
+          sudo mkdir -p /tmp/fr-puid
+          docker run -d --name fr-puid -p 8792:8788 -e PUID=1000 -e PGID=1000 -v /tmp/fr-puid:/data frontarr:test
+          up 8792 fr-puid && notroot fr-puid
+          [ "$(stat -c %u:%g /tmp/fr-puid)" = 1000:1000 ]
+          # Started as another user that can't write: says what to do.
+          sudo mkdir -p /tmp/fr-ro && sudo chown root:root /tmp/fr-ro && sudo chmod 755 /tmp/fr-ro
+          docker run --name fr-ro --user 65532:65532 -v /tmp/fr-ro:/data frontarr:test || true
+          docker logs fr-ro 2>&1 | grep -q "sudo chown -R 65532:65532"
+          # Run as root on purpose with only DAC_OVERRIDE: stays root, as before.
+          sudo mkdir -p /tmp/fr-caps && sudo touch /tmp/fr-caps/old.db && sudo chown -R root:root /tmp/fr-caps
+          docker run -d --name fr-caps -p 8793:8788 --user 0:0 --cap-drop ALL --cap-add DAC_OVERRIDE --security-opt no-new-privileges:true -v /tmp/fr-caps:/data frontarr:test
+          up 8793 fr-caps
+          docker logs fr-caps 2>&1 | grep -q "Staying root, as before"
+
+  image:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/${{ github.repository_owner }}/frontarr
+          tags: |
+            type=raw,value=latest
+            type=sha,format=short
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
