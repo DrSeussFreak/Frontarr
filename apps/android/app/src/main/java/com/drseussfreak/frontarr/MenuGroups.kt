@@ -30,7 +30,8 @@ object MenuGroups {
     /** single: one entry only, shown as that entry with no heading over it, and never folded. */
     data class Group(val id: String, val title: String, val items: List<String>, val shut: Boolean, val single: Boolean = items.size == 1)
     /** all: every entry this person may have, hidden ones too, in menu order, each with its group. */
-    data class Layout(val all: List<Pair<String, String>>, val top: List<String>, val groups: List<Group>, val bottom: List<String>, val hidden: List<String>)
+    /** every: all the groups in the person's order, empty ones too, for "Move to group". */
+    data class Layout(val all: List<Pair<String, String>>, val top: List<String>, val groups: List<Group>, val bottom: List<String>, val hidden: List<String>, val every: List<Group> = groups)
 
     /** "top", a group's id, "bottom", or "" for the groups and dividers people once made themselves, which are gone. */
     fun groupOf(e: Entry): String = when {
@@ -44,27 +45,57 @@ object MenuGroups {
         else -> "yours"
     }
     private fun rank(id: String) = rankOf[id] ?: when { id == "home" -> 0; id == "search" -> 1; id.startsWith("lib") -> 2; id.startsWith("abs") -> 3; else -> 99 }
-    private fun where(g: String) = when (g) { "top" -> -1; "bottom" -> 99; else -> GROUPS.indexOfFirst { it.first == g } }
+    private val known = GROUPS.map { it.first }.toSet()
+    /**
+     * The person may arrange it: [saved] is the groups in their order, and into (below) says which group an entry
+     * was moved into. Both are kept with the person's other settings, so every app shows the same. This gives every
+     * group's id in the person's order; a group their saved order doesn't know comes after, in the order above.
+     */
+    fun groupOrder(saved: List<String>): List<String> = (saved.filter { it in known } + GROUPS.map { it.first }).distinct()
+    /** Where an entry is now: the group it was moved into, or its own. Home, Search and Settings don't move. */
+    fun placeOf(e: Entry, into: Map<String, String>): String = groupOf(e).let { home -> if (home.isEmpty() || home == "top" || home == "bottom") home else into[e.id]?.takeIf { it in known } ?: home }
 
-    /** Sorts the entries into the menu. order and hidden are what the person saved; shut is the groups the person folded. */
-    fun layout(entries: List<Entry>, order: List<String>, hidden: List<String>, owner: Boolean, shut: List<String> = listOf()): Layout {
+    /** Sorts the entries into the menu. order, hidden, into and groups are what the person saved; shut is the groups the person folded. */
+    fun layout(entries: List<Entry>, order: List<String>, hidden: List<String>, owner: Boolean, shut: List<String> = listOf(), into: Map<String, String> = mapOf(), groups: List<String> = listOf()): Layout {
         fun at(id: String) = order.indexOf(id).let { if (it < 0) 1_000_000 else it }
+        val gs = groupOrder(groups)
+        fun where(g: String) = when (g) { "top" -> -1; "bottom" -> 99; else -> gs.indexOf(g) }
         val seen = HashSet<String>()
-        val all = entries.mapIndexedNotNull { n, e -> val g = groupOf(e); if (g.isEmpty() || (!owner && e.id in OWNER) || !seen.add(e.id)) null else Triple(e.id, g, n) }
+        val all = entries.mapIndexedNotNull { n, e -> val g = placeOf(e, into); if (g.isEmpty() || (!owner && e.id in OWNER) || !seen.add(e.id)) null else Triple(e.id, g, n) }
             .sortedWith(compareBy({ where(it.second) }, { at(it.first) }, { rank(it.first) }, { it.third }))
         fun off(t: Triple<String, String, Int>) = t.second != "bottom" && t.first in hidden
         fun of(g: String) = all.filter { it.second == g && !off(it) }.map { it.first }
-        return Layout(all.map { it.first to it.second }, of("top"), GROUPS.map { (id, title) -> of(id).let { Group(id, title, it, it.size > 1 && id in shut) } }.filter { it.items.isNotEmpty() }, of("bottom"), all.filter(::off).map { it.first })
+        val every = gs.map { id -> of(id).let { Group(id, GROUPS.first { g -> g.first == id }.second, it, it.size > 1 && id in shut) } }
+        return Layout(all.map { it.first to it.second }, of("top"), every.filter { it.items.isNotEmpty() }, of("bottom"), all.filter(::off).map { it.first }, every)
     }
 
-    /** The order to save after an entry is put before or after another one of its own group; null when they aren't in the same group. */
-    fun moved(entries: List<Entry>, order: List<String>, owner: Boolean, id: String, target: String, after: Boolean): List<String>? {
-        val all = layout(entries, order, listOf(), owner).all
+    /** What to save after an entry changes place. */
+    data class Saved(val order: List<String>, val into: Map<String, String>)
+    private fun saved(entries: List<Entry>, into: Map<String, String>, id: String, group: String, ids: List<String>): Saved =
+        Saved(ids, if (entries.firstOrNull { it.id == id }?.let(::groupOf) == group) into - id else into + (id to group))
+    private fun fixed(g: String) = g == "top" || g == "bottom"
+    /** Before or after another entry, in whichever group that one is; null when it can't go there (Home and Search stay at the top, Settings at the bottom). */
+    fun placed(entries: List<Entry>, order: List<String>, into: Map<String, String>, groups: List<String>, owner: Boolean, id: String, target: String, after: Boolean): Saved? {
+        val all = layout(entries, order, listOf(), owner, into = into, groups = groups).all
         val a = all.firstOrNull { it.first == id } ?: return null; val t = all.firstOrNull { it.first == target } ?: return null
-        if (id == target || a.second != t.second) return null
+        if (id == target || (a.second != t.second && (fixed(a.second) || fixed(t.second)))) return null
         val ids = all.map { it.first }.filter { it != id }.toMutableList()
         ids.add(ids.indexOf(target) + if (after) 1 else 0, id)
-        return ids
+        return saved(entries, into, id, t.second, ids)
+    }
+    /** To the end of a group, which may be empty. */
+    fun sent(entries: List<Entry>, order: List<String>, into: Map<String, String>, groups: List<String>, owner: Boolean, id: String, group: String): Saved? {
+        val all = layout(entries, order, listOf(), owner, into = into, groups = groups).all
+        val a = all.firstOrNull { it.first == id } ?: return null
+        if (group !in known || fixed(a.second) || a.second == group) return null
+        return saved(entries, into, id, group, all.map { it.first }.filter { it != id } + id)
+    }
+    /** The groups' order after one is put before or after another; null when nothing changes. */
+    fun groupMoved(saved: List<String>, group: String, target: String, after: Boolean): List<String>? {
+        if (group !in known || target !in known || group == target) return null
+        val gs = groupOrder(saved).filter { it != group }.toMutableList()
+        gs.add(gs.indexOf(target) + if (after) 1 else 0, group)
+        return gs
     }
 
     /** Which groups are folded is one of the person's settings, the same in every app (null: never changed). The server keeps the newest. */

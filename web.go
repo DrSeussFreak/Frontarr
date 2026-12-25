@@ -1277,28 +1277,23 @@ func (a *app) smartPreview(c *call) (any, error) {
 
 // ---- copying ----
 
-// copyCounts are the numbers on the Plex copy page. The full records are counted
-// by the titles that have one: they are hundreds of megabytes themselves, and
-// going through them took a small server over a minute.
-var copyCounts = map[string]string{
-	"movies":      `SELECT count(*) FROM items i JOIN state s ON s.key=i.key WHERE s.user_id=? AND i.type='movie'`,
-	"shows":       `SELECT count(*) FROM items i JOIN state s ON s.key=i.key WHERE s.user_id=? AND i.type='show'`,
-	"episodes":    `SELECT count(*) FROM items i JOIN state s ON s.key=i.key WHERE s.user_id=? AND i.type='episode'`,
-	"artists":     `SELECT count(*) FROM items i JOIN state s ON s.key=i.key WHERE s.user_id=? AND i.type='artist'`,
-	"tracks":      `SELECT count(*) FROM items i JOIN state s ON s.key=i.key WHERE s.user_id=? AND i.type='track'`,
-	"photos":      `SELECT count(*) FROM items i JOIN state s ON s.key=i.key WHERE s.user_id=? AND i.type='photo'`,
-	"ratings":     `SELECT count(*) FROM state WHERE user_id=? AND rating>0`,
-	"playlists":   `SELECT count(*) FROM lists WHERE user_id=? AND source='plex' AND hidden=0`,
-	"smart":       `SELECT count(*) FROM lists WHERE user_id=? AND source IN('plex','collection') AND rules<>'' AND hidden=0`,
-	"smartLive":   `SELECT count(*) FROM lists WHERE user_id=? AND source IN('plex','collection') AND rules='' AND plex<>'' AND hidden=0`,
-	"collections": `SELECT count(*) FROM lists WHERE user_id=? AND kind='collection' AND hidden=0`,
-	"watchlist":   `SELECT count(*) FROM list_items WHERE list_id=(SELECT id FROM lists WHERE user_id=? AND kind='watchlist')`,
-	"full":        `SELECT count(*) FROM items i INDEXED BY items_full JOIN state s ON s.key=i.key WHERE s.user_id=? AND i.detail_at>0`,
-}
-
 func (a *app) copyInfo(c *call) (any, error) {
 	n := map[string]int{}
-	for k, q := range copyCounts {
+	for k, q := range map[string]string{
+		"movies":      `SELECT count(*) FROM items i JOIN state s ON s.key=i.key WHERE s.user_id=? AND i.type='movie'`,
+		"shows":       `SELECT count(*) FROM items i JOIN state s ON s.key=i.key WHERE s.user_id=? AND i.type='show'`,
+		"episodes":    `SELECT count(*) FROM items i JOIN state s ON s.key=i.key WHERE s.user_id=? AND i.type='episode'`,
+		"artists":     `SELECT count(*) FROM items i JOIN state s ON s.key=i.key WHERE s.user_id=? AND i.type='artist'`,
+		"tracks":      `SELECT count(*) FROM items i JOIN state s ON s.key=i.key WHERE s.user_id=? AND i.type='track'`,
+		"photos":      `SELECT count(*) FROM items i JOIN state s ON s.key=i.key WHERE s.user_id=? AND i.type='photo'`,
+		"ratings":     `SELECT count(*) FROM state WHERE user_id=? AND rating>0`,
+		"playlists":   `SELECT count(*) FROM lists WHERE user_id=? AND source='plex' AND hidden=0`,
+		"smart":       `SELECT count(*) FROM lists WHERE user_id=? AND source IN('plex','collection') AND rules<>'' AND hidden=0`,
+		"smartLive":   `SELECT count(*) FROM lists WHERE user_id=? AND source IN('plex','collection') AND rules='' AND plex<>'' AND hidden=0`,
+		"collections": `SELECT count(*) FROM lists WHERE user_id=? AND kind='collection' AND hidden=0`,
+		"watchlist":   `SELECT count(*) FROM list_items WHERE list_id=(SELECT id FROM lists WHERE user_id=? AND kind='watchlist')`,
+		"full":        `SELECT count(*) FROM details d JOIN state s ON s.key=d.key WHERE s.user_id=?`,
+	} {
 		var v int
 		if err := a.st.db.QueryRow(q, c.u.ID).Scan(&v); err != nil {
 			return nil, err

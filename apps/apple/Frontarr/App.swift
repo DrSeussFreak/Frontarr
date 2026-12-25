@@ -189,6 +189,11 @@ struct RootView: View {
             }.scrollContentBackground(.hidden).background(Color(hex: (model.theme.side ?? model.theme.panel).value).ignoresSafeArea()).navigationSplitViewColumnWidth(min: sideNarrow && !editingSide ? 56 : 170, ideal: editingSide ? 320 : sideNarrow ? 60 : 210)
                 .safeAreaInset(edge: .bottom) {
                     VStack(alignment: .leading, spacing: 0) {
+                        // A second way out of Edit menu, in the part of the sidebar that never scrolls.
+                        if editingSide {
+                            Button { editingSide = false } label: { Label("Done editing the menu", systemImage: "checkmark.circle.fill").fontWeight(.semibold) }
+                                .buttonStyle(.plain).padding([.horizontal, .top], 10).help("Stop editing the menu").accessibilityLabel("Done editing the menu")
+                        }
                         // Settings is always the last thing in the menu, whatever is scrolled.
                         if !editingSide {
                             Button { if place != "settings" { path = NavigationPath() }; place = "settings" } label: { Label(sideNarrow ? "" : "Settings", systemImage: "gearshape").fontWeight(place == "settings" ? .semibold : .regular).foregroundStyle(place == "settings" ? AnyShapeStyle(model.accent) : AnyShapeStyle(.primary)).frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle()) }

@@ -231,8 +231,12 @@ function sideCarry() {
   api('pref', { key: 'menuShut', value: c }).then(r => { MENU.forget(localStorage, who); if (me && r.prefs) { me.prefs = { ...prefs(), menuShut: r.prefs.menuShut }; drawTop(); } }).catch(() => { });
 }
 const sideSave = change => keep({ side: { ...sideCur(), ...change } });
-// Before or after another entry of the same group.
-function sideMove(id, target, after) { const order = MENU.moved(sideAll(), sideCur(), !!me.owner, id, target, after); if (order) sideSave({ order }); }
+// Before or after another entry, in whichever group that one is; sideSend: to the end of a group.
+function sideMove(id, target, after) { const v = MENU.placed(sideAll(), sideCur(), !!me.owner, id, target, after); if (v) sideSave(v); }
+function sideSend(id, group) { const v = MENU.sent(sideAll(), sideCur(), !!me.owner, id, group); if (v) sideSave(v); }
+// A whole group before or after another.
+function sideGroupMove(group, target, after) { const groups = MENU.groupMoved(sideCur(), group, target, after); if (groups) sideSave({ groups }); }
+const sideDone = () => { sideEditing = false; drawTop(); topbar.querySelector('.side-edit-btn')?.focus(); };
 function sideLook() {
   const narrow = localStorage.sideNarrow === '1', w = +localStorage.sideW || 0;
   document.body.classList.toggle('side-narrow', narrow);
@@ -275,43 +279,73 @@ function sideGrip(e) {
 }
 function sideEditor(n, L) {
   const focusAfter = (id, sel) => setTimeout(() => topbar.querySelector('[data-side="' + id + '"] ' + sel)?.focus());
-  // One list for each group: an entry moves inside its own.
-  const rows = (title, list) => {
-    const ol = h('ol', { className: 'side-list', 'aria-label': title });
+  // One list for each group. An entry goes anywhere: drag it onto any list, carry it past the edge of its
+  // group with the arrows, or pick a group. A group's own arrows, or dragging its heading, move the whole group.
+  const shown = L.groups.map(g => g.id);
+  const rows = (title, list, gid) => {
+    const ol = h('ol', { className: 'side-list', 'aria-label': title, 'data-group': gid || '' }), at = shown.indexOf(gid);
+    const before = gid && at > 0 ? L.groups[at - 1].items.at(-1) : null, next = gid && at < shown.length - 1 ? L.groups[at + 1].items[0] : null;
     ol.append(...list.map((x, i) => {
       const gone = () => x.pin ? sideSave({ pins: n.pins.filter(y => y.id !== x.id) }) : sideSave({ hidden: [...n.hidden, x.id] });
-      const up = h('button', { 'aria-label': 'Move ' + x.name + ' up', disabled: !i, onclick: () => { sideMove(x.id, list[i - 1].id, false); focusAfter(x.id, '.up:not(:disabled), .down'); } }, '↑');
-      const down = h('button', { 'aria-label': 'Move ' + x.name + ' down', disabled: i === list.length - 1, onclick: () => { sideMove(x.id, list[i + 1].id, true); focusAfter(x.id, '.down:not(:disabled), .up'); } }, '↓');
+      // Past the edge of its group an entry goes on into the next one.
+      const upTo = i ? [list[i - 1].id, false] : before ? [before.id, true] : null, downTo = i < list.length - 1 ? [list[i + 1].id, true] : next ? [next.id, false] : null;
+      const up = h('button', { 'aria-label': 'Move ' + x.name + ' up', disabled: !upTo, onclick: () => { sideMove(x.id, ...upTo); focusAfter(x.id, '.up:not(:disabled), .down'); } }, '↑');
+      const down = h('button', { 'aria-label': 'Move ' + x.name + ' down', disabled: !downTo, onclick: () => { sideMove(x.id, ...downTo); focusAfter(x.id, '.down:not(:disabled), .up'); } }, '↓');
       up.className = 'up'; down.className = 'down';
       const name = field('Name for ' + x.title, h('input', { value: x.name, maxlength: 40, onchange: e => { const v = e.target.value.trim(); sideSave({ names: { ...n.names, [x.id]: v && v !== x.title ? v : undefined } }); } }));
+      const to = gid ? h('select', { className: 'side-to', 'aria-label': 'Move ' + x.name + ' to another group', title: 'Move to another group', onchange: e => { const g = e.target.value; if (g) { sideSend(x.id, g); focusAfter(x.id, '.side-to'); } } },
+        h('option', { value: '' }, 'Move to…'), L.every.filter(g => g.id !== gid).map(g => h('option', { value: g.id }, g.title))) : null;
       return h('li', { 'data-side': x.id, onkeydown: e => { if (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) { e.preventDefault(); (e.key === 'ArrowUp' ? up : down).click(); } } },
-        h('span', { className: 'grip', title: 'Drag to move', 'aria-hidden': 'true', onpointerdown: e => sideDrag(e, x.id, ol) }, '⠿'), x.icon ? icon(x.icon) : null, name, up, down,
+        h('span', { className: 'grip', title: 'Drag to move', 'aria-hidden': 'true', onpointerdown: e => sideDrag(e, x.id, !!gid) }, '⠿'), x.icon ? icon(x.icon) : null, name, up, down, to,
         h('button', { 'aria-label': (x.pin ? 'Remove ' : 'Hide ') + x.name, title: x.pin ? 'Remove' : 'Hide', onclick: gone }, x.pin ? '✕' : 'Hide'));
     }));
-    return [h('h2', {}, title), ol];
+    const gUp = gid && h('button', { className: 'gup', 'aria-label': 'Move the group ' + title + ' up', disabled: at <= 0, onclick: () => { sideGroupMove(gid, shown[at - 1], false); setTimeout(() => topbar.querySelector('[data-head="' + gid + '"] .gup:not(:disabled), [data-head="' + gid + '"] .gdown')?.focus()); } }, '↑');
+    const gDown = gid && h('button', { className: 'gdown', 'aria-label': 'Move the group ' + title + ' down', disabled: at >= shown.length - 1, onclick: () => { sideGroupMove(gid, shown[at + 1], true); setTimeout(() => topbar.querySelector('[data-head="' + gid + '"] .gdown:not(:disabled), [data-head="' + gid + '"] .gup')?.focus()); } }, '↓');
+    return [h('div', { className: 'side-head', 'data-head': gid || '' }, gid ? h('span', { className: 'grip', title: 'Drag to move the group', 'aria-hidden': 'true', onpointerdown: e => sideGroupDrag(e, gid) }, '⠿') : null, h('h2', {}, title), gUp, gDown), ol];
   };
   const narrow = localStorage.sideNarrow === '1';
-  return h('div', { className: 'side-editor' }, h('p', { className: 'dim' }, 'Drag ⠿ or use the arrows to move an entry inside its group. Settings always stays at the bottom.'),
-    L.top.length ? rows('At the top', L.top) : null, L.groups.map(g => rows(g.title, g.items)),
+  return h('div', { className: 'side-editor', onkeydown: e => { if (e.key === 'Escape') { e.preventDefault(); sideDone(); } } },
+    // The way out stays in sight however far the list is scrolled.
+    h('div', { className: 'side-done' }, h('strong', {}, 'Editing the menu'), h('button', { className: 'main-btn', onclick: sideDone }, 'Done')),
+    h('p', { className: 'dim' }, 'Drag ⠿ or use the arrows to move an entry anywhere, also into another group; “Move to…” sends it to a group. The arrows beside a group’s name, or dragging it, move the whole group. Settings always stays at the bottom.'),
+    L.top.length ? rows('At the top', L.top) : null, L.groups.map(g => rows(g.title, g.items, g.id)),
     L.hidden.length ? [h('h2', {}, 'Hidden'), h('ul', { className: 'side-list' }, L.hidden.map(x => h('li', { className: 'off' }, x.icon ? icon(x.icon) : null, h('span', {}, x.name), h('button', { 'aria-label': 'Show ' + x.name, onclick: () => sideSave({ hidden: n.hidden.filter(y => y !== x.id) }) }, 'Show'))))] : null,
     h('div', { className: 'bar' }, h('button', { 'aria-pressed': String(narrow), onclick: () => { localStorage.sideNarrow = narrow ? '' : '1'; drawTop(); } }, narrow ? 'Full width' : 'Icons only'),
       h('button', { onclick: () => { if (confirm('Put the menu back the way it came? Your order, hidden entries, pins and names go.')) { localStorage.removeItem('sideW'); localStorage.removeItem('sideNarrow'); keep({ side: {} }); sideFold({ at: Date.now(), shut: ['manage'] }).catch(() => { }); } } }, 'Reset')),
-    h('button', { className: 'main-btn', onclick: () => { sideEditing = false; drawTop(); } }, 'Done'));
+    h('button', { className: 'main-btn', onclick: sideDone }, 'Done'));
 }
 // Dragging with a mouse, a pen or a finger: a line shows where it will land.
-function sideDrag(e, id, list) {
+// Dragging an entry: onto any entry of any group (free: not Home and Search, which stay at the top).
+function sideDrag(e, id, free) {
   e.preventDefault();
-  const me0 = list.querySelector('[data-side="' + id + '"]'); me0.classList.add('dragging');
+  const box = topbar.querySelector('.side-editor'), me0 = box.querySelector('[data-side="' + id + '"]'), list = me0.parentNode; me0.classList.add('dragging');
   let target = null, after = false;
-  const clear = () => list.querySelectorAll('.drop-before,.drop-after').forEach(x => x.classList.remove('drop-before', 'drop-after'));
+  const clear = () => box.querySelectorAll('.drop-before,.drop-after').forEach(x => x.classList.remove('drop-before', 'drop-after'));
   const move = ev => {
     const li = document.elementFromPoint(ev.clientX, ev.clientY)?.closest('.side-list li[data-side]');
     clear(); target = null;
-    if (!li || li === me0 || li.parentNode !== list) return;
+    if (!li || li === me0 || (li.parentNode !== list && (!free || !li.parentNode.dataset.group))) return;
     const r = li.getBoundingClientRect(); after = ev.clientY > r.top + r.height / 2; target = li.dataset.side;
     li.classList.add(after ? 'drop-after' : 'drop-before');
   };
   const up = () => { removeEventListener('pointermove', move); removeEventListener('pointerup', up); removeEventListener('pointercancel', up); clear(); me0.classList.remove('dragging'); if (target) sideMove(id, target, after); };
+  addEventListener('pointermove', move); addEventListener('pointerup', up); addEventListener('pointercancel', up);
+}
+// Dragging a group's heading: onto another group's heading or entries.
+function sideGroupDrag(e, gid) {
+  e.preventDefault();
+  const box = topbar.querySelector('.side-editor'), me0 = box.querySelector('[data-head="' + gid + '"]'); me0.classList.add('dragging');
+  let target = null, after = false;
+  const clear = () => box.querySelectorAll('.drop-before,.drop-after').forEach(x => x.classList.remove('drop-before', 'drop-after'));
+  const move = ev => {
+    const el = document.elementFromPoint(ev.clientX, ev.clientY), head = el?.closest('.side-head[data-head]') || el?.closest('.side-list[data-group]')?.previousElementSibling;
+    clear(); target = null;
+    const g = head?.dataset.head;
+    if (!g || g === gid) return;
+    const r = head.getBoundingClientRect(), ol = head.nextElementSibling.getBoundingClientRect(); after = ev.clientY > (r.top + ol.bottom) / 2; target = g;
+    (after ? head.nextElementSibling : head).classList.add(after ? 'drop-after' : 'drop-before');
+  };
+  const up = () => { removeEventListener('pointermove', move); removeEventListener('pointerup', up); removeEventListener('pointercancel', up); clear(); me0.classList.remove('dragging'); if (target) sideGroupMove(gid, target, after); };
   addEventListener('pointermove', move); addEventListener('pointerup', up); addEventListener('pointercancel', up);
 }
 // pinBtn puts a list or collection in the menu (under Playlists), or takes it off.
@@ -1414,7 +1448,7 @@ const pages = {
         sect('Downloads', h('p', { className: 'dim' }, 'For films and episodes you save from this browser.'), h('div', { className: 'bar' }, pickList('Download quality', [['original', 'Original, biggest and best (fastest)'], ['smaller', 'Smaller copy, about 1 GB an hour (Plex converts it, slower)']], dq, e => { localStorage.downloadQuality = e.target.value; toast('Saved.'); }), h('a', { className: 'btn', href: '#/downloads' }, 'Open Downloads'))),
         sect('Plex copy', h('p', { className: 'dim' }, 'What Frontarr has copied from Plex for you, and when it last looked.'), h('a', { className: 'btn', href: '#/copy' }, 'Open Plex copy'))]],
       ['menu', 'Menu', [
-        sect('Menu', h('p', { className: 'dim' }, 'The menu is in groups. Move an entry inside its group, hide it or rename it with Edit menu, at the bottom of the menu.'), h('div', { className: 'bar' }, h('button', { onclick: () => { sideEditing = true; document.body.classList.add('menu-open'); drawTop(); scrollTo(0, 0); } }, 'Edit the menu now')), menuHidden()), homeRows.length ? sect('Home rows', sorter(homeRows, 'home')) : null]],
+        sect('Menu', h('p', { className: 'dim' }, 'The menu is in groups. Move an entry anywhere, also into another group, move whole groups, hide or rename entries with Edit menu, at the bottom of the menu.'), h('div', { className: 'bar' }, h('button', { onclick: () => { sideEditing = true; document.body.classList.add('menu-open'); drawTop(); scrollTo(0, 0); } }, 'Edit the menu now')), menuHidden()), homeRows.length ? sect('Home rows', sorter(homeRows, 'home')) : null]],
       ['notices', 'Notifications', [
         sect('Notices', h('p', { className: 'dim' }, 'What Frontarr and its apps have to tell you is on the Notices page. Open a notice to turn its kind off or on.'), h('a', { className: 'btn', href: '#/notices' }, 'Open Notices')),
         me.owner ? sect('Webhooks', h('p', { className: 'dim' }, 'Tell a Discord channel, ntfy, Home Assistant and others what happens here, and let Plex, Sonarr and Radarr tell Frontarr.'), h('a', { className: 'btn', href: '#/hooks' }, 'Set up webhooks')) : null]],

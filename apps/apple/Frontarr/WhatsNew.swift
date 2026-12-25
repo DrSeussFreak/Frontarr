@@ -9,11 +9,12 @@ import Foundation
 // web/lang, like every other sentence on screen.
 
 enum WhatsNew {
-    static let version = "0.2.28"
+    static let version = "0.2.29"
     static let items = [
-        "New in the menu and in Settings, under Connections: Refresh Frontarr. It reads Plex again so every screen shows how things are now, and the owner’s also asks BackTrackarr to do the same. Nothing is scanned.",
-        "“Refresh libraries” is now called “Scan Plex libraries”: that is the one that has Plex look through its folders for new files.",
-        "Update the Frontarr server too: Refresh Frontarr needs the new one.",
+        "Edit menu has a Done button that is always in sight, and Escape leaves it. Before, on the Mac it could be out of reach.",
+        "Move a menu entry anywhere, also into another group: the arrows carry it on into the next group, and its menu sends it to any group.",
+        "Move whole groups with the arrows beside their names, so TV can come before Movies.",
+        "Your arrangement follows you to every Frontarr app. Reset puts it back the way it came.",
     ]
 
     enum After { case show, quiet, fresh }

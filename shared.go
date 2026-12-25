@@ -198,7 +198,7 @@ func (a *app) savePrefs(c *call) (any, error) {
 		return nil, err
 	}
 	a.stampPrefs(c, was, in)
-	if folded {
+	if folded || sideChanged(was, in) {
 		a.sayPrefs(c.u.ID)
 	}
 	return map[string]bool{"ok": true}, nil
@@ -240,6 +240,15 @@ func (a *app) newestShut(was json.RawMessage, in map[string]any) bool {
 		delete(in, prefShut)
 	}
 	return false
+}
+
+// sideChanged says whether a save changes how the person arranged the menu
+// (its order, groups, hidden entries and names): their other open apps then
+// read their settings again, so the menu is the same everywhere at once.
+func sideChanged(was json.RawMessage, in map[string]any) bool {
+	var old map[string]any
+	json.Unmarshal(was, &old)
+	return asJSON(old["side"]) != asJSON(in["side"])
 }
 
 // sayPrefs tells this person's other open apps that a setting of theirs changed.

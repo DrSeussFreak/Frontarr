@@ -122,21 +122,42 @@ fun menuCarry() {
     Api.prefs.edit().remove(key).apply()
 }
 
-/** The menu while it's being arranged: an entry moves inside its own group. Long-press ⠿ and drag (a line shows where it lands), or use the arrows. */
+/**
+ * The menu while it's being arranged. An entry goes anywhere: long-press ⠿ and drag inside its group (a line shows
+ * where it lands), the arrows carry it up and down and on into the next group, and ⋮ sends it to any group. A
+ * group's own arrows move the whole group. Home and Search stay at the top and Settings at the bottom.
+ * The way out (Done) is pinned under the list by the menu itself, and Back leaves too.
+ */
 @Composable
 fun SideEditor(done: () -> Unit) {
     val side = sideNow(); val all = allPlaces(); val lay = menuLayout(all); val by = all.associateBy { it.id }; val hidden = side.strings("hidden")
+    val entries = all.map(::menuEntry); val owner = Api.me?.optBoolean("owner") == true; val into = sideInto(side); val groups = side.strings("groups")
     var dragging by remember { mutableStateOf<String?>(null) }
     var dy by remember { mutableFloatStateOf(0f) }
     val rowPx = with(LocalDensity.current) { 56.dp.toPx() }
-    fun move(id: String, target: String, after: Boolean) { MenuGroups.moved(all.map(::menuEntry), side.strings("order"), Api.me?.optBoolean("owner") == true, id, target, after)?.let { o -> keepSide { it.put("order", JSONArray(o)) } } }
+    fun keep(sv: MenuGroups.Saved?) { if (sv != null) keepSide { it.put("order", JSONArray(sv.order)); it.put("into", JSONObject(sv.into)) } }
+    fun move(id: String, target: String, after: Boolean) = keep(MenuGroups.placed(entries, side.strings("order"), into, groups, owner, id, target, after))
+    fun send(id: String, group: String) = keep(MenuGroups.sent(entries, side.strings("order"), into, groups, owner, id, group))
+    fun moveGroup(g: String, target: String, after: Boolean) { MenuGroups.groupMoved(groups, g, target, after)?.let { o -> keepSide { it.put("groups", JSONArray(o)) } } }
+    androidx.activity.compose.BackHandler(onBack = done)
     // The menu it sits in does the scrolling: a second scroller in there has no height to fill, and the app stopped.
-    Column(Modifier.width(300.dp).padding(10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Text("Long-press ⠿ and drag, or use the arrows, to move an entry inside its group. Settings always stays at the bottom.", Modifier.padding(6.dp), style = MaterialTheme.typography.bodySmall)
-        (listOf("At the top" to lay.top) + lay.groups.map { it.title to it.items }).filter { it.second.isNotEmpty() }.forEach { (title, ids) ->
-            Head(title, Modifier.padding(6.dp, 12.dp, 6.dp, 4.dp))
+    Column(Modifier.width(320.dp).padding(10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text("Move an entry with the arrows, or long-press ⠿ and drag. ⋮ sends it to another group or hides it. The arrows beside a group’s name move the whole group. Settings always stays at the bottom.", Modifier.padding(6.dp), style = MaterialTheme.typography.bodySmall)
+        val parts = listOf(Triple("", "At the top", lay.top)) + lay.groups.map { Triple(it.id, it.title, it.items) }
+        parts.filter { it.third.isNotEmpty() }.forEachIndexed { gi, (gid, title, ids) ->
+            val shown = lay.groups.map { it.id }; val at = shown.indexOf(gid)
+            Row(Modifier.fillMaxWidth().padding(6.dp, 6.dp, 0.dp, 0.dp), verticalAlignment = Alignment.CenterVertically) {
+                Head(title, Modifier.weight(1f))
+                if (gid.isNotEmpty()) {
+                    TextButton({ moveGroup(gid, shown[at - 1], false) }, Modifier.focusRing().semantics { contentDescription = "Move the group $title up" }, enabled = at > 0) { Text("↑") }
+                    TextButton({ moveGroup(gid, shown[at + 1], true) }, Modifier.focusRing().semantics { contentDescription = "Move the group $title down" }, enabled = at < shown.size - 1) { Text("↓") }
+                }
+            }
             val from = ids.indexOf(dragging)
             val to = if (from < 0) -1 else (from + Math.round(dy / rowPx)).coerceIn(0, ids.size - 1)
+            // Past the edge of its group an entry goes on into the next one.
+            val before = if (gid.isEmpty() || at <= 0) null else lay.groups[at - 1].items.lastOrNull()
+            val next = if (gid.isEmpty() || at >= shown.size - 1) null else lay.groups[at + 1].items.firstOrNull()
             ids.forEachIndexed { i, id -> val p = by[id] ?: return@forEachIndexed
                 val line = MaterialTheme.colorScheme.primary
                 Row(Modifier.fillMaxWidth().height(54.dp).clip(MaterialTheme.shapes.medium).background(if (p.id == dragging) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface)
@@ -146,9 +167,18 @@ fun SideEditor(done: () -> Unit) {
                     }.semantics { contentDescription = "Drag to move" })
                     var name by remember(p.id, p.title) { mutableStateOf(p.title) }
                     BasicTextFieldLine(name, Modifier.weight(1f)) { v -> name = v; keepSide { s -> s.put("names", (s.optJSONObject("names") ?: JSONObject()).put(p.id, v)) } }
-                    TextButton({ move(p.id, ids[i - 1], false) }, Modifier.focusRing().semantics { contentDescription = "Move ${p.title} up" }, enabled = i > 0) { Text("↑") }
-                    TextButton({ move(p.id, ids[i + 1], true) }, Modifier.focusRing().semantics { contentDescription = "Move ${p.title} down" }, enabled = i < ids.size - 1) { Text("↓") }
-                    TextButton({ keepSide { s -> if (p.list != null) s.put("pins", JSONArray(s.list("pins").filter { it.s("id") != p.id })) else s.put("hidden", JSONArray(hidden + p.id)) } }, Modifier.focusRing().semantics { contentDescription = (if (p.list != null) "Remove " else "Hide ") + p.title }) { Text(if (p.list != null) "✕" else "Hide") }
+                    val up = if (i > 0) ids[i - 1] to false else before?.let { it to true }
+                    val down = if (i < ids.size - 1) ids[i + 1] to true else next?.let { it to false }
+                    TextButton({ up?.let { move(p.id, it.first, it.second) } }, Modifier.focusRing().semantics { contentDescription = "Move ${p.title} up" }, enabled = up != null) { Text("↑") }
+                    TextButton({ down?.let { move(p.id, it.first, it.second) } }, Modifier.focusRing().semantics { contentDescription = "Move ${p.title} down" }, enabled = down != null) { Text("↓") }
+                    var more by remember(p.id) { mutableStateOf(false) }
+                    Box {
+                        TextButton({ more = true }, Modifier.focusRing().semantics { contentDescription = "More for ${p.title}: hide it or move it to another group" }) { Text("⋮") }
+                        DropdownMenu(more, { more = false }) {
+                            DropdownMenuItem({ Text(if (p.list != null) "Remove" else "Hide") }, { more = false; keepSide { s -> if (p.list != null) s.put("pins", JSONArray(s.list("pins").filter { it.s("id") != p.id })) else s.put("hidden", JSONArray(hidden + p.id)) } })
+                            if (gid.isNotEmpty()) lay.every.filter { it.id != gid }.forEach { g -> DropdownMenuItem({ Text(Tr.of("Move to {}").replace("{}", Tr.of(g.title))) }, { more = false; send(p.id, g.id) }) }
+                        }
+                    }
                 }
             }
         }
@@ -156,10 +186,7 @@ fun SideEditor(done: () -> Unit) {
             Head("Hidden", Modifier.padding(6.dp, 12.dp, 6.dp, 4.dp))
             lay.hidden.mapNotNull { by[it] }.forEach { p -> Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) { Text(p.title, Modifier.weight(1f)); TextButton({ keepSide { it.put("hidden", JSONArray(hidden - p.id)) } }, Modifier.focusRing().semantics { contentDescription = "Show ${p.title}" }) { Text("Show") } } }
         }
-        Row {
-            TextButton({ Api.keep("side", JSONObject()); Api.notice = "The menu is back the way it came." }, Modifier.focusRing()) { Text("Reset") }
-            Button(done, Modifier.focusRing()) { Text("Done") }
-        }
+        TextButton({ Api.keep("side", JSONObject()); Api.notice = "The menu is back the way it came." }, Modifier.focusRing()) { Text("Reset") }
     }
 }
 

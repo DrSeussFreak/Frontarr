@@ -34,12 +34,12 @@ import androidx.compose.ui.unit.dp
  * web/lang, like every other sentence on screen.
  */
 object WhatsNew {
-    const val VERSION = "0.2.63"
+    const val VERSION = "0.2.64"
     val ITEMS = listOf(
-        "New in the menu and in Settings, under Connections: Refresh Frontarr. It reads Plex again so every screen shows how things are now, and the owner’s also asks BackTrackarr to do the same. Nothing is scanned.",
-        "“Refresh libraries” is now called “Scan Plex libraries”: that is the one that has Plex look through its folders for new files.",
-        "Pulling down, and ↻ Refresh in the menu, still only ask the server again for the page you are on.",
-        "Update the Frontarr server too: Refresh Frontarr needs the new one.",
+        "Move a menu entry anywhere, also into another group: the arrows carry it on into the next group, and its menu sends it to any group.",
+        "Move whole groups with the arrows beside their names, so TV can come before Movies.",
+        "Edit menu has a Done button that is always in sight, under the list, and Back leaves it.",
+        "Your arrangement follows you to every Frontarr app. Reset puts it back the way it came.",
     )
 
     enum class After { SHOW, QUIET, FRESH }

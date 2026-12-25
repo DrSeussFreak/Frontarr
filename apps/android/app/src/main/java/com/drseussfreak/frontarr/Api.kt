@@ -482,8 +482,10 @@ fun menuEntry(p: Place) = MenuGroups.Entry(p.id, p.list != null, p.kind, p.libra
 /** The menu as it is laid out for this person: top, groups, bottom and what is hidden (MenuGroups). */
 fun menuLayout(all: List<Place> = allPlaces()): MenuGroups.Layout {
     val side = Api.settings.optJSONObject("side") ?: JSONObject()
-    return MenuGroups.layout(all.map(::menuEntry), side.strings("order"), side.strings("hidden"), Api.me?.optBoolean("owner") == true, menuShut())
+    return MenuGroups.layout(all.map(::menuEntry), side.strings("order"), side.strings("hidden"), Api.me?.optBoolean("owner") == true, menuShut(), sideInto(side), side.strings("groups"))
 }
+/** Which group each moved entry was put into (entry id to group id), as the person saved it. */
+fun sideInto(side: JSONObject): Map<String, String> = side.optJSONObject("into")?.let { o -> o.keys().asSequence().associateWith { o.optString(it) } } ?: mapOf()
 fun places(): List<Place> { val all = allPlaces(); val h = menuLayout(all).hidden; return all.filter { it.id !in h } }
 
 fun clock(ms: Long): String { val t = maxOf(0, ms / 1000); return if (t >= 3600) "%d:%02d:%02d".format(t / 3600, t / 60 % 60, t % 60) else "%d:%02d".format(t / 60, t % 60) }

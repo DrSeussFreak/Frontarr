@@ -38,17 +38,13 @@ In this order:
 9. Play history (owner only; after the first time, only new plays).
 10. Posters of films, shows, seasons, albums and artists. It stops after 50 failures.
 
-Lists you edited or hid in Frontarr are left alone. The copy's result shows in Activity.
-
-A copy counts as soon as the libraries are in (after step 5). From then on the two-minute check and Plex's live events work for that person, even if a later part, such as a playlist, can't be read. The Plex copy page then says what went wrong. If Frontarr is restarted before the rest is done, it copies again about a minute after it starts.
-
-During **Copy everything again**, **Full records kept** starts at 0 and counts up as they are read again.
+Lists you edited or hid in Frontarr are left alone. A copy counts as complete only if there were no problems. The copy's result shows in Activity.
 
 ### Timings
 
 | What | When |
 |---|---|
-| Full copy | A person whose last copy or attempt is more than 6 hours old gets one, and so does one whose copy a restart cut short. Frontarr checks every minute. |
+| Full copy | A person whose last copy or attempt is more than 6 hours old gets one. Frontarr checks every minute. |
 | Reading back from other Plex apps | Every 2 minutes |
 | After an incoming webhook or a Plex live event | A short, targeted look: about 3 seconds (playback), 4 seconds (Plex says done), 20 seconds (new items), and 45 seconds then 4 minutes (*arr apps) |
 

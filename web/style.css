@@ -254,7 +254,15 @@ dialog h3{font-size:.9rem;margin:14px 0 6px;color:var(--dim)}
 body.side-narrow #side .side-h span:not(.caret),body.side-narrow #side .side-foot a>span,body.side-narrow #side .side-tools .who>span{display:none}
 body.side-narrow #side .side-foot a,body.side-narrow #side .side-tools .who,body.side-narrow #side .side-h button{justify-content:center}
 .side-editor{display:grid;gap:8px}
-.side-editor h2{margin:10px 4px 0!important}
+.side-editor h2{margin:0 4px!important;flex:1}
+.side-head{display:flex;align-items:center;gap:6px;margin-top:10px;border-top:2px solid transparent}
+.side-head button{padding:2px 7px;min-height:28px}
+.side-head .grip{cursor:grab;touch-action:none;padding:0 4px;color:var(--dim);font-size:1.1rem;user-select:none}
+.side-head.dragging{opacity:.4}
+.side-head.drop-before{border-top-color:var(--accent)}
+.side-list.drop-after{border-bottom:2px solid var(--accent)}
+.side-done{position:sticky;top:-18px;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 4px 8px;background:var(--side,var(--bg));border-bottom:1px solid var(--line)}
+.side-list li .side-to{flex:0 0 auto;width:5.5em;min-height:28px;padding:2px 4px}
 .side-list{list-style:none;margin:0;padding:0;display:grid;gap:2px}
 .side-list li{display:flex;align-items:center;gap:6px;padding:4px 6px;border-radius:8px;background:var(--panel);border-top:2px solid transparent;border-bottom:2px solid transparent}
 .side-list li.off{opacity:.7}

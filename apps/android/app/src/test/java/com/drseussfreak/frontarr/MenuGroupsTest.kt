@@ -51,13 +51,43 @@ class MenuGroupsTest {
         assertEquals("pin:list:4", groups(M.layout(items + E("pin:list:4", pin = true), listOf(), listOf(), true)).getValue("lists").last())
     }
     @Test fun anEntryMovesInsideItsGroupOnly() {
-        assertNull(M.moved(items, listOf(), true, "dvr", "watchlist", false))
-        assertNull(M.moved(items, listOf(), true, "lib1", "lib2", false))
-        var order = M.moved(items, listOf(), true, "lib3", "lib1", false)!!
-        assertEquals(listOf("lib3", "lib1"), groups(M.layout(items, order, listOf(), true))["movies"])
-        order = M.moved(items, order, true, "live", "dvr", true)!!
-        assertEquals(listOf("dvr", "live"), groups(M.layout(items, order, listOf(), true))["live"])
-        assertEquals(listOf("watchlist", "fixed", "smart", "collection"), groups(M.layout(items, order, listOf(), true))["lists"])
+        var sv = M.placed(items, listOf(), mapOf(), listOf(), true, "lib3", "lib1", false)!!
+        assertEquals(listOf("lib3", "lib1"), groups(M.layout(items, sv.order, listOf(), true))["movies"])
+        assertEquals(mapOf<String, String>(), sv.into)
+        sv = M.placed(items, sv.order, sv.into, listOf(), true, "live", "dvr", true)!!
+        assertEquals(listOf("dvr", "live"), groups(M.layout(items, sv.order, listOf(), true))["live"])
+        assertEquals(listOf("watchlist", "fixed", "smart", "collection"), groups(M.layout(items, sv.order, listOf(), true))["lists"])
+    }
+
+    @Test fun an_entry_goes_into_another_group_and_stays() {
+        var sv = M.placed(items, listOf(), mapOf(), listOf(), true, "lib1", "lib2", true)!!
+        var g = groups(M.layout(items, sv.order, listOf(), true, into = sv.into))
+        assertEquals(listOf("lib2", "lib1"), g["tv"]); assertEquals(listOf("lib3"), g["movies"]); assertEquals(mapOf("lib1" to "tv"), sv.into)
+        sv = M.sent(items, sv.order, sv.into, listOf(), true, "dvr", "photos")!!
+        assertEquals(listOf("dvr"), groups(M.layout(items, sv.order, listOf(), true, into = sv.into))["photos"])
+        sv = M.placed(items, sv.order, sv.into, listOf(), true, "lib1", "lib3", false)!!
+        assertEquals(mapOf("dvr" to "photos"), sv.into)
+        assertEquals(listOf("lib1", "lib3"), groups(M.layout(items, sv.order, listOf(), true, into = sv.into))["movies"])
+        assertNull(M.placed(items, listOf(), mapOf(), listOf(), true, "home", "lib1", true))
+        assertNull(M.placed(items, listOf(), mapOf(), listOf(), true, "lib1", "settings", false))
+        assertNull(M.sent(items, listOf(), mapOf(), listOf(), true, "search", "tv"))
+        assertNull(M.sent(items, listOf(), mapOf(), listOf(), true, "lib1", "nowhere"))
+        val l = M.layout(items, listOf(), listOf(), true, into = mapOf("lib1" to "tv", "dvr" to "photos", "activity" to "yours", "home" to "tv", "lib2" to "gone"))
+        assertEquals(items.map { it.id }.sorted(), (l.top + l.groups.flatMap { it.items } + l.bottom).sorted())
+        assertEquals(listOf("home", "search"), l.top)
+        assertTrue(M.layout(items, listOf(), listOf(), false, into = mapOf("activity" to "yours")).all.none { it.first == "activity" })
+    }
+
+    @Test fun the_groups_themselves_move() {
+        fun names(gs: List<String>) = M.layout(items, listOf(), listOf(), true, groups = gs).groups.map { it.id }.take(3)
+        assertEquals(listOf("movies", "tv", "live"), names(listOf()))
+        var gs = M.groupMoved(listOf(), "tv", "movies", false)!!
+        assertEquals(listOf("tv", "movies", "live"), names(gs)); assertEquals(M.GROUPS.size, gs.size)
+        gs = M.groupMoved(gs, "manage", "tv", true)!!
+        assertEquals(listOf("tv", "manage", "movies"), names(gs))
+        assertNull(M.groupMoved(listOf(), "tv", "tv", true)); assertNull(M.groupMoved(listOf(), "tv", "top", true))
+        assertEquals(listOf("music", "movies", "tv"), M.groupOrder(listOf("music", "music", "gone")).take(3))
+        assertEquals(M.layout(items, listOf(), listOf(), true), M.layout(items, listOf(), listOf(), true, into = mapOf(), groups = listOf()))
     }
     @Test fun manageStartsFoldedAndAChangeIsKept() {
         assertEquals(listOf("manage"), M.shutOf(null)); assertEquals(listOf<String>(), M.shutOf(listOf()))

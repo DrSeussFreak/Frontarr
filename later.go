@@ -213,7 +213,7 @@ func (a *app) savePref(c *call) (any, error) {
 		return nil, err
 	}
 	a.stamp(c.r, c.u.ID, "pref:"+in.Key)
-	if in.Key == prefShut {
+	if in.Key == prefShut || in.Key == "side" {
 		a.sayPrefs(c.u.ID)
 	}
 	return map[string]any{"ok": true, "prefs": json.RawMessage(b)}, nil

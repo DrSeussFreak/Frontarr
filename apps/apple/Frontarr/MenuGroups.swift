@@ -28,7 +28,8 @@ enum MenuGroups {
     /// single: one entry only, shown as that entry with no heading over it, and never folded.
     struct Group: Identifiable { let id, title: String; let items: [String]; let shut: Bool; var single: Bool { items.count == 1 } }
     /// all: every entry this person may have, hidden ones too, in menu order, each with its group.
-    struct Layout { let all: [(id: String, group: String)]; let top: [String]; let groups: [Group]; let bottom: [String]; let hidden: [String] }
+    /// every: all the groups in the person's order, empty ones too, for "Move to group".
+    struct Layout { let all: [(id: String, group: String)]; let top: [String]; let groups: [Group]; let bottom: [String]; let hidden: [String]; let every: [Group] }
 
     /// "top", a group's id, "bottom", or "" for the groups and dividers people once made themselves, which are gone.
     static func groupOf(_ e: Entry) -> String {
@@ -42,14 +43,31 @@ enum MenuGroups {
         return "yours"
     }
     private static func rank(_ id: String) -> Int { rankOf[id] ?? (id == "home" ? 0 : id == "search" ? 1 : id.hasPrefix("lib") ? 2 : id.hasPrefix("abs") ? 3 : 99) }
-    private static func place(_ g: String) -> Int { g == "top" ? -1 : g == "bottom" ? 99 : groups.firstIndex { $0.id == g } ?? 50 }
+    private static let known = Set(groups.map(\.id))
+    /// The person may arrange it: `saved` is the groups in their order, and `into` (below) says which group an entry
+    /// was moved into. Both are kept with the person's other settings, so every app shows the same. This gives every
+    /// group's id in the person's order; a group their saved order doesn't know comes after, in the order above.
+    static func groupOrder(_ saved: [String]) -> [String] {
+        var out: [String] = []
+        for g in saved.filter(known.contains) + groups.map(\.id) where !out.contains(g) { out.append(g) }
+        return out
+    }
+    /// Where an entry is now: the group it was moved into, or its own. Home, Search and Settings don't move.
+    static func placeOf(_ e: Entry, into: [String: String]) -> String {
+        let home = groupOf(e)
+        if home.isEmpty || home == "top" || home == "bottom" { return home }
+        if let to = into[e.id], known.contains(to) { return to }
+        return home
+    }
 
-    /// Sorts the entries into the menu. order and hidden are what the person saved; shut is the groups folded on this Mac.
-    static func layout(_ entries: [Entry], order: [String], hidden: [String], owner: Bool, shut: [String] = []) -> Layout {
+    /// Sorts the entries into the menu. order, hidden, into and groups are what the person saved; shut is the groups the person folded.
+    static func layout(_ entries: [Entry], order: [String], hidden: [String], owner: Bool, shut: [String] = [], into: [String: String] = [:], groups saved: [String] = []) -> Layout {
         var at = [String: Int](); for (i, id) in order.enumerated() where at[id] == nil { at[id] = i }
+        let gs = groupOrder(saved)
+        func place(_ g: String) -> Int { g == "top" ? -1 : g == "bottom" ? 99 : gs.firstIndex(of: g) ?? 50 }
         var seen = Set<String>(), all: [(id: String, group: String, n: Int)] = []
         for (n, e) in entries.enumerated() {
-            let g = groupOf(e)
+            let g = placeOf(e, into: into)
             if g.isEmpty || (!owner && ownerOnly.contains(e.id)) || !seen.insert(e.id).inserted { continue }
             all.append((e.id, g, n))
         }
@@ -57,20 +75,42 @@ enum MenuGroups {
         let off = Set(hidden)
         func isOff(_ x: (id: String, group: String, n: Int)) -> Bool { x.group != "bottom" && off.contains(x.id) }
         func of(_ g: String) -> [String] { all.filter { $0.group == g && !isOff($0) }.map(\.id) }
-        return Layout(all: all.map { ($0.id, $0.group) }, top: of("top"), groups: groups.map { g in let l = of(g.id); return Group(id: g.id, title: g.title, items: l, shut: l.count > 1 && shut.contains(g.id)) }.filter { !$0.items.isEmpty }, bottom: of("bottom"), hidden: all.filter(isOff).map(\.id))
+        let every = gs.map { id in let l = of(id); return Group(id: id, title: groups.first { $0.id == id }?.title ?? id, items: l, shut: l.count > 1 && shut.contains(id)) }
+        return Layout(all: all.map { ($0.id, $0.group) }, top: of("top"), groups: every.filter { !$0.items.isEmpty }, bottom: of("bottom"), hidden: all.filter(isOff).map(\.id), every: every)
     }
 
-    /// The order to save after an entry is put before or after another one of its own group; nil when they aren't in the same group.
-    static func moved(_ entries: [Entry], order: [String], owner: Bool, id: String, target: String, after: Bool) -> [String]? {
-        let all = layout(entries, order: order, hidden: [], owner: owner).all
-        guard id != target, let a = all.first(where: { $0.id == id }), let t = all.first(where: { $0.id == target }), a.group == t.group else { return nil }
+    /// What to save after an entry changes place.
+    struct Saved: Equatable { let order: [String]; let into: [String: String] }
+    private static func saved(_ entries: [Entry], _ into: [String: String], _ id: String, _ group: String, _ ids: [String]) -> Saved {
+        var next = into
+        if entries.first(where: { $0.id == id }).map(groupOf) == group { next[id] = nil } else { next[id] = group }
+        return Saved(order: ids, into: next)
+    }
+    private static func fixed(_ g: String) -> Bool { g == "top" || g == "bottom" }
+    /// Before or after another entry, in whichever group that one is; nil when it can't go there (Home and Search stay at the top, Settings at the bottom).
+    static func placed(_ entries: [Entry], order: [String], into: [String: String] = [:], groups: [String] = [], owner: Bool, id: String, target: String, after: Bool) -> Saved? {
+        let all = layout(entries, order: order, hidden: [], owner: owner, into: into, groups: groups).all
+        guard id != target, let a = all.first(where: { $0.id == id }), let t = all.first(where: { $0.id == target }), a.group == t.group || !(fixed(a.group) || fixed(t.group)) else { return nil }
         var ids = all.map(\.id).filter { $0 != id }
         ids.insert(id, at: (ids.firstIndex(of: target) ?? ids.count - 1) + (after ? 1 : 0))
-        return ids
+        return saved(entries, into, id, t.group, ids)
+    }
+    /// To the end of a group, which may be empty.
+    static func sent(_ entries: [Entry], order: [String], into: [String: String] = [:], groups: [String] = [], owner: Bool, id: String, group: String) -> Saved? {
+        let all = layout(entries, order: order, hidden: [], owner: owner, into: into, groups: groups).all
+        guard let a = all.first(where: { $0.id == id }), known.contains(group), !fixed(a.group), a.group != group else { return nil }
+        return saved(entries, into, id, group, all.map(\.id).filter { $0 != id } + [id])
+    }
+    /// The groups' order after one is put before or after another; nil when nothing changes.
+    static func groupMoved(_ saved: [String], group: String, target: String, after: Bool) -> [String]? {
+        guard known.contains(group), known.contains(target), group != target else { return nil }
+        var gs = groupOrder(saved).filter { $0 != group }
+        gs.insert(group, at: (gs.firstIndex(of: target) ?? gs.count - 1) + (after ? 1 : 0))
+        return gs
     }
     /// The order to save after one group's shown entries were dragged into a new order: they keep the places they had between them.
-    static func reordered(_ entries: [Entry], order: [String], owner: Bool, group: [String]) -> [String] {
-        let all = layout(entries, order: order, hidden: [], owner: owner).all.map(\.id), mine = Set(group)
+    static func reordered(_ entries: [Entry], order: [String], into: [String: String] = [:], groups: [String] = [], owner: Bool, group: [String]) -> [String] {
+        let all = layout(entries, order: order, hidden: [], owner: owner, into: into, groups: groups).all.map(\.id), mine = Set(group)
         var next = group.makeIterator()
         return all.map { mine.contains($0) ? (next.next() ?? $0) : $0 }
     }

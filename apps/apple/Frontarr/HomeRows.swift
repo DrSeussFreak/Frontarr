@@ -91,8 +91,11 @@ struct HomeShelf: View {
     }
 }
 
-/// The menu while it's being arranged: an entry moves inside its own group (drag it, a line
-/// shows where it lands), is renamed in place, or is hidden.
+/// The menu while it's being arranged. An entry goes anywhere: drag it inside its group, carry it up and down and
+/// on into the next group with the arrows, or send it to any group from its ⋯ menu. A group's own arrows move the
+/// whole group. Home and Search stay at the top and Settings at the bottom.
+/// The way out is never in the scrolling list: a Done bar is pinned over it, Escape and Return leave, and the
+/// sidebar's own foot (App.swift) shows a second Done while this is open.
 struct SideEditor: View {
     @Environment(Model.self) private var model
     @AppStorage("sideNarrow") private var sideNarrow = false
@@ -100,24 +103,45 @@ struct SideEditor: View {
     var body: some View {
         let side = model.side, all = model.allPlaces, lay = model.sideMenu(of: all), hidden = side.hidden ?? []
         let by = Dictionary(all.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
-        let parts = ([("At the top", lay.top)] + lay.groups.map { ($0.title, $0.items) }).filter { !$0.1.isEmpty }
+        let shown = lay.groups.map(\.id)
+        let parts = ([("", "At the top", lay.top)] + lay.groups.map { ($0.id, $0.title, $0.items) }).filter { !$0.2.isEmpty }
         List {
-            ForEach(parts, id: \.0) { title, ids in
-                Section(LocalizedStringKey(title)) {
+            ForEach(parts, id: \.0) { gid, title, ids in
+                let at = shown.firstIndex(of: gid)
+                // Past the edge of its group an entry goes on into the next one.
+                let before = at.flatMap { $0 > 0 ? lay.groups[$0 - 1].items.last : nil }, next = at.flatMap { $0 < shown.count - 1 ? lay.groups[$0 + 1].items.first : nil }
+                Section {
                     ForEach(ids.compactMap { by[$0] }) { p in
-                        HStack(spacing: 8) {
+                        let i = ids.firstIndex(of: p.id) ?? 0
+                        let up: (String, Bool)? = i > 0 ? (ids[i - 1], false) : before.map { ($0, true) }
+                        let down: (String, Bool)? = i < ids.count - 1 ? (ids[i + 1], true) : next.map { ($0, false) }
+                        HStack(spacing: 6) {
                             Image(systemName: "line.3.horizontal").foregroundStyle(.secondary).accessibilityHidden(true)
                             if !p.icon.isEmpty { Image(systemName: p.icon).frame(width: 18).accessibilityHidden(true) }
                             TextField("Name", text: Binding(get: { p.title }, set: { v in rename(p, v) })).textFieldStyle(.plain).accessibilityLabel("Name for \(p.title)")
-                            Button(p.list == nil ? "Hide" : "Remove") { remove(p) }.buttonStyle(.borderless).accessibilityLabel((p.list == nil ? "Hide " : "Remove ") + p.title)
+                            Button { if let up { move(all, p.id, up.0, up.1) } } label: { Image(systemName: "chevron.up") }.buttonStyle(.borderless).disabled(up == nil).help("Move up").accessibilityLabel("Move \(p.title) up")
+                            Button { if let down { move(all, p.id, down.0, down.1) } } label: { Image(systemName: "chevron.down") }.buttonStyle(.borderless).disabled(down == nil).help("Move down").accessibilityLabel("Move \(p.title) down")
+                            Menu {
+                                Button(p.list == nil ? "Hide" : "Remove") { remove(p) }
+                                if !gid.isEmpty {
+                                    Divider()
+                                    ForEach(lay.every.filter { $0.id != gid }) { g in Button("Move to \(g.title)") { send(all, p.id, g.id) } }
+                                }
+                            } label: { Image(systemName: "ellipsis") }.menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize().help("Hide it, or move it to another group").accessibilityLabel("More for \(p.title): hide it or move it to another group")
                         }
-                        // For a keyboard or a screen reader, which can't drag.
-                        .accessibilityAction(named: "Move up") { if let i = ids.firstIndex(of: p.id), i > 0 { move(all, p.id, ids[i - 1], false) } }
-                        .accessibilityAction(named: "Move down") { if let i = ids.firstIndex(of: p.id), i < ids.count - 1 { move(all, p.id, ids[i + 1], true) } }
                     }.onMove { from, to in
                         var next = ids
                         next.move(fromOffsets: from, toOffset: to)
-                        var s = model.side; s.order = MenuGroups.reordered(model.menuEntries(all), order: s.order ?? [], owner: model.me?.owner == true, group: next); model.side = s
+                        var s = model.side; s.order = MenuGroups.reordered(model.menuEntries(all), order: s.order ?? [], into: s.into ?? [:], groups: s.groups ?? [], owner: model.me?.owner == true, group: next); model.side = s
+                    }
+                } header: {
+                    HStack(spacing: 6) {
+                        Text(LocalizedStringKey(title))
+                        Spacer()
+                        if let at {
+                            Button { moveGroup(gid, shown[at - 1], false) } label: { Image(systemName: "chevron.up") }.buttonStyle(.borderless).disabled(at == 0).help("Move the whole group up").accessibilityLabel("Move the group \(title) up")
+                            Button { moveGroup(gid, shown[at + 1], true) } label: { Image(systemName: "chevron.down") }.buttonStyle(.borderless).disabled(at >= shown.count - 1).help("Move the whole group down").accessibilityLabel("Move the group \(title) down")
+                        }
                     }
                 }
             }
@@ -128,21 +152,32 @@ struct SideEditor: View {
                     }
                 }
             }
+            Section {
+                Text("Use the arrows to move an entry anywhere, also into the next group, or drag it inside its group. ⋯ sends it to another group or hides it. The arrows beside a group’s name move the whole group. Settings always stays at the bottom.").font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                Toggle("Icons only", isOn: $sideNarrow)
+                Button("Reset") { model.side = SideOrder(); sideNarrow = false }.help("Back to the way it came: your order, groups, hidden entries, pins and names go")
+            }
         }
-        .safeAreaInset(edge: .bottom) {
-            VStack(alignment: .leading, spacing: 8) {
-                Text("Drag an entry to move it inside its group. Settings always stays at the bottom.").font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                HStack {
-                    Toggle("Icons only", isOn: $sideNarrow)
-                    Button("Reset") { model.side = SideOrder(); sideNarrow = false }.help("Back to the way it came: your order, hidden entries, pins and names go")
-                }
-                Button("Done", action: done).keyboardShortcut(.defaultAction)
-            }.padding(10)
+        // Pinned over the list: it is there however far the list is scrolled and however short the window is.
+        .safeAreaInset(edge: .top, spacing: 0) {
+            HStack {
+                Text("Editing the menu").font(.headline).lineLimit(1)
+                Spacer()
+                Button("Done", action: done).keyboardShortcut(.defaultAction).buttonStyle(.borderedProminent).help("Stop editing the menu (Return or Escape)")
+            }.padding(10).background(.bar)
         }
+        .onExitCommand(perform: done)
     }
+    private func keep(_ v: MenuGroups.Saved?) { guard let v else { return }; var s = model.side; s.order = v.order; s.into = v.into.isEmpty ? nil : v.into; model.side = s }
     private func move(_ all: [Model.Place], _ id: String, _ target: String, _ after: Bool) {
-        guard let o = MenuGroups.moved(model.menuEntries(all), order: model.side.order ?? [], owner: model.me?.owner == true, id: id, target: target, after: after) else { return }
-        var s = model.side; s.order = o; model.side = s
+        keep(MenuGroups.placed(model.menuEntries(all), order: model.side.order ?? [], into: model.side.into ?? [:], groups: model.side.groups ?? [], owner: model.me?.owner == true, id: id, target: target, after: after))
+    }
+    private func send(_ all: [Model.Place], _ id: String, _ group: String) {
+        keep(MenuGroups.sent(model.menuEntries(all), order: model.side.order ?? [], into: model.side.into ?? [:], groups: model.side.groups ?? [], owner: model.me?.owner == true, id: id, group: group))
+    }
+    private func moveGroup(_ g: String, _ target: String, _ after: Bool) {
+        guard let o = MenuGroups.groupMoved(model.side.groups ?? [], group: g, target: target, after: after) else { return }
+        var s = model.side; s.groups = o; model.side = s
     }
     private func rename(_ p: Model.Place, _ v: String) { var s = model.side; var n = s.names ?? [:]; n[p.id] = v; s.names = n; model.side = s }
     private func remove(_ p: Model.Place) {

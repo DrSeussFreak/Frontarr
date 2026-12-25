@@ -114,16 +114,6 @@ func newApp(st *store, dir string) (*app, error) {
 	return a, nil
 }
 
-// copyDue: the last copy, or try, is over six hours old. A copy that a restart
-// cut short after the libraries were in is finished soon after the start.
-func (a *app) copyDue(u *user) bool {
-	tried := a.tried[u.ID]
-	if tried == 0 && a.st.kv(copyOpen(u.ID)) != "" {
-		return true
-	}
-	return time.Since(time.Unix(max(u.CopiedAt, tried), 0)) > 6*time.Hour
-}
-
 // copyOften refreshes everybody's copy every six hours.
 func (a *app) copyOften() {
 	for {
@@ -133,7 +123,7 @@ func (a *app) copyOften() {
 			continue
 		}
 		for _, u := range us {
-			if a.copyDue(u) && a.copier.start(u, false) {
+			if time.Since(time.Unix(max(u.CopiedAt, a.tried[u.ID]), 0)) > 6*time.Hour && a.copier.start(u, false) {
 				if a.tried == nil {
 					a.tried = map[int64]int64{}
 				}

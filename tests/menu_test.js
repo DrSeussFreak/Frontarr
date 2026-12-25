@@ -49,12 +49,41 @@ eq(l.groups.some(g => g.id === 'lists'), false, 'a group that is all hidden goes
 eq(groups(M.layout([...items, { id: 'list:4', title: 'Friday', pin: true }], {}, true, [])).lists, ['watchlist', 'fixed', 'smart', 'collection', 'list:4'], 'pins');
 
 // Moving: inside a group only, and the saved order then gives that order back.
-eq(M.moved(items, {}, true, 'dvr', 'watchlist', false), null, 'not across groups'); eq(M.moved(items, {}, true, 'lib1', 'lib2', false), null, 'a film library not into TV');
-let order = M.moved(items, {}, true, 'lib3', 'lib1', false);
-eq(groups(M.layout(items, { order }, true, [])).movies, ['lib3', 'lib1'], 'moved first');
-order = M.moved(items, { order }, true, 'live', 'dvr', true);
-eq(groups(M.layout(items, { order }, true, [])).live, ['dvr', 'live'], 'moved last'); eq(groups(M.layout(items, { order }, true, [])).movies, ['lib3', 'lib1'], 'Movies kept');
-eq(groups(M.layout(items, { order }, true, [])).lists, ['watchlist', 'fixed', 'smart', 'collection'], 'other groups untouched');
+// An entry moves inside its group.
+let side = M.placed(items, {}, true, 'lib3', 'lib1', false);
+eq(groups(M.layout(items, side, true, [])).movies, ['lib3', 'lib1'], 'moved first'); eq(side.into, {}, 'still in its own group');
+side = { ...side, ...M.placed(items, side, true, 'live', 'dvr', true) };
+eq(groups(M.layout(items, side, true, [])).live, ['dvr', 'live'], 'moved last'); eq(groups(M.layout(items, side, true, [])).movies, ['lib3', 'lib1'], 'Movies kept');
+// And into another group, where it stays, with the same id.
+side = M.placed(items, {}, true, 'lib1', 'lib2', true);
+let g = groups(M.layout(items, side, true, []));
+eq(g.tv, ['lib2', 'lib1'], 'a film library under TV'); eq(g.movies, ['lib3'], 'and out of Movies'); eq(side.into, { lib1: 'tv' }, 'which group is saved');
+eq(groups(M.layout(items, JSON.parse(JSON.stringify(side)), true, [])).tv, ['lib2', 'lib1'], 'the same after a reload, or in another app');
+side = { ...side, ...M.sent(items, side, true, 'dvr', 'photos') };
+eq(groups(M.layout(items, side, true, [])).photos, ['dvr'], 'sent to a group that was empty');
+side = { ...side, ...M.placed(items, side, true, 'lib1', 'lib3', false) };
+eq(side.into, { dvr: 'photos' }, 'back home: nothing kept for it'); eq(groups(M.layout(items, side, true, [])).movies, ['lib1', 'lib3'], 'and where it was put');
+eq(M.placed(items, {}, true, 'home', 'lib1', true), null, 'Home stays at the top'); eq(M.placed(items, {}, true, 'lib1', 'settings', false), null, 'nothing goes below Settings');
+eq(M.sent(items, {}, true, 'search', 'tv'), null, 'Search stays at the top'); eq(M.sent(items, {}, true, 'lib1', 'nowhere'), null, 'only into a real group');
+l = M.layout(items, { into: { lib1: 'tv', dvr: 'photos', activity: 'yours', home: 'tv', lib2: 'gone' } }, true, []);
+eq([...ids(l.top), ...l.groups.flatMap(x => ids(x.items)), ...ids(l.bottom)].sort(), [...flat].sort(), 'moved about, every entry still once');
+eq(ids(l.top), ['home', 'search'], 'Home was not moved'); eq(groups(l).tv, ['lib1', 'lib2'], 'a group that is gone is ignored');
+eq(ids(M.layout(items, { into: { activity: 'yours' } }, false, []).all).includes('activity'), false, 'an owner entry is still the owner’s, wherever it sits');
+// The groups themselves move, single ones too.
+const names = x => x.groups.map(y => y.id);
+eq(names(M.layout(items, {}, true, [])).slice(0, 3), ['movies', 'tv', 'live'], 'the order they come in');
+let gs = M.groupMoved({}, 'tv', 'movies', false);
+eq(names(M.layout(items, { groups: gs }, true, [])).slice(0, 3), ['tv', 'movies', 'live'], 'TV before Movies'); eq(gs.length, M.GROUPS.length, 'every group is in the saved order');
+gs = M.groupMoved({ groups: gs }, 'manage', 'tv', true);
+eq(names(M.layout(items, { groups: gs }, true, [])).slice(0, 3), ['tv', 'manage', 'movies'], 'Manage second');
+eq(M.groupMoved({}, 'tv', 'tv', true), null, 'not onto itself'); eq(M.groupMoved({}, 'tv', 'top', true), null, 'only among the groups');
+eq(M.groupOrder({ groups: ['music', 'music', 'gone'] }).slice(0, 3), ['music', 'movies', 'tv'], 'an old or odd saved order still loads: the rest follow in theirs');
+// An older saved state (an order only) loads as before, and a reset is the way it came.
+eq(groups(M.layout(items, { order: ['lib3', 'lib1'] }, true, [])).movies, ['lib3', 'lib1'], 'an old saved order');
+eq(JSON.stringify(M.layout(items, {}, true, [])), JSON.stringify(M.layout(items, { into: {}, groups: [] }, true, [])), 'reset is the default');
+// A library that arrives later lands in its own group.
+eq(groups(M.layout([...items, { id: 'lib7', title: 'lib7', media: 'show' }], { into: { lib1: 'tv' }, groups: gs }, true, [])).tv, ['lib1', 'lib2', 'lib7'], 'a new library in its default group');
+eq(groups(M.layout(items, { order: ['lib3', 'lib1'] }, true, [])).lists, ['watchlist', 'fixed', 'smart', 'collection'], 'other groups untouched');
 
 // Folding: Manage starts folded; the folds are the person's own setting, stamped with the time.
 eq(M.shutOf(undefined), ['manage'], 'Manage starts folded'); eq(M.shutOf({ at: 5, shut: [] }), [], 'nothing folded is kept too'); eq(M.shutOf('junk'), ['manage'], 'a broken value is ignored');

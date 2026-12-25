@@ -35,6 +35,8 @@ struct SideOrder: Codable, Hashable {
     var order: [String]?; var hidden: [String]?; var names: [String: String]?
     /// Groups and dividers, lists pinned from their page, and folded groups. Made in any Frontarr app.
     var extra: [SideExtra]?; var pins: [SidePin]?; var closed: [String]?
+    /// The person's own arrangement: which group an entry was moved into (entry id to group id), and the groups in their order.
+    var into: [String: String]?; var groups: [String]?
 }
 struct SideExtra: Codable, Hashable { var id, kind: String; var title: String? }
 struct SidePin: Codable, Hashable { var id, href, title: String; var icon: String? }
@@ -738,7 +740,7 @@ struct Done: Codable { var id: Int? }
     var places: [Place] { let all = allPlaces, off = Set(sideMenu(of: all).hidden); return all.filter { !off.contains($0.id) } }
     /// The menu as it is laid out for this person: top, groups, bottom and what is hidden (MenuGroups).
     func menuEntries(_ all: [Place]) -> [MenuGroups.Entry] { all.map { MenuGroups.Entry(id: $0.id, pin: $0.list != nil, kind: $0.kind, media: $0.library?.kind ?? "") } }
-    func sideMenu(of all: [Place]) -> MenuGroups.Layout { MenuGroups.layout(menuEntries(all), order: side.order ?? [], hidden: side.hidden ?? [], owner: me?.owner == true, shut: menuShut) }
+    func sideMenu(of all: [Place]) -> MenuGroups.Layout { MenuGroups.layout(menuEntries(all), order: side.order ?? [], hidden: side.hidden ?? [], owner: me?.owner == true, shut: menuShut, into: side.into ?? [:], groups: side.groups ?? []) }
     var sideMenu: MenuGroups.Layout { sideMenu(of: allPlaces) }
     /// Which groups are folded is kept on this Mac, for each person apart.
     // Which groups are folded is one of the person's settings, so it is the same in every app. With no server

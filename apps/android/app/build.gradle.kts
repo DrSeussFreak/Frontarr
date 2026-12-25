@@ -11,9 +11,9 @@ android {
         applicationId = "com.drseussfreak.frontarr"
         minSdk = 26
         targetSdk = 36
-        versionCode = 63
+        versionCode = 64
         // Each release: also set WhatsNew.VERSION and rewrite its items (WhatsNew.kt); a unit test checks it.
-        versionName = "0.2.63"
+        versionName = "0.2.64"
     }
     buildFeatures { compose = true; buildConfig = true }
     signingConfigs {

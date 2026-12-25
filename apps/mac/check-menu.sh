@@ -49,12 +49,30 @@ check(l.hidden == ["dvr", "watchlist", "fixed", "smart", "collection", "pin:list
 check(groups(M.layout(items + [M.Entry(id: "pin:list:4", pin: true)], order: [], hidden: [], owner: true))["lists"]?.last == "pin:list:4", "a pinned list goes last in Lists")
 
 // Moving: inside a group only.
-check(M.moved(items, order: [], owner: true, id: "dvr", target: "watchlist", after: false) == nil, "not across groups")
-check(M.moved(items, order: [], owner: true, id: "lib1", target: "lib2", after: false) == nil, "a film library not into TV")
-var order = M.moved(items, order: [], owner: true, id: "lib3", target: "lib1", after: false)!
-check(groups(M.layout(items, order: order, hidden: [], owner: true))["movies"] == ["lib3", "lib1"], "moved first")
-order = M.moved(items, order: order, owner: true, id: "live", target: "dvr", after: true)!
+var sv = M.placed(items, order: [], owner: true, id: "lib3", target: "lib1", after: false)!
+check(groups(M.layout(items, order: sv.order, hidden: [], owner: true))["movies"] == ["lib3", "lib1"] && sv.into.isEmpty, "moved first")
+sv = M.placed(items, order: sv.order, owner: true, id: "live", target: "dvr", after: true)!
+var order = sv.order
 check(groups(M.layout(items, order: order, hidden: [], owner: true))["live"] == ["dvr", "live"], "moved last")
+// An entry goes into another group and stays there.
+sv = M.placed(items, order: [], owner: true, id: "lib1", target: "lib2", after: true)!
+var g = groups(M.layout(items, order: sv.order, hidden: [], owner: true, into: sv.into))
+check(g["tv"] == ["lib2", "lib1"] && g["movies"] == ["lib3"] && sv.into == ["lib1": "tv"], "a film library under TV")
+sv = M.sent(items, order: sv.order, into: sv.into, owner: true, id: "dvr", group: "photos")!
+check(groups(M.layout(items, order: sv.order, hidden: [], owner: true, into: sv.into))["photos"] == ["dvr"], "sent to a group that was empty")
+sv = M.placed(items, order: sv.order, into: sv.into, owner: true, id: "lib1", target: "lib3", after: false)!
+check(sv.into == ["dvr": "photos"] && groups(M.layout(items, order: sv.order, hidden: [], owner: true, into: sv.into))["movies"] == ["lib1", "lib3"], "back home: nothing kept for it")
+check(M.placed(items, order: [], owner: true, id: "home", target: "lib1", after: true) == nil && M.placed(items, order: [], owner: true, id: "lib1", target: "settings", after: false) == nil && M.sent(items, order: [], owner: true, id: "search", group: "tv") == nil && M.sent(items, order: [], owner: true, id: "lib1", group: "nowhere") == nil, "Home, Search and Settings stay; only real groups")
+l = M.layout(items, order: [], hidden: [], owner: true, into: ["lib1": "tv", "dvr": "photos", "activity": "yours", "home": "tv", "lib2": "gone"])
+check((l.top + l.groups.flatMap(\.items) + l.bottom).sorted() == items.map(\.id).sorted() && l.top == ["home", "search"], "moved about, every entry still once")
+check(!M.layout(items, order: [], hidden: [], owner: false, into: ["activity": "yours"]).all.contains { $0.id == "activity" }, "an owner entry is still the owner's, wherever it sits")
+// The groups themselves move.
+func first3(_ gs: [String]) -> [String] { Array(M.layout(items, order: [], hidden: [], owner: true, groups: gs).groups.map(\.id).prefix(3)) }
+var gs = M.groupMoved([], group: "tv", target: "movies", after: false)!
+check(first3([]) == ["movies", "tv", "live"] && first3(gs) == ["tv", "movies", "live"] && gs.count == M.groups.count, "TV before Movies")
+gs = M.groupMoved(gs, group: "manage", target: "tv", after: true)!
+check(first3(gs) == ["tv", "manage", "movies"] && M.groupMoved([], group: "tv", target: "tv", after: true) == nil && M.groupMoved([], group: "tv", target: "top", after: true) == nil, "Manage second; only among the groups")
+check(Array(M.groupOrder(["music", "music", "gone"]).prefix(3)) == ["music", "movies", "tv"], "an old or odd saved order still loads")
 order = M.reordered(items, order: order, owner: true, group: ["collection", "smart", "fixed", "watchlist"])
 l = M.layout(items, order: order, hidden: [], owner: true)
 check(groups(l)["lists"] == ["collection", "smart", "fixed", "watchlist"] && groups(l)["movies"] == ["lib3", "lib1"], "dragged inside Playlists, Movies untouched")
@@ -71,3 +89,33 @@ S
 swiftc -o "$W/check" "$W/MenuGroups.swift" "$W/main.swift"
 "$W/check"
 echo "Menu groups: every entry in one group, old orders keep everything, owner-only stays owner-only"
+
+# The way out of Edit menu. Nobody can run the app here, so this reads the source: the Done
+# button must sit outside the scrolling list (in a bar pinned over it), Escape must leave,
+# and the sidebar's fixed foot must offer a second Done while the editor is open.
+python3 - <<'P'
+import re, sys
+ed = open('../apple/Frontarr/HomeRows.swift', encoding='utf-8').read()
+ed = ed[ed.index('struct SideEditor: View'):]
+ed = ed[:ed.index('    private func keep(')]
+depth = 0; end = None; start = ed.index('        List {')
+for i in range(start, len(ed)):
+    if ed[i] == '{': depth += 1
+    elif ed[i] == '}':
+        depth -= 1
+        if depth == 0: end = i; break
+inside, after = ed[start:end], ed[end:]
+bad = []
+if 'action: done' in inside or '"Done"' in inside: bad.append('Done is inside the scrolling list')
+if '.safeAreaInset(edge: .top' not in after or 'Button("Done", action: done)' not in after: bad.append('no Done bar pinned over the list')
+if '.onExitCommand(perform: done)' not in after: bad.append('Escape does not leave')
+if '.keyboardShortcut(.defaultAction)' not in after: bad.append('Return does not leave')
+app = open('../apple/Frontarr/App.swift', encoding='utf-8').read()
+foot = app[app.index('.safeAreaInset(edge: .bottom)', app.index('SideEditor(done: { editingSide = false })')):]
+foot = foot[:foot.index('WaySign(')]
+if not re.search(r'if editingSide \{\s*Button \{ editingSide = false \}', foot): bad.append("no second Done in the sidebar's fixed foot")
+if 'SideEditor(done: { editingSide = false })' not in app: bad.append('the editor cannot end editing')
+for b in bad: print('FAIL menu editor: ' + b)
+sys.exit(1 if bad else 0)
+P
+echo "Menu editor: Done is pinned outside the list, Escape and Return leave, and the sidebar's foot has a second Done"

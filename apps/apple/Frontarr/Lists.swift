@@ -567,7 +567,7 @@ struct SettingsView: View {
           if has(.menu) {
             group("Menu")
             Section("Menu") {
-                Text("The menu is in groups. Move an entry inside its group, hide it or rename it with Edit menu, at the bottom of the menu. It’s the same on all your devices.").foregroundStyle(.secondary)
+                Text("The menu is in groups. Move an entry anywhere, also into another group, move whole groups, hide or rename entries with Edit menu, at the bottom of the menu. It’s the same on all your devices.").foregroundStyle(.secondary)
                 // What was hidden from the menu can still be opened from here, and shown again.
                 let all = model.allPlaces, off = model.sideMenu(of: all).hidden.compactMap { id in all.first { $0.id == id } }
                 if !off.isEmpty { Text("Hidden from the menu:").foregroundStyle(.secondary) }

@@ -387,7 +387,7 @@ fun SettingsPage() {
             QualityChoice()
             Row(pad, Arrangement.spacedBy(8.dp)) { OutlinedButton({ Keys.go = "downloads" }, Modifier.focusRing()) { Text("Open Downloads") } }
             SettingsGroup("Menu")
-            Dim("The menu is in groups. Move an entry inside its group, hide it or rename it with Edit menu, at the bottom of the menu. It’s the same on all your devices.")
+            Dim("The menu is in groups. Move an entry anywhere, also into another group, move whole groups, hide or rename entries with Edit menu, at the bottom of the menu. It’s the same on all your devices.")
             // What was hidden from the menu can still be opened from here, and shown again.
             val off = menuLayout(all).hidden.mapNotNull { id -> all.firstOrNull { it.id == id } }
             if (off.isNotEmpty()) Dim("Hidden from the menu:")

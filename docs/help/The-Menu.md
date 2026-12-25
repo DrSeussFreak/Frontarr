@@ -37,12 +37,21 @@ Below the groups are **Edit menu**, **Refresh Frontarr** (Frontarr reads Plex ag
 ## Arranging it
 
 1. Choose **Edit menu** under the groups.
-2. Move an entry up or down **inside its group**: drag it, or use the arrows (web and Android). On the web, Alt with the up or down arrow key moves the entry you are on. An entry cannot be moved to another group.
-3. Type a new name in an entry's box to rename it.
-4. **Hide** takes an entry out of the menu. It appears under **Hidden** with a **Show** button.
-5. **Reset** puts everything back the way it came. **Done** closes the editor.
+2. **Move an entry anywhere**, also into another group:
+   - The **up and down arrows** beside an entry move it one place. At the edge of its group it goes on into the next group. On the web, Alt with the up or down arrow key does the same for the entry you are on.
+   - **Move to…** (web), **⋮** (Android) or **⋯** (Mac) sends an entry straight to any group, also one that is empty and so not shown.
+   - **Drag** an entry: on the web onto any entry of any group; on the Mac and Android inside its group.
+   - Home and Search stay at the top, and Settings at the bottom.
+3. **Move a whole group** with the arrows beside its name; on the web you can also drag the name. This works for a group with one entry too, so TV can come before Movies.
+4. Type a new name in an entry's box to rename it.
+5. **Hide** takes an entry out of the menu (on Android and the Mac it is in the entry's ⋮ or ⋯ menu). It appears under **Hidden** with a **Show** button.
+6. **Reset** puts everything back the way it came: order, groups, names and hidden entries.
 
-Your order, names and hidden entries are yours and follow you to every device. On the web and the Mac you can also choose **Icons only**; that and the width are kept on the device.
+**Leaving the editor.** **Done** is always in sight: in a bar at the top of the editor on the web and the Mac, and under the list on Android. On the Mac there is a second **Done editing the menu** at the foot of the sidebar, and Escape or Return leaves; on the web Escape leaves; on Android, Back leaves.
+
+An entry you moved into another group stays there. A library added later lands in the group for its kind. A group with nothing in it is not shown, and a group with one entry shows that entry without a heading.
+
+Your order, groups, names and hidden entries are yours and follow you to every device, within a moment if the other app is open. An app older than Android 0.2.64 or Mac 0.2.29 doesn't know about moved groups: it shows the menu its old way, and arranging the menu there can undo them. On the web and the Mac you can also choose **Icons only**; that and the width are kept on the device.
 
 A hidden entry can still be opened: **Settings**, then **Menu**, lists what is hidden, each with a way to open it and a **Show** button.
 

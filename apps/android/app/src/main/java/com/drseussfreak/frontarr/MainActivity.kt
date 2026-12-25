@@ -255,6 +255,8 @@ fun Shell(nav: Nav) {
                 }
                 // Settings is always the last thing in the menu, whatever is scrolled.
                 if (!editingSide) by["settings"]?.let { HorizontalDivider(); Box(Modifier.padding(10.dp, 4.dp)) { entry(it) } }
+                // The way out of Edit menu is under the list, not in it: it is there however far the list is scrolled.
+                else { HorizontalDivider(); Button({ editingSide = false }, Modifier.fillMaxWidth().padding(10.dp, 6.dp).focusRing()) { Text("Done") } }
             }
         }
         val main: @Composable () -> Unit = {
