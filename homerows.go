@@ -254,27 +254,33 @@ func (a *app) homeSources(c *call) ([]rowSrc, error) {
 	return srcs, nil
 }
 
+// newTVQuery is every show with an episode (k) and when its newest one came
+// (at): one look in an index for each show, not a walk past every episode.
+func newTVQuery(where string) string {
+	return `SELECT k,at FROM (SELECT i.key k,(SELECT max(e.added_at) FROM items e INDEXED BY items_next WHERE e.show_key=i.key AND e.type='episode') at FROM items i WHERE i.type='show'` + where + `) WHERE at IS NOT NULL`
+}
+
 // newTV is the "New TV" row: the shows that got an episode most lately, the
 // newest first. One card for each show however many episodes came, saying
 // which episode is the newest, and opening the show. It reads the copy, which
 // Plex's live events keep current, so a show that arrived a minute ago with
 // one episode is there. Shows in libraries this person hid are left out.
 func (a *app) newTV(u *user, hid []string) func(int, int) ([]card, int, error) {
-	where, args := `e.type='episode' AND ifnull(e.show_key,'')<>''`, []any{}
+	where, args := "", []any{}
 	if len(hid) > 0 {
 		b, _ := json.Marshal(hid)
-		where, args = where+` AND e.section NOT IN (SELECT value FROM json_each(?))`, append(args, string(b))
+		where, args = ` AND i.section NOT IN (SELECT value FROM json_each(?))`, append(args, string(b))
 	}
 	return func(l, o int) ([]card, int, error) {
 		var n int
-		if err := a.st.db.QueryRow(`SELECT count(*) FROM (SELECT 1 FROM items e JOIN items i ON i.key=e.show_key WHERE `+where+` GROUP BY e.show_key)`, args...).Scan(&n); err != nil {
+		if err := a.st.db.QueryRow(`SELECT count(*) FROM (`+newTVQuery(where)+`)`, args...).Scan(&n); err != nil {
 			return nil, 0, err
 		}
-		// With max() SQLite takes the other columns from the row that holds it: the newest episode's.
 		rows, err := a.st.db.Query(`SELECT i.key,i.title,ifnull(i.year,0),ifnull(i.thumb,''),ifnull(i.leaf_count,0),ifnull(s.viewed_leaves,0),
- ifnull(n.season,0),ifnull(n.episode,0),ifnull(n.title,'')
- FROM (SELECT e.show_key k,e.season,e.episode,e.title,max(e.added_at) at FROM items e JOIN items i ON i.key=e.show_key WHERE `+where+` GROUP BY e.show_key ORDER BY at DESC,e.show_key LIMIT ? OFFSET ?) n
- JOIN items i ON i.key=n.k LEFT JOIN state s ON s.key=i.key AND s.user_id=? ORDER BY n.at DESC,n.k`, append(args, l, o, u.ID)...)
+ ifnull(e.season,0),ifnull(e.episode,0),ifnull(e.title,'')
+ FROM (`+newTVQuery(where)+` ORDER BY at DESC,k LIMIT ? OFFSET ?) n CROSS JOIN items i ON i.key=n.k
+ CROSS JOIN items e ON e.key=(SELECT x.key FROM items x INDEXED BY items_next WHERE x.show_key=n.k AND x.type='episode' ORDER BY x.added_at DESC,x.season DESC,x.episode DESC LIMIT 1)
+ LEFT JOIN state s ON s.key=i.key AND s.user_id=? ORDER BY n.at DESC,n.k`, append(args, l, o, u.ID)...)
 		if err != nil {
 			return nil, 0, err
 		}

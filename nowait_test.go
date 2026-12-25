@@ -219,23 +219,27 @@ func TestHiddenDoesntWaitForBackTrackarr(t *testing.T) {
 	}
 }
 
-// Search and Up next look through indexes only. The titles themselves are
+// Search, Up next and New TV look through indexes only. The titles themselves are
 // more than the database keeps in memory, and reading them all from disk is
 // what made these pages slow on a small server.
-func TestSearchAndUpNextUseIndexes(t *testing.T) {
+func TestQuickPagesUseIndexes(t *testing.T) {
 	a, _, _, _ := setup(t)
-	for name, want := range map[string]string{"items_find": "items(type,title,sort_title,key)", "items_next": "items(show_key,type,key,season,episode,year,added_at)", "items_brief": "items(key,type,show_key,season,episode,year,added_at)"} {
+	for name, want := range map[string]string{"items_find": "items(type,title,sort_title,key)", "items_next": "items(show_key,type,added_at,season,episode,key,year)", "items_brief": "items(key,type,show_key,season,episode,year,added_at)"} {
 		var sql string
 		a.st.db.QueryRow(`SELECT sql FROM sqlite_master WHERE name=?`, name).Scan(&sql)
 		if !strings.HasSuffix(sql, want) {
 			t.Errorf("%s is %q, want it on %s", name, sql, want)
 		}
 	}
-	for what, q := range map[string]string{"search": searchFind, "up next, long history": dueQuery(true), "up next, short history": dueQuery(false)} {
-		rows, err := a.st.db.Query(`EXPLAIN QUERY PLAN `+q, 7, "%a%", "a%", "a")
-		if err != nil {
-			rows, err = a.st.db.Query(`EXPLAIN QUERY PLAN `+q, 7, 1, 1)
+	for what, q := range map[string]string{"search": searchFind, "up next, long history": dueQuery(true), "up next, short history": dueQuery(false), "new TV": newTVQuery("")} {
+		args := []any{7, 1, 1}
+		switch what {
+		case "search":
+			args = []any{7, "%a%", "a%", "a"}
+		case "new TV":
+			args = nil
 		}
+		rows, err := a.st.db.Query(`EXPLAIN QUERY PLAN `+q, args...)
 		if err != nil {
 			t.Fatal(what, err)
 		}

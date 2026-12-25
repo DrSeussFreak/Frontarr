@@ -45,12 +45,12 @@ CREATE TABLE IF NOT EXISTS list_items(list_id INT, pos INT, key TEXT, guid TEXT,
 CREATE TABLE IF NOT EXISTS bt_outbox(id INTEGER PRIMARY KEY, bt_list TEXT, body TEXT); -- list changes BackTrackarr hasn't taken yet
 `
 
-// quickIndexes hold everything Search and Up next look through. The titles
+// quickIndexes hold everything Search, Up next and New TV look through. The titles
 // themselves, with their descriptions, are more than the database keeps in
 // memory at once, so looking through those reads the disk again every time:
 // tens of milliseconds on a fast computer, hundreds on a small server.
 const quickIndexes = `CREATE INDEX IF NOT EXISTS items_find ON items(type,title,sort_title,key);
-CREATE INDEX IF NOT EXISTS items_next ON items(show_key,type,key,season,episode,year,added_at);
+CREATE INDEX IF NOT EXISTS items_next ON items(show_key,type,added_at,season,episode,key,year);
 CREATE INDEX IF NOT EXISTS items_brief ON items(key,type,show_key,season,episode,year,added_at);
 CREATE INDEX IF NOT EXISTS state_unseen ON state(user_id,key) WHERE views=0;`
 
