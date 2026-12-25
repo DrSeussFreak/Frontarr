@@ -2,7 +2,7 @@ import AVKit
 import SwiftUI
 
 // The fuller player: subtitles drawn here, so they can be styled and shifted;
-// pictures while looking for a moment; lyrics, Instant Mix and even loudness.
+// pictures while looking for a moment; lyrics, Instant mix and even loudness.
 
 struct StreamText: Codable, Hashable { var id: Int; var codec: String? }
 struct Loudness: Codable, Hashable { var gain, albumGain: Double? }
@@ -100,7 +100,7 @@ extension Model {
         Task { await attempt {
             let m: Mix = try await self.get("mix/" + key)
             self.sound.play(m.tracks)
-            self.notice = m.sonic == true ? "Instant Mix: \(m.tracks.count) songs that sound alike." : "Instant Mix: \(m.tracks.count) songs, this artist and others at random. Plex hasn’t analysed how this music sounds."
+            self.notice = m.sonic == true ? "Instant mix: \(m.tracks.count) songs that sound alike." : "Instant mix: \(m.tracks.count) songs, this artist and others at random. Plex hasn’t analysed how this music sounds."
         } }
     }
 }
@@ -178,7 +178,7 @@ struct MusicOptions: View {
     var body: some View {
         HStack {
             Toggle("Lyrics", isOn: $lyrics).toggleStyle(.button)
-            Button("Instant Mix") { if model.sound.queue.indices.contains(model.sound.index) { model.instantMix(model.sound.queue[model.sound.index].key) } }
+            Button("Instant mix") { if model.sound.queue.indices.contains(model.sound.index) { model.instantMix(model.sound.queue[model.sound.index].key) } }
         }
         HStack {
             pick("Quality", "musicQuality", "", [("", "Original"), ("320", "320 kbps"), ("192", "192 kbps"), ("128", "128 kbps"), ("96", "96 kbps")]) { model.sound.reload() }

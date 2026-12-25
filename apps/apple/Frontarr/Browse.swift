@@ -370,18 +370,19 @@ struct DetailPage: View {
                 let at = t.firstIndex { $0.key == d.resume }
                 Button(at == nil ? "Play" : "Carry on", systemImage: "play.fill") { model.sound.play(t, at: at ?? 0) }.mainButton()
                 Button("Shuffle", systemImage: "shuffle") { model.sound.play(t.shuffled()) }
-                if d.resume?.isEmpty != false { Button("Instant Mix", systemImage: "wand.and.stars") { model.instantMix(c.key) } }
+                if d.resume?.isEmpty != false { Button("Instant mix", systemImage: "wand.and.stars") { model.instantMix(c.key) } }
             }
             if ["movie", "episode"].contains(c.type) { DownloadButton(card: c, size: d.files?.first?.size ?? 0) }
+            // One main action and a few beside it; the rest is under More, in the same order as the web and Android.
+            if !c.isSound { Button(c.watched == true ? "Mark as unwatched" : "Mark as watched", systemImage: "checkmark.circle") { mark(model, c.key, c.watched != true) } }
+            Button("Add to a list", systemImage: "plus") { adding = true }
             Menu {
                 if let n = next, (n.offset ?? 0) > 0 { Button("Start over", systemImage: "arrow.counterclockwise") { play.card(n, over: true) } }
                 if episodes.count > 1 { Button("Shuffle episodes", systemImage: "shuffle") { play.all(episodes.filter { ($0.season ?? 0) > 0 }.shuffled(), model) } }
-                if let t = d.tracks { Button("Play next", systemImage: "text.insert") { model.sound.add(t, next: true) }; Button("Add to queue", systemImage: "text.append") { model.sound.add(t, next: false) } }
-                if !c.isSound { Button(c.watched == true ? "Mark as unwatched" : "Mark as watched", systemImage: "checkmark.circle") { mark(model, c.key, c.watched != true) } }
-                Button("Add to a list", systemImage: "plus") { adding = true }
-                ShareItems(key: c.key, next: next)
                 if d.inContinue == true { Button("Remove from Continue", systemImage: "minus.circle") { dropContinue(model, c) } }
                 Menu("My rating", systemImage: "star") { Picker("My rating", selection: Binding(get: { Int((d.myRating ?? 0).rounded()) }, set: rate)) { Text("Not rated").tag(0); ForEach((1...10).reversed(), id: \.self) { Text("\($0) of 10").tag($0) } }.pickerStyle(.inline) }
+                ShareItems(key: c.key, next: next)
+                if let t = d.tracks { Button("Play next", systemImage: "text.insert") { model.sound.add(t, next: true) }; Button("Add to queue", systemImage: "text.append") { model.sound.add(t, next: false) } }
                 if !(d.files ?? []).isEmpty { Button("File details", systemImage: "doc.text.magnifyingglass") { files = true } }
                 if model.me?.owner == true, c.key.allSatisfy(\.isNumber), ["movie", "show", "season", "episode", "artist", "album", "track"].contains(c.type) { Button("Edit…", systemImage: "pencil") { editing = true } }
                 ForEach((d.links ?? [:]).sorted { $0.key < $1.key }, id: \.key) { n, u in Button("\(n) page", systemImage: "safari") { if let x = URL(string: u) { openURL(x) } } }

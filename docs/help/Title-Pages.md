@@ -16,24 +16,28 @@ For a show: **Episodes**, with a **Season** picker (and **Specials**). For an ar
 
 ### Buttons
 
-| Button | What it does |
-| --- | --- |
-| **Play** / **Resume** | Plays it. For a show, plays the episode you are due |
-| **Start over** | From the beginning |
-| **Mark as watched** / **Mark as unwatched** | Works on a film, episode, season or whole show |
-| **Remove from Continue** | Takes it off Continue watching |
-| **Add to a list** | A playlist or collection |
-| **My rating** | **Not rated**, or 1 to 10 of 10 |
-| **Shuffle** | A show's episodes, or an album's songs |
-| **Instant Mix** | Songs like these |
-| **File details** | What the file holds. It can also **Find subtitles** |
-| **Download** | A film or episode (see [Downloads and offline play](Downloads-and-Offline-Play.md)) |
-| **Ask for this** | When requests are on |
-| **Edit** | Owner only (see [Editing metadata and posters](Editing-Metadata-and-Posters.md)) |
-| **Refresh** | Owner only: downloads the poster and details again |
-| **Smart playlist like this** | Web only |
+The row is the same on the web, the Mac and Android: the main action first, a few common ones beside it, and the rest under **More**, in this order.
 
-The Mac keeps several of these under **More**. Android keeps some under **More** too. The Mac has no **Ask for this** or **Refresh** on this page.
+| Button | Where | What it does |
+| --- | --- | --- |
+| **Play** / **Resume** | In the row | Plays it. For a show, plays the episode you are due |
+| **Download** | In the row | A film or episode (see [Downloads and offline play](Downloads-and-Offline-Play.md)) |
+| **Mark as watched** / **Mark as unwatched** | In the row | Works on a film, episode, season or whole show |
+| **Add to a list** | In the row (music: under More on the web and the Mac) | A playlist or collection |
+| **Shuffle**, **Instant mix** | In the row, for music | An album's or artist's songs; songs like these |
+| **Start over** | More | From the beginning |
+| **Shuffle episodes** | More | A show's episodes |
+| **Remove from Continue** | More | Takes it off Continue watching |
+| **My rating** | More (Android: in the row) | **Not rated**, or 1 to 10 of 10 |
+| **Share** (Mac: **Copy a link**), **Play on another device** | More | See [Watch together](Watch-Together.md) |
+| **Ask for this** | More (web, Android) | When requests are on |
+| **Play next**, **Add to queue** | More, for music (Mac, Android) | Into the music queue |
+| **File details** | More | What the file holds. It can also **Find subtitles** |
+| **Edit…** | More | Owner only (see [Editing metadata and posters](Editing-Metadata-and-Posters.md)) |
+| **Refresh details** | More (web) | Owner only: Plex downloads the poster and details again |
+| **Smart playlist like this** | More (web) | A smart playlist of the same genre |
+
+Before Android 0.2.65 and Mac 0.2.30 more of these sat in the row, and **Refresh details** was called **Refresh**.
 
 A music album shows **Play** or **Carry on**.
 

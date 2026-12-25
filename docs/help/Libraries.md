@@ -19,7 +19,7 @@ Films, shows, music, audiobooks and photos. Photos work differently (see [Photos
 - **Shuffle** plays it in random order (not for audiobooks).
 - **Filters** narrows the list.
 - **Select** lets you pick several titles at once.
-- **Manage library** is for people allowed to manage it (see [Managing libraries](Managing-Libraries.md)).
+- **Manage library** is for people allowed to manage it (see [Managing libraries](Managing-Libraries.md)). On Android it is under **More**, with **Then sort by…** for a second sort.
 - The count shows how many titles match.
 
 ### Long lists

@@ -167,7 +167,7 @@ fun ScrubPicture(url: String, modifier: Modifier) {
 fun instantMix(key: String) = Api.run {
     val d = Api.get("mix/$key"); val t = d.cards("tracks")
     if (t.isEmpty()) Api.notice = "There’s nothing to mix from here."
-    else { Sound.play(t, 0, true); Api.notice = if (d.optBoolean("sonic")) "Instant Mix: ${t.size} songs that sound alike." else "Instant Mix: ${t.size} songs, this artist and others at random. Plex hasn’t analysed how this music sounds." }
+    else { Sound.play(t, 0, true); Api.notice = if (d.optBoolean("sonic")) "Instant mix: ${t.size} songs that sound alike." else "Instant mix: ${t.size} songs, this artist and others at random. Plex hasn’t analysed how this music sounds." }
 }
 
 /** A song's words, following the song when Plex has timed lyrics. Tap a line to go there. */

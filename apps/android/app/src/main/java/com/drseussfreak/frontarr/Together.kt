@@ -296,13 +296,20 @@ fun RemotePage() {
     }
 }
 
-/** On a title: a link, and starting it on another device. */
+/**
+ * On a title: a link, and starting it on another device. With [menu] the two are entries of the page's More
+ * and nothing is drawn here but the box of devices: [ask] is the one just chosen ("share" or "elsewhere").
+ */
 @Composable
-fun ShareButtons(key: String, next: Card?) {
+fun ShareButtons(key: String, next: Card?, menu: Boolean = false, ask: String = "", asked: () -> Unit = {}) {
     val c = LocalContext.current; var others by remember { mutableStateOf<List<JSONObject>?>(null) }
-    OutlinedButton({ Together.share(c, key) }, Modifier.focusRing()) { Text("Share") }
+    fun elsewhere() { Api.run { val l = Together.devices().list("devices").filter { !it.optBoolean("me") && it.optBoolean("listening") }; if (l.isEmpty()) Api.notice = "No other device has Frontarr open. Open it there, signed in as you, and try again." else others = l } }
+    LaunchedEffect(ask) { if (ask == "share") Together.share(c, key) else if (ask == "elsewhere") elsewhere(); if (ask.isNotEmpty()) asked() }
+    if (!menu) {
+        OutlinedButton({ Together.share(c, key) }, Modifier.focusRing()) { Text("Share") }
+        if (next != null) OutlinedButton({ elsewhere() }, Modifier.focusRing()) { Text("Play on another device") }
+    }
     if (next == null) return
-    OutlinedButton({ Api.run { val l = Together.devices().list("devices").filter { !it.optBoolean("me") && it.optBoolean("listening") }; if (l.isEmpty()) Api.notice = "No other device has Frontarr open. Open it there, signed in as you, and try again." else others = l } }, Modifier.focusRing()) { Text("Play on another device") }
     others?.let { l -> AlertDialog({ others = null }, { TextButton({ others = null }, Modifier.focusRing()) { Text("Cancel") } }, title = { Text("Play on another device") }, text = {
         Column { l.forEach { d -> TextButton({ others = null; Api.run({ Api.notice = "Starting on " + d.s("name") + "." }) { Together.tell(d.s("id"), "open", next.key, next.offset) } }, Modifier.focusRing()) { Text(d.s("name")) } } }
     }) }

@@ -9,12 +9,12 @@ import Foundation
 // web/lang, like every other sentence on screen.
 
 enum WhatsNew {
-    static let version = "0.2.29"
+    static let version = "0.2.30"
     static let items = [
-        "Edit menu has a Done button that is always in sight, and Escape leaves it. Before, on the Mac it could be out of reach.",
-        "Move a menu entry anywhere, also into another group: the arrows carry it on into the next group, and its menu sends it to any group.",
-        "Move whole groups with the arrows beside their names, so TV can come before Movies.",
-        "Your arrangement follows you to every Frontarr app. Reset puts it back the way it came.",
+        "Less on each page. Play stays in front with the two or three things you use most beside it; the rest is under More, in the same order on the web, the Mac and Android.",
+        "On a film or show: Mark as watched and Add to a list are now beside Play; the rest is under More.",
+        "On a playlist: Play all, Shuffle and Edit stay out; Start over, Show on Home, Pin to menu, Rename and Delete are under More.",
+        "A few names are now the same in every app, such as “Instant mix”, “Clear filters” and “Save as a smart playlist”.",
     ]
 
     enum After { case show, quiet, fresh }

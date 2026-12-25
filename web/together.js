@@ -267,8 +267,10 @@
     const first = out.find(x => x && x.querySelector && x.querySelector('.bar')), bar = first && first.querySelector('.bar');
     // What Play would play: a show's next episode, else the title itself.
     const playable = async () => { const d = await api('title/' + encodeURIComponent(key)), c = d.card, eps = d.episodes || [], n = d.next || eps.find(e => e.offset) || eps.find(e => !e.watched && e.season) || eps[0]; return c.type === 'show' ? n && { key: n.key, from: n.offset } : ['movie', 'episode'].includes(c.type) ? { key: c.key, from: c.offset } : null; };
-    if (bar) bar.append(h('button', { onclick: tryIt(() => share(key)) }, 'Share'),
-      h('button', { onclick: tryIt(async () => { const p = await playable(); if (!p) return toast('Open an episode to play it on another device.'); await playOn(p.key, p.from); }) }, 'Play on another device'));
+    // In the page's More, where it keeps a place for them; else at the end of the row.
+    const slot = bar && bar.querySelector('.more-share'), both = [h('button', { onclick: tryIt(() => share(key)) }, 'Share'),
+      h('button', { onclick: tryIt(async () => { const p = await playable(); if (!p) return toast('Open an episode to play it on another device.'); await playOn(p.key, p.from); }) }, 'Play on another device')];
+    if (slot) slot.replaceWith(...both); else if (bar) bar.append(...both);
     const t = word === 'at' ? Math.floor(+secs) : 0;
     if (t > 0 && bar) bar.prepend(h('button', { className: 'main-btn', onclick: () => play(key, t * 1000) }, 'Play from ' + clock(t)));
     return out;

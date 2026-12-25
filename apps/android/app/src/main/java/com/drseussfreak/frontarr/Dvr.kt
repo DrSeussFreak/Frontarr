@@ -125,7 +125,7 @@ fun OtherShowings(a: JSONObject, close: () -> Unit) {
                         Column(Modifier.weight(1f)) { Text(dayTime(s.optLong("begins")), fontWeight = FontWeight.Medium); Dim(listOf(channelName(s), airingAbout(s)).filter { it.isNotEmpty() }.joinToString(" · ")) }
                         if (s.s("sub").isNotEmpty()) Text("Set to record", color = Red) else OutlinedButton({
                             Api.run({ Api.changes++; close() }) { Api.post("record", "guid" to s.s("guid"), "series" to false, "at" to s.optLong("begins"), "channel" to s.s("channelId")); if (a.s("op").isNotEmpty()) Api.post("dvr/skip", "op" to a.s("op")); Api.notice = "It will record then, and the one that clashed won’t." }
-                        }, Modifier.focusRing()) { Text("Record this instead") }
+                        }, Modifier.focusRing()) { Text("Record this one instead") }
                     }
                 }
             }

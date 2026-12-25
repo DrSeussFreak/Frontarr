@@ -111,19 +111,27 @@ fun ListScreen(id: Int) {
                     // Carries on from where this person is in the list; Play all keeps the list's order.
                     val n = p.optJSONObject("next")?.card()?.takeIf { it.type == "movie" || it.type == "episode" }
                     if (n != null) Button({ nav.play(n, from = id) }, Modifier.focusRing()) { Text((if (n.offset > 0) "Resume " else if (place.isNotEmpty()) "Carry on: " else "Play ") + if (n.type == "episode") n.heading + " · " + n.detail else n.heading) }
-                    if (!atEnd && (place.isNotEmpty() || p.optBoolean("again"))) OutlinedButton({ change(obj("op" to "startover")) }, Modifier.focusRing()) { Text("Start over") }
                     if (n != null) OutlinedButton({ playAll(false) }, Modifier.focusRing()) { Text("Play all") }
                     else Button({ playAll(false) }, Modifier.focusRing(), enabled = some) { Text("Play all") }
                     OutlinedButton({ playAll(true) }, Modifier.focusRing(), enabled = some) { Text("Shuffle") }
                     if (ruled) { val on = l.optJSONObject("rules")?.optBoolean("unwatched") == true; FilterChip(on, { change(obj("op" to "unwatched", "on" to !on)) }, { Text("Only unwatched") }, Modifier.focusRing()) }
                     if (plain || ruled && whole.count > 0) OutlinedButton({ edit = !edit }, Modifier.focusRing()) { Text(if (edit) "Done" else if (ruled) "Arrange or leave out" else "Edit") }
                     if (edit && !ruled) OutlinedButton({ adding = true }, Modifier.focusRing()) { Text("Add titles") }
-                    if (l.has("rules") && !l.isNull("rules")) OutlinedButton({ rules = true }, Modifier.focusRing()) { Text("Edit rules") }
                     val home = p.optBoolean("home")
-                    OutlinedButton({ Api.run({ fresh++; Api.changes++ }) { val r = Api.post("list/$id/home", "on" to !home); r.optJSONObject("prefs")?.let { Api.settings = it }; Api.notice = "“${l.s("name")}” is ${if (home) "off" else "on"} Home." } }, Modifier.focusRing()) { Text(if (home) "Take off Home" else "Show on Home") }
                     val pinID = "pin:list:$id"; val pinned = sideNow().list("pins").any { it.s("id") == pinID }
-                    OutlinedButton({ keepSide { s -> s.put("pins", org.json.JSONArray(if (pinned) s.list("pins").filter { it.s("id") != pinID } else s.list("pins") + org.json.JSONObject().put("id", pinID).put("href", "#/list/$id").put("title", l.s("name")).put("icon", if (l.s("kind") == "collection") "stack" else "list"))) }; Api.notice = if (pinned) "“${l.s("name")}” is off the menu." else "“${l.s("name")}” is in the menu. Move it with Edit menu." }, Modifier.focusRing()) { Text(if (pinned) "Unpin from menu" else "Pin to menu") }
-                    if (l.s("kind") != "watchlist" && !l.inBT()) Choice("More", listOf("rename" to "Rename", "delete" to if (l.s("source") == "own") "Delete" else "Delete from Plex"), "") { if (it == "rename") name = l.s("name") else deleting = true }
+                    // The rest is under More, in the same order as the web and the Mac.
+                    Choice("More", buildList {
+                        if (!atEnd && (place.isNotEmpty() || p.optBoolean("again"))) add("start" to "Start over")
+                        if (l.has("rules") && !l.isNull("rules")) add("rules" to "Edit rules")
+                        add("home" to if (home) "Take off Home" else "Show on Home"); add("pin" to if (pinned) "Unpin from menu" else "Pin to menu")
+                        if (l.s("kind") != "watchlist" && !l.inBT()) { add("rename" to "Rename"); add("delete" to if (l.s("source") == "own") "Delete" else "Delete from Plex") }
+                    }, "") {
+                        when (it) {
+                            "start" -> change(obj("op" to "startover")); "rules" -> rules = true; "rename" -> name = l.s("name"); "delete" -> deleting = true
+                            "home" -> Api.run({ fresh++; Api.changes++ }) { val r = Api.post("list/$id/home", "on" to !home); r.optJSONObject("prefs")?.let { Api.settings = it }; Api.notice = "“${l.s("name")}” is ${if (home) "off" else "on"} Home." }
+                            "pin" -> { keepSide { s -> s.put("pins", org.json.JSONArray(if (pinned) s.list("pins").filter { it.s("id") != pinID } else s.list("pins") + org.json.JSONObject().put("id", pinID).put("href", "#/list/$id").put("title", l.s("name")).put("icon", if (l.s("kind") == "collection") "stack" else "list"))) }; Api.notice = if (pinned) "“${l.s("name")}” is off the menu." else "“${l.s("name")}” is in the menu. Move it with Edit menu." }
+                        }
+                    }
                 }
                 Dim(count(whole.count, "title") + l.whereNote() + if (l.inBT()) ". Rename or delete it in BackTrackarr." else ""); if (l.s("note").isNotEmpty()) Dim(l.s("note"))
                 p.optJSONObject("counts")?.let { c -> if (c.optInt("watched") + c.optInt("out") > 0) Dim(listOf("${c.optInt("shown")} shown", if (c.optInt("watched") > 0) "${c.optInt("watched")} watched and hidden" else "", if (c.optInt("out") > 0) "${c.optInt("out")} left out" else "").filter { it.isNotEmpty() }.joinToString(" · ")) }
@@ -214,12 +222,14 @@ fun AddToList(c: Card, close: () -> Unit) = Sheet("Add “${c.title}” to a lis
 
 // ---- filters and smart lists ----
 
+/** [second]: also the second sort ("Then by"). A page with little room leaves it out until one is chosen or asked for. */
 @Composable
-fun SortChoices(s: JSONObject, set: (JSONObject) -> Unit) {
+fun SortChoices(s: JSONObject, second: Boolean = true, set: (JSONObject) -> Unit) {
     val sorts = remember { (Api.menu.optJSONArray("sorts") ?: JSONArray()).let { a -> (0 until a.length()).map { a.getJSONArray(it).let { x -> x.getString(0) to x.getString(1) } } } }
     val way = listOf("" to "lowest first", "1" to "highest first")
     Choice("Sort", sorts, s.s("sort"), show = true) { set(s.copy().put("sort", it)) }
     Choice("", way, if (s.optBoolean("desc")) "1" else "", show = true) { set(s.copy().put("desc", it.isNotEmpty())) }
+    if (!second && s.s("then").isEmpty()) return
     Choice("Then by", listOf("" to "nothing") + sorts, s.s("then"), show = true) { set(s.copy().put("then", it)) }
     if (s.s("then").isNotEmpty()) Choice("", way, if (s.optBoolean("thenDesc")) "1" else "", show = true) { set(s.copy().put("thenDesc", it.isNotEmpty())) }
 }
@@ -247,7 +257,7 @@ fun FilterPanel(s: JSONObject, lib: JSONObject, set: (JSONObject) -> Unit) {
         if (rules.size > 1) Choice("Match", listOf("all" to "all filters", "any" to "any filter"), s.s("match"), show = true) { set(s.copy().put("match", it)) }
         val hide = usual.map(::at).toSet()
         RulesEditor(s, hide, 0, set)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { TextButton({ set(s.copy().put("rules", JSONArray())) }, Modifier.focusRing(), enabled = rules.isNotEmpty()) { Text("Clear") }; TextButton({ saving = true }, Modifier.focusRing()) { Text("Save as smart playlist") } }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { TextButton({ set(s.copy().put("rules", JSONArray())) }, Modifier.focusRing(), enabled = rules.isNotEmpty()) { Text("Clear filters") }; TextButton({ saving = true }, Modifier.focusRing()) { Text("Save as a smart playlist") } }
     }
     if (saving) SmartEditor(s.copy().put("match", "all").put("rules", JSONArray(listOf(obj("field" to "library", "op" to "is", "value" to lib.s("title"))) + rules.filter(::ready).let { if (it.isEmpty()) listOf() else listOf(obj("match" to s.s("match"), "rules" to JSONArray(it))) })), "smart") { saving = false }
 }

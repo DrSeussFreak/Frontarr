@@ -156,7 +156,7 @@ function keep(change) {
 // Only the owner manages libraries, and only those on their own server.
 const canManage = sec => me.owner && /^\d+$/.test(sec.id);
 // refreshBtn has Plex fetch one title's poster and details again (owner, own server).
-const refreshBtn = c => me.owner && /^\d+$/.test(c.key) && h('button', { title: 'Download the poster and details of this title again', onclick: tryIt(async e => { e.currentTarget.disabled = true; await api('refresh/' + c.key, {}); toast('Plex is refreshing “' + c.title + '”. Changes show here in a minute or so.'); }) }, 'Refresh');
+const refreshBtn = c => me.owner && /^\d+$/.test(c.key) && h('button', { title: 'Download the poster and details of this title again', onclick: tryIt(async e => { e.currentTarget.disabled = true; await api('refresh/' + c.key, {}); toast('Plex is refreshing “' + c.title + '”. Changes show here in a minute or so.'); }) }, 'Refresh details');
 // dropLibrary deletes a library from Plex, once its name is typed.
 function dropLibrary(d) {
   const box = field('Library name', h('input', { autocomplete: 'off', spellcheck: 'false', placeholder: d.title, oninput: () => { go.disabled = box.value.trim() !== d.title.trim(); } }));
@@ -705,6 +705,19 @@ function finder(label, on) {
 const kindName = { movie: 'Movie', show: 'Show', season: 'Season', episode: 'Episode', artist: 'Artist', album: 'Album', track: 'Track' };
 const rowName = c => (c.show ? c.show + (c.type === 'episode' ? ' · ' + epNo(c) : '') + ' · ' : '') + c.title + (c.year && c.type !== 'episode' ? ' (' + c.year + ')' : '');
 const where = (value, words) => pickList('Where to keep it', words || [['1', 'On Plex, so every Plex app has it'], ['', 'Only in Frontarr']], value ? '1' : '');
+// more folds a page's less-used actions under one "More" button: one main action, two or three beside it, the
+// rest in here, in the same order on the web, the Mac and Android. It closes on a choice, on Escape and on a click elsewhere.
+function more(...kids) {
+  kids = kids.flat(Infinity).filter(Boolean);
+  if (!kids.length) return null;
+  const d = h('details', { className: 'more' }, h('summary', { className: 'btn' }, 'More'), h('div', { className: 'more-list' }, kids));
+  d.addEventListener('click', e => { if (e.target.closest('.more-list button, .more-list a')) d.open = false; });
+  d.addEventListener('keydown', e => { if (e.key === 'Escape' && d.open) { e.stopPropagation(); d.open = false; d.querySelector('summary').focus(); } });
+  return d;
+}
+document.addEventListener('click', e => document.querySelectorAll('details.more[open]').forEach(d => { if (!d.contains(e.target)) d.open = false; }));
+// Where Share and Play on another device go in a title's More (together.js puts them in).
+const shareSlot = () => h('span', { className: 'more-share', hidden: true });
 function ask(title, ...kids) {
   const back = document.activeElement, d = h('dialog', { 'aria-label': title, onclose: () => { d.remove(); if (back && back.isConnected) back.focus(); } }, h('h2', {}, title), ...kids, h('div', { className: 'bar' }, h('button', { onclick: () => d.close() }, 'Close')));
   document.body.append(d); d.showModal(); return d;
@@ -899,7 +912,7 @@ const pages = {
     const list = whole({ first: got(await fetch1()), again: async () => got(await fetch1()), tile: card, klass: 'grid', moved: here }), sel = chooser(list);
     return [h('h1', {}, sec.title), h('div', { className: 'bar' },
       pickList('Show', [...(music ? [['artist', book ? 'Authors' : 'Artists'], ['album', book ? 'Books' : 'Albums'], ['track', book ? 'Parts' : 'Tracks']] : sec.type === 'movie' ? [['movie', 'Movies']] : [['show', 'Shows'], ['episode', 'Episodes']]), ['folders', 'Folders']], s.type, e => { if (e.target.value === 'folders') { location.hash = '#/folders/' + encodeURIComponent(id); return; } s.type = e.target.value; changed(); }),
-      'Sorted by', sortPick(menu, s, changed), !book && h('button', { onclick: shuffle }, 'Shuffle'), sel.btn, canManage(sec) && h('a', { className: 'btn', href: '#/manage/' + id }, 'Manage library'), count), h('div', { className: 'lib' }, panel, h('div', { className: 'with-strip' }, h('div', {}, list.el), abc)), big, sel.bar].filter(Boolean);
+      'Sort', sortPick(menu, s, changed), !book && h('button', { onclick: shuffle }, 'Shuffle'), sel.btn, canManage(sec) && h('a', { className: 'btn', href: '#/manage/' + id }, 'Manage library'), count), h('div', { className: 'lib' }, panel, h('div', { className: 'with-strip' }, h('div', {}, list.el), abc)), big, sel.bar].filter(Boolean);
   },
   // A library as its folders on disk. The way down is kept in the address:
   // each folder's key and name, so Back and Forward work and links can be shared.
@@ -1010,7 +1023,8 @@ const pages = {
       const tracks = d.tracks || [], at = Math.max(0, tracks.findIndex(t => t.key === d.resume));
       return [h('div', { className: 'hero square' }, pic(c.thumb, 'poster', c.title), h('div', {}, c.showKey && h('a', { className: 'dim', href: '#/title/' + c.showKey }, c.show), h('h1', {}, c.title),
         h('div', { className: 'facts' }, [c.year, d.studio, tracks.length && mins(tracks.reduce((n, t) => n + t.duration, 0))].filter(Boolean).map(f => h('span', {}, f))),
-        tracks.length ? h('div', { className: 'bar' }, h('button', { className: 'main-btn', onclick: () => listen(tracks, d.resume ? at : 0) }, d.resume ? 'Carry on' : 'Play'), d.resume && h('button', { onclick: () => listen(tracks, 0, true) }, 'Start over'), h('button', { onclick: () => listen(mix(tracks), 0) }, 'Shuffle'), h('button', { title: 'Songs like these', onclick: tryIt(() => instantMix(c.key)) }, 'Instant Mix'), d.inContinue && h('button', { onclick: dropContinue(c) }, 'Remove from Continue'), h('button', { onclick: tryIt(() => addTo(c)) }, 'Add to a list'), refreshBtn(c), editBtn(c)) : h('div', { className: 'bar' }, c.type === 'artist' && h('button', { title: 'Songs like this artist’s', onclick: tryIt(() => instantMix(c.key)) }, 'Instant Mix'), editBtn(c)),
+        tracks.length ? h('div', { className: 'bar' }, h('button', { className: 'main-btn', onclick: () => listen(tracks, d.resume ? at : 0) }, d.resume ? 'Carry on' : 'Play'), h('button', { onclick: () => listen(mix(tracks), 0) }, 'Shuffle'), h('button', { title: 'Songs like these', onclick: tryIt(() => instantMix(c.key)) }, 'Instant mix'),
+          more(d.resume && h('button', { onclick: () => listen(tracks, 0, true) }, 'Start over'), d.inContinue && h('button', { onclick: dropContinue(c) }, 'Remove from Continue'), h('button', { onclick: tryIt(() => addTo(c)) }, 'Add to a list'), shareSlot(), editBtn(c), refreshBtn(c))) : h('div', { className: 'bar' }, c.type === 'artist' && h('button', { title: 'Songs like this artist’s', onclick: tryIt(() => instantMix(c.key)) }, 'Instant mix'), more(shareSlot(), editBtn(c))),
         h('p', {}, d.summary || ''), d.genres && d.genres.length ? h('p', { className: 'dim' }, d.genres.join(', ')) : null)),
         d.albums ? wholeCards(d.albums) : whole({ all: tracks, one: true, klass: 'tracks', tile: (t, i) => h('button', { className: 'track', title: t.title, onclick: () => listen(tracks, i) }, h('span', { className: 'dim' }, t.episode || i + 1), h('span', {}, t.title), h('span', { className: 'dim time' }, clock(t.duration / 1000))) }).el];
     }
@@ -1023,11 +1037,16 @@ const pages = {
     const out = [h('div', { className: 'hero' }, pic(ep ? c.showThumb || c.thumb : c.thumb, 'poster', c.title), h('div', {},
       ep && h('a', { className: 'dim', href: '#/title/' + c.showKey }, c.show + ' · ' + epNo(c)), h('h1', {}, c.title), h('div', { className: 'facts' }, facts.map(f => h('span', {}, f))),
       h('div', { className: 'bar' }, playKey && h('button', { className: 'main-btn', onclick: () => play(playKey, from) }, (from ? 'Resume ' : 'Play ') + (c.type === 'show' ? epNo(next) : from ? 'from ' + clock(from / 1000) : '')),
-        playKey && from ? h('button', { onclick: () => play(playKey, 0) }, 'Start over') : null,
-        h('button', { onclick: mark(c.key, !c.watched) }, c.watched ? 'Mark as unwatched' : 'Mark as watched'), d.inContinue && h('button', { onclick: dropContinue(c) }, 'Remove from Continue'), h('button', { onclick: tryIt(() => addTo(c)) }, 'Add to a list'), refreshBtn(c), center.requests && !ep && c.type !== 'season' && h('button', { onclick: () => askFor('download', c.title + (c.year ? ' (' + c.year + ')' : ''), 'Another version, a better copy, missing episodes, subtitles…') }, 'Ask for this'),
-        c.type === 'show' && eps.length > 1 && h('button', { onclick: () => playAll(mix(eps.filter(e => e.season))) }, 'Shuffle'), !!(d.files || []).length && h('button', { onclick: () => fileInfo(c, d) }, 'File details'), ['movie', 'episode'].includes(c.type) && h('button', { onclick: tryIt(() => saveFile(c, file)) }, 'Download'), editBtn(c),
-        (c.type === 'movie' || c.type === 'show') && d.genres && d.genres.length && h('button', { title: 'A smart playlist of ' + d.genres[0] + ' films and TV, best rated first', onclick: () => { location.hash = '#/smart'; history.replaceState({ start: { type: 'mixed', kinds: ['movie', 'show'], match: 'all', rules: [{ field: 'genre', op: 'is', value: d.genres[0] }], sort: 'audienceRating', desc: true } }, ''); } }, 'Smart playlist like this'),
-        pickList('My rating', [['-1', 'Not rated'], ...[10, 9, 8, 7, 6, 5, 4, 3, 2, 1].map(n => [String(n), n + ' of 10'])], d.myRating ? String(Math.round(d.myRating)) : '-1', tryIt(async e => { await api('rate/' + c.key, { rating: +e.target.value }); toast('Rating saved to Plex.'); }))),
+        ['movie', 'episode'].includes(c.type) && h('button', { onclick: tryIt(() => saveFile(c, file)) }, 'Download'),
+        h('button', { onclick: mark(c.key, !c.watched) }, c.watched ? 'Mark as unwatched' : 'Mark as watched'), h('button', { onclick: tryIt(() => addTo(c)) }, 'Add to a list'),
+        more(playKey && from ? h('button', { onclick: () => play(playKey, 0) }, 'Start over') : null,
+          c.type === 'show' && eps.length > 1 && h('button', { onclick: () => playAll(mix(eps.filter(e => e.season))) }, 'Shuffle episodes'),
+          d.inContinue && h('button', { onclick: dropContinue(c) }, 'Remove from Continue'),
+          h('div', { className: 'more-line' }, h('span', { className: 'dim', 'aria-hidden': 'true' }, 'My rating'), pickList('My rating', [['-1', 'Not rated'], ...[10, 9, 8, 7, 6, 5, 4, 3, 2, 1].map(n => [String(n), n + ' of 10'])], d.myRating ? String(Math.round(d.myRating)) : '-1', tryIt(async e => { await api('rate/' + c.key, { rating: +e.target.value }); toast('Rating saved to Plex.'); }))),
+          shareSlot(),
+          center.requests && !ep && c.type !== 'season' && h('button', { onclick: () => askFor('download', c.title + (c.year ? ' (' + c.year + ')' : ''), 'Another version, a better copy, missing episodes, subtitles…') }, 'Ask for this'),
+          !!(d.files || []).length && h('button', { onclick: () => fileInfo(c, d) }, 'File details'), editBtn(c), refreshBtn(c),
+          (c.type === 'movie' || c.type === 'show') && d.genres && d.genres.length && h('button', { title: 'A smart playlist of ' + d.genres[0] + ' films and TV, best rated first', onclick: () => { location.hash = '#/smart'; history.replaceState({ start: { type: 'mixed', kinds: ['movie', 'show'], match: 'all', rules: [{ field: 'genre', op: 'is', value: d.genres[0] }], sort: 'audienceRating', desc: true } }, ''); } }, 'Smart playlist like this'))),
       (d.scores || []).length || (d.badges || []).length ? h('div', { className: 'facts' }, [...(d.badges || []), ...(d.scores || [])].map(x => h('span', { className: 'badge' }, x)), Object.entries(d.links || {}).map(([n, u]) => h('a', { href: u, target: '_blank', rel: 'noreferrer', style: 'color:var(--accent)' }, n + ' page'))) : null,
       moreScores(c, d.scores), d.tagline && h('p', {}, h('em', {}, d.tagline)), h('p', {}, d.summary || ''),
       d.genres && d.genres.length ? h('p', { className: 'dim' }, d.genres.join(', ')) : null,
@@ -1110,13 +1129,14 @@ const pages = {
     const c0 = d.counts;
     return [h('h1', {}, l.name), h('div', { className: 'bar' }, h('span', { className: 'dim' }, plural(d.total, 'title') + (bt ? ' · kept in BackTrackarr' : onPlex ? ' · on Plex' : d.mirror && d.mirror.on && d.mirror.made ? ' · here and on Plex' : ' · only in Frontarr')), d.next && ['movie', 'episode'].includes(d.next.type) && h('button', { className: 'main-btn', onclick: () => play(d.next.key, d.next.offset, null, null, l.id) }, (d.next.offset ? 'Resume ' : d.place ? 'Carry on: ' : 'Play ') + rowName(d.next)),
       d.next && d.next.type === 'track' && h('button', { className: 'main-btn', onclick: tryIt(async () => { const queue = await everything(), i = queue.findIndex(c => c.key === d.next.key); api('list/' + l.id + '/edit', { op: 'played', item: { key: d.next.key } }).catch(() => { }); playAll(queue, Math.max(0, i)); }) }, (d.place ? 'Carry on: ' : 'Play ') + d.next.title),
-      (d.place || d.end || d.again) && !d.end && startOver,
       canPlay && h('button', { className: d.next ? '' : 'main-btn', onclick: tryIt(async () => playAll(await everything())) }, 'Play all'), canPlay && h('button', { onclick: tryIt(async () => playAll(mix(await everything()))) }, 'Shuffle'),
       smartL && h('button', { 'aria-pressed': String(!!l.rules.unwatched), title: 'Watched titles leave the list and come back to the same place when marked unwatched', onclick: tryIt(async () => { await edit({ op: 'unwatched', on: !l.rules.unwatched }); route(); }) }, 'Only unwatched'),
-      d.total ? sel.btn : null, (plain || smartL && d.total > 0) && toggle, h('button', { 'aria-pressed': String(!!d.home), onclick: tryIt(async () => { const r = await api('list/' + l.id + '/home', { on: !d.home }); me.prefs = r.prefs; toast(r.home ? '“' + l.name + '” is on Home.' : '“' + l.name + '” is off Home.'); route(); }) }, d.home ? 'Take off Home' : 'Show on Home'), pinBtn('pin:list:' + l.id, '#/list/' + l.id, l.name, l.kind === 'collection' ? 'stack' : l.rules ? 'smart' : 'list'), l.rules && h('a', { className: 'btn', href: '#/smart/' + l.id }, 'Edit rules'),
+      d.total ? sel.btn : null, (plain || smartL && d.total > 0) && toggle,
+      // The rest, in the same order as the Mac and Android.
+      more((d.place || d.end || d.again) && !d.end && startOver, l.rules && h('a', { className: 'btn', href: '#/smart/' + l.id }, 'Edit rules'), h('button', { 'aria-pressed': String(!!d.home), onclick: tryIt(async () => { const r = await api('list/' + l.id + '/home', { on: !d.home }); me.prefs = r.prefs; toast(r.home ? '“' + l.name + '” is on Home.' : '“' + l.name + '” is off Home.'); route(); }) }, d.home ? 'Take off Home' : 'Show on Home'), pinBtn('pin:list:' + l.id, '#/list/' + l.id, l.name, l.kind === 'collection' ? 'stack' : l.rules ? 'smart' : 'list'),
       l.kind !== 'watchlist' && !bt && h('button', { onclick: tryIt(async () => { const n = prompt(onPlex ? 'New name, here and on Plex' : 'New name', l.name); if (n && n.trim() && n !== l.name) { await edit({ op: 'rename', name: n }); route(); } }) }, 'Rename'),
       h('button', { onclick: tryIt(async () => { if (confirm(l.source === 'own' ? 'Delete “' + l.name + '”? This can’t be undone.' : 'Hide “' + l.name + '” in Frontarr? ' + (bt ? 'BackTrackarr' : 'Plex') + ' isn’t changed.')) { await api('list/' + l.id, {}, 'DELETE'); location.hash = '#/lists/' + l.kind; } }) }, l.source === 'own' ? 'Delete' : 'Hide'),
-      l.source !== 'own' && !bt && l.kind !== 'watchlist' && h('button', { onclick: tryIt(async () => { if (confirm('Delete “' + l.name + '” from Plex? It disappears from every Plex app, and this can’t be undone. The titles themselves stay in your library.')) { await edit({ op: 'delete' }); location.hash = '#/lists/' + l.kind; } }) }, 'Delete from Plex')),
+      l.source !== 'own' && !bt && l.kind !== 'watchlist' && h('button', { onclick: tryIt(async () => { if (confirm('Delete “' + l.name + '” from Plex? It disappears from every Plex app, and this can’t be undone. The titles themselves stay in your library.')) { await edit({ op: 'delete' }); location.hash = '#/lists/' + l.kind; } }) }, 'Delete from Plex'))),
       d.end && h('p', { className: 'bar' }, 'You’ve reached the end of this list. ', startOver),
       d.mirror && mirrorLine(d.mirror, l, edit),
       undo && h('p', { className: 'bar', role: 'status' }, 'Left out “' + undo.name + '”. ', h('button', { onclick: tryIt(async () => { await edit({ op: 'back', item: { key: undo.key } }); route(); }) }, 'Undo')),
@@ -1240,7 +1260,7 @@ const pages = {
       gone.length && h('div', { className: 'notice' }, h('div', {}, h('b', {}, gone.length === 1 ? 'The owner removed “' + gone[0] + '”.' : 'The owner removed ' + gone.length + ' downloads: ' + gone.join(', ') + '.'), h('div', { className: 'dim' }, 'Your browser saved ' + (gone.length === 1 ? 'the file' : 'the files') + ' on this computer, where Frontarr can’t reach. Please delete ' + (gone.length === 1 ? 'it' : 'them') + ' from your Downloads folder.')), h('button', { onclick: () => { delete localStorage.removedFiles; note.replaceChildren(); } }, 'OK')),
       trackState.stopped && h('p', { className: 'bad' }, trackState.stopped)].filter(Boolean)); });
     return [h('h1', {}, 'Downloads'), trackTabs(''), note, h('p', { className: 'dim' }, 'Download saves a film or an episode to this computer, to watch in any player with no connection. The Mac and Android apps keep downloads inside Frontarr instead, and send where you got to back to Plex.'),
-      h('p', { className: 'dim' }, 'Download quality: ' + (q === 'smaller' ? 'Smaller copy' : 'Original') + '. ', h('a', { href: '#/settings' }, 'Change it in Settings')), h('h2', {}, 'Downloaded from this browser'), list];
+      h('p', { className: 'dim' }, 'Download quality: ' + (q === 'smaller' ? 'Smaller copy' : 'Original') + '. ', h('a', { href: '#/settings' }, 'Change in Settings')), h('h2', {}, 'Downloaded from this browser'), list];
   },
   async checkup(kind, sec) {
     const kinds = [['duplicates', 'Duplicates'], ['missing', 'Missing episodes'], ['quality', 'Low quality'], ['subtitles', 'No subtitles']];
@@ -1675,7 +1695,7 @@ function listen(queue, i, fresh) {
   const speed = pickList('Speed', [['0.8', '0.8×'], ['1', '1×'], ['1.25', '1.25×'], ['1.5', '1.5×'], ['1.75', '1.75×'], ['2', '2×']], localStorage.bookSpeed || '1', e => { audio.playbackRate = +e.target.value; localStorage.bookSpeed = e.target.value; });
   const lyr = lyricsPanel({ seek: t => { audio.currentTime = t; if (audio.paused) audio.play(); } });
   const lyrBtn = h('button', { 'aria-pressed': 'false', onclick: () => { if (lyr.open) lyr.close(); else if (info) lyr.show(queue[i].key, info); lyrBtn.setAttribute('aria-pressed', String(lyr.open)); } }, 'Lyrics');
-  const mixBtn = h('button', { title: 'Songs like this one', onclick: tryIt(() => instantMix(queue[i].key)) }, 'Instant Mix');
+  const mixBtn = h('button', { title: 'Songs like this one', onclick: tryIt(() => instantMix(queue[i].key)) }, 'Instant mix');
   const fadeFor = () => { const v = prefs().musicFade || '0'; return v === 'gap' ? -1 : +v || 0; };
   const level = () => evenVolume(info && info.loudness, prefs().evenMusic);
   const options = () => {
@@ -1762,7 +1782,7 @@ function listen(queue, i, fresh) {
 }
 
 // ---- Edit: words, pictures and the match, on Plex (the owner only) ----
-const editBtn = c => me.owner && /^\d+$/.test(c.key) && ['movie', 'show', 'season', 'episode', 'artist', 'album', 'track'].includes(c.type) && h('button', { onclick: tryIt(() => editTitle(c)) }, 'Edit');
+const editBtn = c => me.owner && /^\d+$/.test(c.key) && ['movie', 'show', 'season', 'episode', 'artist', 'album', 'track'].includes(c.type) && h('button', { onclick: tryIt(() => editTitle(c)) }, 'Edit…');
 async function editTitle(c) {
   const info = await api('meta/' + c.key), body = h('div'), tabs = h('div', { className: 'bar', role: 'group', 'aria-label': 'What to change' });
   let changed = false;

@@ -194,5 +194,5 @@ async function instantMix(key) {
   const d = await api('mix/' + key);
   if (!d.tracks.length) return toast('There’s nothing to mix from here.');
   listen(d.tracks, 0);
-  toast(d.sonic ? 'Instant Mix: ' + d.tracks.length + ' songs that sound alike.' : 'Instant Mix: ' + d.tracks.length + ' songs, this artist and others at random. Plex hasn’t analysed how this music sounds, so it can’t pick by sound.', 8000);
+  toast(d.sonic ? 'Instant mix: ' + d.tracks.length + ' songs that sound alike.' : 'Instant mix: ' + d.tracks.length + ' songs, this artist and others at random. Plex hasn’t analysed how this music sounds, so it can’t pick by sound.', 8000);
 }

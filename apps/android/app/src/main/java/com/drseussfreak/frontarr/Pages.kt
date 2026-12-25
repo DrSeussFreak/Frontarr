@@ -182,9 +182,12 @@ fun LibraryPage(lib: JSONObject) {
                         val kinds = when (kind) { "artist" -> listOf("artist" to "Artists", "album" to "Albums", "track" to "Tracks"); "audiobook" -> listOf("artist" to "Authors", "album" to "Books", "track" to "Parts"); "show" -> listOf("show" to "Shows", "episode" to "Episodes"); else -> listOf("movie" to "Movies") } + ("folders" to "Folders")
                         Choice("Show", kinds, s.s("type"), show = true) { if (it == "folders") nav.open(FolderPage(id, "", lib.s("title"))) else set(s.copy().put("type", it)) }
                         OutlinedButton({ open = !open; if (wide && !Tv.on) Api.keep("filters", open) }, Modifier.focusRing()) { Text((if (open) "Hide filters" else "Filters") + if (on > 0) " ($on on)" else "") }
-                        SortChoices(s, ::set)
+                        var second by remember { mutableStateOf(false) }
+                        SortChoices(s, second, ::set)
                         if (kind != "audiobook") OutlinedButton({ Api.run { nav.all(Api.get("items", *query(when (kind) { "show" -> "episode"; "artist" -> "track"; else -> s.s("type") }, "random").toList().toTypedArray()).cards("cards")) } }, Modifier.focusRing()) { Text("Shuffle") }
-                        if (Api.me?.optBoolean("owner") == true && id.all(Char::isDigit)) OutlinedButton({ manage = true }, Modifier.focusRing()) { Text("Manage library") }
+                        // The rest is under More: a second sort, and managing the library (owner).
+                        val owns = Api.me?.optBoolean("owner") == true && id.all(Char::isDigit)
+                        if (owns || (!second && s.s("then").isEmpty())) Choice("More", buildList { if (!second && s.s("then").isEmpty()) add("then" to "Then sort by…"); if (owns) add("manage" to "Manage library") }, "") { if (it == "then") second = true else manage = true }
                     }
                     if (open && !wide) FilterPanel(s, lib, ::set)
                     if (whole.total >= 0) Dim(count(whole.total, "title"), Modifier.padding(6.dp))
@@ -218,27 +221,29 @@ fun DetailPage(key: String) = Loading(key to Live.title(key), { Api.get("title/$
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (next != null) {
                     Button({ nav.play(next) }, Modifier.tvSpot("play", first = true).focusRing()) { Text((if (next.offset > 0) "Resume" else "Play") + if (c.type == "show") " " + next.number else if (next.offset > 0) " from " + clock(next.offset) else "") }
-                    if (next.offset > 0) OutlinedButton({ nav.play(next, true) }, Modifier.focusRing()) { Text("Start over") }
                 }
                 if (tracks.isNotEmpty()) {
                     val r = tracks.indexOfFirst { it.key == d.s("resume") }
                     Button({ Sound.play(tracks, maxOf(0, r)) }, Modifier.focusRing()) { Text(if (r < 0) "Play" else "Carry on") }
-                    if (r >= 0) OutlinedButton({ Sound.play(tracks, 0, true) }, Modifier.focusRing()) { Text("Start over") }
                     OutlinedButton({ Sound.play(tracks.shuffled()) }, Modifier.focusRing()) { Text("Shuffle") }
-                    if (d.s("resume").isEmpty()) OutlinedButton({ instantMix(c.key) }, Modifier.focusRing()) { Text("Instant Mix") }
+                    if (d.s("resume").isEmpty()) OutlinedButton({ instantMix(c.key) }, Modifier.focusRing()) { Text("Instant mix") }
                 }
                 if (c.type == "movie" || c.type == "episode") DownloadButton(c, d.list("files").firstOrNull()?.optLong("size") ?: 0, d.s("summary"))
                 if (!c.isSound) OutlinedButton({ Api.mark(c.key, !c.watched) }, Modifier.focusRing()) { Text(if (c.watched) "Mark as unwatched" else "Mark as watched") }
-                if (d.optBoolean("inContinue")) OutlinedButton({ Api.dropContinue(c) }, Modifier.focusRing()) { Text("Remove from Continue") }
                 OutlinedButton({ adding = true }, Modifier.focusRing()) { Text("Add to a list") }
-                ShareButtons(c.key, next)
-                if (Center.requests && (c.type == "movie" || c.type == "show")) OutlinedButton({ asking = true }, Modifier.focusRing()) { Text("Ask for this") }
+                // One main action and a few beside it; the rest is under More, in the same order as the web and the Mac.
+                var shareAsk by remember { mutableStateOf("") }
+                ShareButtons(c.key, next, menu = true, ask = shareAsk) { shareAsk = "" }
                 val mine = Math.round(d.optDouble("myRating", 0.0)).toInt()
                 Choice("My rating", listOf("-1" to "Not rated") + (10 downTo 1).map { "$it" to "$it of 10" }, if (mine > 0) "$mine" else "-1", show = true) { Api.run({ Api.changes++ }) { Api.post("rate/$key", "rating" to it.toInt()) } }
                 val links = d.optJSONObject("links") ?: JSONObject()
-                Choice("More", buildList { if (eps.size > 1) add("shuffle" to "Shuffle episodes"); if (tracks.isNotEmpty()) { add("next" to "Play next"); add("queue" to "Add to queue") }; if (d.list("files").isNotEmpty()) add("files" to "File details")
+                val again = (next != null && next.offset > 0) || (tracks.isNotEmpty() && d.s("resume").isNotEmpty())
+                Choice("More", buildList { if (again) add("start" to "Start over"); if (eps.size > 1) add("shuffle" to "Shuffle episodes"); if (d.optBoolean("inContinue")) add("continue" to "Remove from Continue")
+                    add("share" to "Share"); if (next != null) add("elsewhere" to "Play on another device"); if (Center.requests && (c.type == "movie" || c.type == "show")) add("ask" to "Ask for this")
+                    if (tracks.isNotEmpty()) { add("next" to "Play next"); add("queue" to "Add to queue") }; if (d.list("files").isNotEmpty()) add("files" to "File details")
                     if (Api.me?.optBoolean("owner") == true && c.key.all(Char::isDigit) && c.type in listOf("movie", "show", "season", "episode", "artist", "album", "track")) add("edit" to "Edit…"); links.keys().forEach { add(links.s(it) to "$it page") } }, "", show = false) {
-                    when (it) { "shuffle" -> nav.all(eps.filter { e -> e.season > 0 }.shuffled()); "next" -> Sound.add(tracks, true); "queue" -> Sound.add(tracks, false); "files" -> files = true; "edit" -> editing = true; else -> if (it.startsWith("https://")) runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(it))) } }
+                    when (it) { "start" -> if (next != null && next.offset > 0) nav.play(next, true) else Sound.play(tracks, 0, true); "continue" -> Api.dropContinue(c); "share", "elsewhere" -> shareAsk = it; "ask" -> asking = true
+                        "shuffle" -> nav.all(eps.filter { e -> e.season > 0 }.shuffled()); "next" -> Sound.add(tracks, true); "queue" -> Sound.add(tracks, false); "files" -> files = true; "edit" -> editing = true; else -> if (it.startsWith("https://")) runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(it))) } }
                 }
             }
             if (d.s("tagline").isNotEmpty()) Text(d.s("tagline"), fontStyle = FontStyle.Italic)
@@ -296,7 +301,7 @@ fun ArrPage() {
         LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             all.sortedByDescending { it.optBoolean("connected") }.forEach { a ->
                 val name = arrName(a); val on = a.optBoolean("connected")
-                item { Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) { Head(name, Modifier.weight(1f)); OutlinedButton({ form = a }, Modifier.focusRing().semantics { contentDescription = if (on) "Change $name" else "Connect $name" }) { Text(if (on) "Change" else "Connect") } } }
+                item { Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) { Head(name, Modifier.weight(1f)); OutlinedButton({ form = a }, Modifier.focusRing().semantics { contentDescription = if (on) "Change $name" else "Connect $name" }) { Text(if (on) "Change name or connection" else "Connect") } } }
                 if (a.s("error").isNotEmpty()) item { Text(a.s("error"), color = MaterialTheme.colorScheme.error) }
                 items(a.strings("health") + a.strings("facts") + listOf(a.optInt("missing")).filter { it > 0 }.map { "$it missing" }) { Text(it) }
                 if (on) item { ArrOrder(a, all.filter { it.optBoolean("connected") }) { form = it } }

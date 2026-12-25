@@ -145,22 +145,29 @@ struct ListView: View {
             .toolbar {
                 ToolbarItemGroup {
                     if let n = p.next, ["movie", "episode"].contains(n.type) { Button((n.offset ?? 0 > 0 ? "Resume " : p.place?.isEmpty == false ? "Carry on: " : "Play ") + (n.type == "episode" ? n.heading + " · " + n.detail : n.heading), systemImage: "play.fill") { play.card(n, from: id) }.help("Carries on from where you are in this list") }
-                    if p.end != true && (p.place?.isEmpty == false || p.again == true) { Button("Start over", systemImage: "backward.end") { run(Edit(op: "startover")) }.help("Play from the beginning of this list") }
                     Button("Play all", systemImage: "list.bullet") { playAll(false) }
                     Button("Shuffle", systemImage: "shuffle") { playAll(true) }
                     if rulesList { Toggle("Only unwatched", systemImage: "eye.slash", isOn: Binding(get: { l.rules?.unwatched == true }, set: { run(Edit(op: "unwatched", on: $0)) })).help("Watched titles leave the list and come back to the same place when marked unwatched") }
                     if plain || rulesList && p.total > 0 { Button(arranging ? "Done" : rulesList ? "Arrange or leave out" : "Edit", systemImage: arranging ? "checkmark" : "pencil") { arranging.toggle() } }
-                    if l.rules != nil { Button("Edit rules", systemImage: "line.3.horizontal.decrease.circle") { editing = l } }
+                    // The rest is under More, in the same order as the web and Android.
                     let home = p.home == true
-                    Button(home ? "Take off Home" : "Show on Home", systemImage: home ? "house.fill" : "house") { Task { if await model.showOnHome(id, l.name, !home) { page?.home = !home } } }
                     let pinID = "pin:list:\(id)", pinned = (model.side.pins ?? []).contains { $0.id == pinID }
-                    Button(pinned ? "Unpin from menu" : "Pin to menu", systemImage: pinned ? "pin.slash" : "pin") {
-                        var s = model.side
-                        s.pins = pinned ? (s.pins ?? []).filter { $0.id != pinID } : (s.pins ?? []) + [SidePin(id: pinID, href: "#/list/\(id)", title: l.name, icon: l.kind == "collection" ? "stack" : l.rules != nil ? "smart" : "list")]
-                        model.side = s
-                        model.notice = pinned ? "“\(l.name)” is off the menu." : "“\(l.name)” is in the menu, under Playlists."
+                    Menu("More", systemImage: "ellipsis.circle") {
+                        if p.end != true && (p.place?.isEmpty == false || p.again == true) { Button("Start over", systemImage: "backward.end") { run(Edit(op: "startover")) }.help("Play from the beginning of this list") }
+                        if l.rules != nil { Button("Edit rules", systemImage: "line.3.horizontal.decrease.circle") { editing = l } }
+                        Button(home ? "Take off Home" : "Show on Home", systemImage: home ? "house.fill" : "house") { Task { if await model.showOnHome(id, l.name, !home) { page?.home = !home } } }
+                        Button(pinned ? "Unpin from menu" : "Pin to menu", systemImage: pinned ? "pin.slash" : "pin") {
+                            var s = model.side
+                            s.pins = pinned ? (s.pins ?? []).filter { $0.id != pinID } : (s.pins ?? []) + [SidePin(id: pinID, href: "#/list/\(id)", title: l.name, icon: l.kind == "collection" ? "stack" : l.rules != nil ? "smart" : "list")]
+                            model.side = s
+                            model.notice = pinned ? "“\(l.name)” is off the menu." : "“\(l.name)” is in the menu, under Playlists."
+                        }
+                        if l.kind != "watchlist" && !l.inBT {
+                            Divider()
+                            Button("Rename") { newName = l.name; renaming = true }
+                            Button(l.source == "own" ? "Delete" : "Delete from Plex", role: .destructive) { deleting = true }
+                        }
                     }
-                    if l.kind != "watchlist" && !l.inBT { Menu("More", systemImage: "ellipsis.circle") { Button("Rename") { newName = l.name; renaming = true }; Button(l.source == "own" ? "Delete" : "Delete from Plex", role: .destructive) { deleting = true } } }
                 }
             }
             .alert("Rename", isPresented: $renaming) { TextField("Name", text: $newName); Button("Save") { run(Edit(op: "rename", name: newName)) }; Button("Cancel", role: .cancel) {} }
@@ -416,8 +423,8 @@ struct FilterPanel: View {
             RulesEditor(rules: $s.rules, hide: picked)
             Divider()
             HStack {
-                Button("Clear") { picked = []; s.rules = [] }.disabled(s.rules.isEmpty)
-                Button("Save as smart playlist") { var n = s; n.match = "all"; n.rules = [Rule(field: "library", op: "is", value: library.title)] + (s.rules.isEmpty ? [] : [Rule(match: s.match, rules: s.rules.filter(\.ready))]); saving = n }
+                Button("Clear filters") { picked = []; s.rules = [] }.disabled(s.rules.isEmpty)
+                Button("Save as a smart playlist") { var n = s; n.match = "all"; n.rules = [Rule(field: "library", op: "is", value: library.title)] + (s.rules.isEmpty ? [] : [Rule(match: s.match, rules: s.rules.filter(\.ready))]); saving = n }
             }.buttonStyle(.bordered).controlSize(.small)
         }
         .padding()

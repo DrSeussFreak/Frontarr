@@ -39,6 +39,8 @@ On a title page choose **Add to a list**. Or press **Select**, tick several, the
 - **Show on Home** puts it on your [Home screen](Home-Screen.md). On the web, **Pin to menu** adds it to the menu, under **Playlists**.
 - **Rename** and **Delete**.
 
+**Play all**, **Shuffle**, **Only unwatched** and **Edit** are in the row. **Start over**, **Edit rules**, **Show on Home**, **Pin to menu**, **Rename** and **Delete** are under **More**, in that order, on the web, the Mac and Android.
+
 ### Removing a list
 
 | List | What happens |

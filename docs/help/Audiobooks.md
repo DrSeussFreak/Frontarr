@@ -14,7 +14,7 @@ Frontarr plays audiobooks from two places: audiobook libraries in Plex, and Audi
 
 Frontarr treats a Plex music library as audiobooks when it uses the audnex agent, or its name or agent mentions "audiobook". The views are Authors, Books and Parts.
 
-On a book: **Play**, **Carry on** or **Start over**. A speed control is offered. There is no Instant Mix and no lyrics. Started books appear in Home's **Continue listening** row (up to 20).
+On a book: **Play**, **Carry on** or **Start over**. A speed control is offered. There is no Instant mix and no lyrics. Started books appear in Home's **Continue listening** row (up to 20).
 
 Frontarr keeps your place itself, for each person, because Plex does not.
 

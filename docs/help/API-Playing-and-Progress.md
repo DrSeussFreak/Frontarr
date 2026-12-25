@@ -37,7 +37,7 @@ Gets one song or audiobook part ready.
 - **Errors:** 404, 400 (bad session, no sound file), 403 (bedtime), 424
 
 ### `GET /api/mix/{key}`
-Instant Mix: up to 60 songs like a song, album or artist.
+Instant mix: up to 60 songs like a song, album or artist.
 - **Who:** signed in
 - **Query / body:** none
 - **Answer:** `title`, `sonic` (true when Plex's sound analysis chose them), `tracks` (cards)

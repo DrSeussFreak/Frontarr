@@ -34,12 +34,13 @@ import androidx.compose.ui.unit.dp
  * web/lang, like every other sentence on screen.
  */
 object WhatsNew {
-    const val VERSION = "0.2.64"
+    const val VERSION = "0.2.65"
     val ITEMS = listOf(
-        "Move a menu entry anywhere, also into another group: the arrows carry it on into the next group, and its menu sends it to any group.",
-        "Move whole groups with the arrows beside their names, so TV can come before Movies.",
-        "Edit menu has a Done button that is always in sight, under the list, and Back leaves it.",
-        "Your arrangement follows you to every Frontarr app. Reset puts it back the way it came.",
+        "Less on each page. Play stays in front with the two or three things you use most beside it; the rest is under More, in the same order on the web, the Mac and Android.",
+        "On a film or show: Play, Download, Mark as watched and Add to a list stay out; Start over, Share, Play on another device and the rest are under More.",
+        "On a playlist: Play all, Shuffle and Edit stay out; Start over, Show on Home, Pin to menu, Rename and Delete are under More.",
+        "In a library: the second sort and Manage library are under More.",
+        "A few names are now the same in every app, such as “Instant mix”, “Clear filters” and “Save as a smart playlist”.",
     )
 
     enum class After { SHOW, QUIET, FRESH }

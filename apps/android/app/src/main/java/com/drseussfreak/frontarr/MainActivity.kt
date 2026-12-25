@@ -478,7 +478,7 @@ fun QueueSheet(close: () -> Unit) = ModalBottomSheet(close, sheetState = remembe
                 val song = Sound.queue.getOrNull(Sound.index)?.mediaId ?: ""
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton({ words = !words }, Modifier.focusRing()) { Text(if (words) "Hide lyrics" else "Lyrics") }
-                    if (song.isNotEmpty()) OutlinedButton({ instantMix(song) }, Modifier.focusRing()) { Text("Instant Mix") }
+                    if (song.isNotEmpty()) OutlinedButton({ instantMix(song) }, Modifier.focusRing()) { Text("Instant mix") }
                     Choice("Quality", musicQualities, Api.settings.s("musicQuality"), show = true) { Api.keep("musicQuality", it); Api.notice = "From the next song." }
                     Choice("Loudness", musicLoudness, Api.settings.s("evenMusic").ifEmpty { "off" }, show = true) { Api.keep("evenMusic", it) }
                 }
