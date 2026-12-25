@@ -211,7 +211,7 @@ func (a *app) homeSources(c *call) ([]rowSrc, error) {
 		}
 		return func(l, o int) ([]card, int, error) {
 			var n int
-			if err := a.st.db.QueryRow(`SELECT count(*) FROM items i WHERE `+where, args...).Scan(&n); err != nil {
+			if err := a.st.db.QueryRow(`SELECT count(*) FROM items i WHERE `+theirs("i.key")+` AND `+where, append([]any{c.u.ID}, args...)...).Scan(&n); err != nil {
 				return nil, 0, err
 			}
 			// CROSS JOIN: from the newest, not from this person's whole history.
@@ -266,10 +266,12 @@ func newTVQuery(where string) string {
 // Plex's live events keep current, so a show that arrived a minute ago with
 // one episode is there. Shows in libraries this person hid are left out.
 func (a *app) newTV(u *user, hid []string) func(int, int) ([]card, int, error) {
-	where, args := "", []any{}
+	// Only shows Plex gave this person (see guard.go) are in it or counted,
+	// and the episode it names is the newest one Plex gave them.
+	where, args := ` AND `+theirs("i.key"), []any{u.ID}
 	if len(hid) > 0 {
 		b, _ := json.Marshal(hid)
-		where, args = ` AND i.section NOT IN (SELECT value FROM json_each(?))`, append(args, string(b))
+		where, args = where+` AND i.section NOT IN (SELECT value FROM json_each(?))`, append(args, string(b))
 	}
 	return func(l, o int) ([]card, int, error) {
 		var n int
@@ -279,8 +281,8 @@ func (a *app) newTV(u *user, hid []string) func(int, int) ([]card, int, error) {
 		rows, err := a.st.db.Query(`SELECT i.key,i.title,ifnull(i.year,0),ifnull(i.thumb,''),ifnull(i.leaf_count,0),ifnull(s.viewed_leaves,0),
  ifnull(e.season,0),ifnull(e.episode,0),ifnull(e.title,'')
  FROM (`+newTVQuery(where)+` ORDER BY at DESC,k LIMIT ? OFFSET ?) n CROSS JOIN items i ON i.key=n.k
- CROSS JOIN items e ON e.key=(SELECT x.key FROM items x INDEXED BY items_next WHERE x.show_key=n.k AND x.type='episode' ORDER BY x.added_at DESC,x.season DESC,x.episode DESC LIMIT 1)
- LEFT JOIN state s ON s.key=i.key AND s.user_id=? ORDER BY n.at DESC,n.k`, append(args, l, o, u.ID)...)
+ CROSS JOIN items e ON e.key=(SELECT x.key FROM items x INDEXED BY items_next WHERE x.show_key=n.k AND x.type='episode' AND `+theirs("x.key")+` ORDER BY x.added_at DESC,x.season DESC,x.episode DESC LIMIT 1)
+ LEFT JOIN state s ON s.key=i.key AND s.user_id=? ORDER BY n.at DESC,n.k`, append(slices.Clone(args), l, o, u.ID, u.ID)...)
 		if err != nil {
 			return nil, 0, err
 		}

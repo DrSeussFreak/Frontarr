@@ -25,6 +25,13 @@ func TestNewTV(t *testing.T) {
 	}
 	ep("s2e1", "s2", "2", 3, 4, "The Sorting Shed", 5000) // a show with one episode, the newest of all
 	ep("s3e1", "s3", "9", 1, 1, "Pilot", 9000)
+	// Plex gave all of these to the owner. A show it did not give them is in
+	// the copy for somebody else, and is never in their row or counted.
+	a.st.db.Exec(`INSERT INTO state(user_id,key,views,offset,run) SELECT 7,key,0,0,0 FROM items WHERE type IN ('show','episode')`)
+	show("s4", "2", "Not For Everyone")
+	ep("s4e1", "s4", "2", 1, 1, "Grown-ups Only", 99000)
+	// Of a show that is theirs, an episode that is not theirs is not named.
+	ep("s2e2", "s2", "2", 3, 5, "Held Back", 6000)
 	row := func(hid ...string) (keys, notes []string, total int) {
 		cs, n, err := a.newTV(u, hid)(60, 0)
 		if err != nil {

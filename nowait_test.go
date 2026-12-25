@@ -231,13 +231,13 @@ func TestQuickPagesUseIndexes(t *testing.T) {
 			t.Errorf("%s is %q, want it on %s", name, sql, want)
 		}
 	}
-	for what, q := range map[string]string{"search": searchFind, "up next, long history": dueQuery(true), "up next, short history": dueQuery(false), "new TV": newTVQuery("")} {
+	for what, q := range map[string]string{"search": searchFind, "up next, long history": dueQuery(true), "up next, short history": dueQuery(false), "new TV": newTVQuery(` AND ` + theirs("i.key"))} {
 		args := []any{7, 1, 1}
 		switch what {
 		case "search":
 			args = []any{7, "%a%", "a%", "a"}
 		case "new TV":
-			args = nil
+			args = []any{7}
 		}
 		rows, err := a.st.db.Query(`EXPLAIN QUERY PLAN `+q, args...)
 		if err != nil {
