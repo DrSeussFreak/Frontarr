@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"log"
 	"net/http"
 	"net/url"
@@ -88,11 +87,16 @@ func (a *app) exploreList(c *call) (any, error) {
 	for _, s := range a.sections(c.u) {
 		seen[s["id"]] = true
 	}
+	var ahead []string
 	for i := range got.Items {
 		it := &got.Items[i]
 		it.LibKey, it.LibThumb = a.inLibrary(it, seen)
-		it.Poster = explorePicture(it.Poster)
+		from := it.Poster
+		if it.Poster = explorePicture(from); it.Poster != "" && it.LibThumb == "" {
+			ahead = append(ahead, exploreAddress(from))
+		}
 	}
+	a.posters.ahead(ahead)
 	if got.Items == nil {
 		got.Items = []exploreTitle{}
 	}
@@ -140,44 +144,41 @@ var exploreHosts = map[string]bool{"walter.trakt.tv": true, "media.trakt.tv": tr
 // explorePicture turns a service's poster address into one the page may
 // load: through this server, which the page's own rules allow.
 func explorePicture(p string) string {
-	u, err := url.Parse(p)
-	if err != nil || u.Scheme != "https" || !exploreHosts[u.Host] || u.User != nil {
+	if exploreAddress(p) == "" {
 		return ""
 	}
 	return "/api/explore/img?u=" + url.QueryEscape(p)
 }
 
-var exploreImgClient = &http.Client{Timeout: 15 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+// exploreAddress is the address if it is on one of the picture servers, else empty.
+func exploreAddress(p string) string {
+	u, err := url.Parse(p)
+	if err != nil || u.Scheme != "https" || !exploreHosts[u.Host] || u.User != nil {
+		return ""
+	}
+	return u.String()
+}
 
-// exploreImg passes one poster on from a service's picture server.
+// exploreImg gives one poster from a service's picture server (posters.go).
 func (a *app) exploreImg(c *call) (any, error) {
 	w, r := c.w, c.r
-	u, err := url.Parse(r.URL.Query().Get("u"))
-	if err != nil || u.Scheme != "https" || !exploreHosts[u.Host] || u.User != nil {
+	addr := exploreAddress(r.URL.Query().Get("u"))
+	if addr == "" {
 		http.NotFound(w, r)
 		return nil, nil
 	}
-	req, err := http.NewRequestWithContext(r.Context(), "GET", u.String(), nil)
-	if err != nil {
+	f, err := a.posters.get(r.Context(), addr)
+	if errors.Is(err, errNoPoster) {
 		http.NotFound(w, r)
 		return nil, nil
 	}
-	req.Header.Set("User-Agent", "Frontarr")
-	resp, err := exploreImgClient.Do(req)
 	if err != nil {
 		http.Error(w, "that picture didn't come", http.StatusBadGateway)
 		return nil, nil
 	}
-	defer resp.Body.Close()
-	ct := resp.Header.Get("Content-Type")
-	if resp.StatusCode != 200 || !strings.HasPrefix(ct, "image/") || strings.Contains(ct, "svg") {
-		http.NotFound(w, r)
-		return nil, nil
-	}
-	w.Header().Set("Content-Type", ct)
 	w.Header().Set("Cache-Control", "private, max-age=604800")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
-	io.Copy(w, io.LimitReader(resp.Body, 8<<20))
+	http.ServeFile(w, r, f)
 	return nil, nil
 }
 

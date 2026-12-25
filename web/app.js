@@ -2149,7 +2149,9 @@ async function askFor(kind, title, hint, d) {
     if ((location.hash || '').startsWith('#/requests')) route();
   }) }, 'Send')));
 }
-start();
+// The scripts after this one (abs.js, dvr.js …) are part of the page too: wait
+// for all of them, or a slow first load draws the page without its menu.
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => start()); else start();
 
 // ---- BackTrackarr's pages ----
 const btPaths = p => p === '/' || ['/history', '/calendar', '/year', '/show'].includes(p) || /^\/(year|title)\/[^/]+$/.test(p);

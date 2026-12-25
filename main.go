@@ -96,7 +96,7 @@ func newApp(st *store, dir string) (*app, error) {
 	if err != nil {
 		return nil, err
 	}
-	a := &app{st: st, clientID: id, images: im, pins: map[string]*pending{}, lost: make(chan struct{}, 1), live: newLive()}
+	a := &app{st: st, clientID: id, images: im, posters: newPosters(filepath.Join(dir, "images", "explore")), pins: map[string]*pending{}, lost: make(chan struct{}, 1), live: newLive()}
 	a.hooks.playing, a.hooks.seen, a.hooks.soon = map[string]string{}, map[string]time.Time{}, map[string]bool{}
 	a.copier = &copier{st: st, images: im, plexOf: a.plex, shared: a.sharedClients, after: a.tellAdded}
 	a.copier.ended = func(u *user, full bool, err error) {

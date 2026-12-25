@@ -44,6 +44,7 @@ type app struct {
 	st        *store
 	clientID  string
 	images    *imageCache
+	posters   *posterStore
 	copier    *copier
 	mu        sync.Mutex
 	pins      map[string]*pending

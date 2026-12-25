@@ -80,6 +80,7 @@ There is no iPhone or iPad app. `apps/apple` is Mac only.
 | `btkcurrent.go`, `btklink.go` | Keeping its address current; how the link is doing. |
 | `btlists.go`, `btcenter.go`, `btbackups.go` | Its watchlist and lists, notices and requests, backup status. |
 | `explore.go` | Explore and where watches go. |
+| `posters.go` | Fetches Explore's posters and keeps them on disk. |
 | `abs.go`, `abs_twins.go` | Audiobookshelf through BackTrackarr, and the same book in both places. |
 
 ### Tests

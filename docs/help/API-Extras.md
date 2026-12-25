@@ -120,7 +120,7 @@ Adds to or takes off BackTrackarr's watchlist, then copies the watchlist here ag
 - **Errors:** 400 no title or `op`; BackTrackarr's errors.
 
 ### `GET /api/explore/img`
-Passes on a poster from a service's picture server. Only a fixed list of picture servers is allowed.
+Gives a poster from a service's picture server. Only a fixed list of picture servers is allowed. The server keeps each poster, so it comes at once the next time, and a poster nobody looked at for 60 days is removed. A picture server that does not answer within a few seconds is asked again, up to three times.
 - **Who:** signed in (it checks the sign-in cookie itself).
 - **Query / body:** `u` (the picture's address).
 - **Answer:** the image.

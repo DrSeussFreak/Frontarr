@@ -22,7 +22,7 @@ Everything Frontarr remembers is in one folder. Delete the folder and Frontarr i
 |---|---|
 | `frontarr.db` | The database (SQLite). Everything Frontarr knows. |
 | `frontarr.db-wal`, `frontarr.db-shm` | SQLite's working files. They belong with the database. |
-| `images/` | Posters and other pictures fetched from Plex, kept so they load fast. |
+| `images/` | Posters and other pictures fetched from Plex, kept so they load fast. The posters of Explore are in `images/explore/`; one nobody looked at for 60 days is removed. |
 
 The folder and database are created so that only the server's own user can read them. The database is not encrypted.
 

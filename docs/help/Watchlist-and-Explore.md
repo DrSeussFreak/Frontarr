@@ -50,7 +50,7 @@ The owner can also turn off **Frontarr tells BackTrackarr about finished plays t
 
 ## Where it is in the code
 
-`explore.go`, `btlists.go`, `copy.go`, `web/explore.js`
+`explore.go`, `posters.go`, `btlists.go`, `copy.go`, `web/explore.js`
 
 ## See also
 

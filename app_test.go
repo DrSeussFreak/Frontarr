@@ -536,6 +536,7 @@ func setup(t *testing.T) (*app, *fakePlex, *user, func(method, path string, body
 	if err != nil {
 		t.Fatal(err)
 	}
+	a.posters.warm = false   // no test asks a real picture server
 	t.Cleanup(a.saving.Wait) // before the database closes and its folder goes
 	st.setKV("plex_url", ps.URL)
 	st.setKV("machine_id", "abc")
