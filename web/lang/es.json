@@ -2,6 +2,7 @@
 "name": "Español",
 "code": "es",
 "strings": {
+"The connected apps’ status page now says “left” after a download’s time, as the queue does. In Queue and calendar, a date from another year shows its year.": "La página de estado de las aplicaciones conectadas ahora dice «left» tras el tiempo de una descarga, como la cola. En Cola y calendario, una fecha de otro año muestra su año.",
 "In Queue and calendar, a date from another year now shows its year, in both the Calendar and the Missing list. Dates from this year stay short.": "En Cola y calendario, una fecha de otro año muestra ahora su año, tanto en el Calendario como en la lista Missing. Las fechas de este año siguen cortas.",
 "Every list is now whole: the scroll bar covers all of it from the start, with no “Show more”. That goes for libraries, music, search, playlists, collections, photos and books.": "Ahora todas las listas están completas: la barra de desplazamiento abarca la lista entera desde el principio, sin «Mostrar más». Vale para bibliotecas, música, búsqueda, listas de reproducción, colecciones, fotos y libros.",
 "Jump to any letter or drag anywhere in a list, however long. Titles and posters load just ahead of you.": "Salta a cualquier letra o arrastra a cualquier punto de la lista, por larga que sea. Los títulos y los pósteres se cargan justo antes de que llegues.",

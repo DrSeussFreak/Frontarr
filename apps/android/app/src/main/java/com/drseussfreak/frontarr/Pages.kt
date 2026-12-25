@@ -300,7 +300,7 @@ fun ArrPage() {
                 if (a.s("error").isNotEmpty()) item { Text(a.s("error"), color = MaterialTheme.colorScheme.error) }
                 items(a.strings("health") + a.strings("facts") + listOf(a.optInt("missing")).filter { it > 0 }.map { "$it missing" }) { Text(it) }
                 if (on) item { ArrOrder(a, all.filter { it.optBoolean("connected") }) { form = it } }
-                items(a.list("queue")) { j -> Column { Text(j.s("title"), maxLines = 2); LinearProgressIndicator({ j.optDouble("done", 0.0).toFloat().coerceIn(0f, 1f) }, Modifier.fillMaxWidth()); Dim(listOf(j.s("status"), j.s("left")).filter { it.isNotEmpty() }.joinToString(" · ")) } }
+                items(a.list("queue")) { j -> Column { Text(j.s("title"), maxLines = 2); LinearProgressIndicator({ j.optDouble("done", 0.0).toFloat().coerceIn(0f, 1f) }, Modifier.fillMaxWidth()); Dim(listOf(j.s("status"), if (j.s("left").isEmpty()) "" else j.s("left") + " left").filter { it.isNotEmpty() }.joinToString(" · ")) } }
             }
         }
     }
