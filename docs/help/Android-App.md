@@ -36,7 +36,7 @@ Enter your server's address, for example `192.168.1.20:8788`. You can give a hom
 
 ### On a TV
 
-The app adjusts for a remote and for screen edges. On Google TV it also adds to the TV's home screen: your unfinished and next episodes, and a Frontarr row. These are empty when locked or signed out. Fire TV does not get those rows.
+The app adjusts for a remote and for screen edges. On Google TV it also adds to the TV's home screen: your unfinished and next episodes, and a Frontarr row. These are empty when locked or signed out, and change to the new person's at once when someone else takes over (from 0.2.69). Fire TV does not get those rows.
 
 ### Settings
 

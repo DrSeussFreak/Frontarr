@@ -48,6 +48,8 @@ struct Me: Codable {
     /// The account has a lock and it's shut; the server says nothing else then.
     var locked: Bool?
     var setUp: Bool?
+    /// The server's number for this person: the same after a rename in Plex.
+    var id: Int?
     var name, server: String?
     var owner, live, backtrackarr: Bool?
     var sections: [Library]?

@@ -17,7 +17,7 @@ Says that this is a Frontarr server. With `id` and `n`, it proves that the serve
 Says who is using this sign-in and what the app should show.
 - **Who:** anyone
 - **Query / body:** none
-- **Answer:** not signed in: `signedIn` false, `setUp` (has a Plex server been chosen). Signed in: `signedIn`, `name`, `owner`, `server` (the Plex server's name), `sections` (libraries: `id`, `title`, `type`, `kind`), `live` (has Live TV), `prefs`, `copiedAt`, `bedtime` (null, or `from`, `to`, `in` seconds), `backtrackarr` (is one connected), `names` (`name`, `display`; from BackTrackarr). Locked: the same shape with `locked` true, the name, and everything else empty.
+- **Answer:** not signed in: `signedIn` false, `setUp` (has a Plex server been chosen). Signed in: `signedIn`, `id` (the server's number for the person, the same after a rename in Plex), `name`, `owner`, `server` (the Plex server's name), `sections` (libraries: `id`, `title`, `type`, `kind`), `live` (has Live TV), `prefs`, `copiedAt`, `bedtime` (null, or `from`, `to`, `in` seconds), `backtrackarr` (is one connected), `names` (`name`, `display`; from BackTrackarr). Locked: the same shape with `locked` true, the name, and everything else empty.
 - **Errors:** none of its own
 
 ### `POST /api/login/start`

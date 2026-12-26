@@ -74,4 +74,35 @@ class DownloadsTest {
         assertEquals(16, t.length); assertTrue(t.all { it in "0123456789abcdef" }); assertFalse("Dana" in t)
         assertEquals(t, downloadsTag(dana))
     }
+
+    // A rename in Plex changes the name and not the number: the downloads follow the person.
+    private val n7 = downloadsId(me("Dana").put("id", 7)); private val n9 = downloadsId(me("Sam").put("id", 9)); private val dee = keptWho(me("Dee"))
+    private fun owners(l: List<JSONObject>) = l.map { it.optString("owner") to it.optString("ownerId") }
+
+    @Test fun aNumberOnlyWhenTheServerGivesOne() {
+        assertEquals("", downloadsId(me("Dana")))
+        assertEquals("", downloadsId(me("Dana", locked = true).put("id", 7)))
+        assertNotEquals(n7, n9)
+    }
+
+    @Test fun aRenamedPersonKeepsTheirDownloads() {
+        val stamped = downloadsFollowed(listOf(d("1", dana), d("2", sam)), dana, n7)
+        assertEquals(listOf(dana to n7, sam to ""), owners(stamped))
+        val renamed = downloadsFollowed(stamped, dee, n7)
+        assertEquals(listOf(dee to n7, sam to ""), owners(renamed))
+        assertEquals(setOf("1"), downloadsOf(renamed, dee).keys)
+        assertSame(renamed, downloadsFollowed(renamed, dee, n7))
+    }
+
+    @Test fun someoneElseTakingTheNameGetsNoneOfThem() {
+        val stamped = downloadsFollowed(listOf(d("1", dana)), dana, n7)
+        val taken = downloadsFollowed(stamped, dana, n9) // another person is called Dana now
+        assertTrue(downloadsOf(taken, dana).isEmpty())
+        assertEquals(setOf("1"), downloadsOf(downloadsFollowed(taken, dee, n7), dee).keys)
+    }
+
+    @Test fun aServerTooOldToGiveNumbersChangesNothing() {
+        val all = listOf(d("1", dana))
+        assertSame(all, downloadsFollowed(all, dana, ""))
+    }
 }

@@ -2,6 +2,10 @@
 "name": "Español",
 "code": "es",
 "strings": {
+"Renamed in Plex? Your downloads stay yours. They follow you to the new name the next time you sign in.": "¿Te cambiaron el nombre en Plex? Tus descargas siguen siendo tuyas. Te siguen al nombre nuevo la próxima vez que inicies sesión.",
+"The home-screen widget and the rows on a TV’s home screen change to the new person as soon as someone else takes over.": "El widget de la pantalla de inicio y las filas de la pantalla de inicio de un televisor cambian a la persona nueva en cuanto otra persona toma el relevo.",
+"Signed out, the widget says so and shows nothing of the last person’s.": "Sin sesión iniciada, el widget lo dice y no muestra nada de la última persona.",
+"Nobody is signed in.": "Nadie ha iniciado sesión.",
 "Downloads belong to the person who made them: on a phone several people use, each person sees and plays only their own.": "Las descargas son de quien las hizo: en un teléfono que usan varias personas, cada una ve y reproduce solo las suyas.",
 "Downloads belong to the person who made them: on a Mac several people use, each person sees and plays only their own.": "Las descargas son de quien las hizo: en un Mac que usan varias personas, cada una ve y reproduce solo las suyas.",
 "Downloads made before this update now belong to whoever was signed in when it first opened.": "Las descargas hechas antes de esta actualización son ahora de quien tenía la sesión iniciada cuando se abrió por primera vez.",

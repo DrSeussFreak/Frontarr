@@ -62,7 +62,7 @@ This is for a phone, tablet, TV or Mac that several people use (from Android 0.2
 
 **Downloads from before this.** Older versions kept downloads for the device, not for a person. The first time the new version opens, those downloads go to whoever is signed in then, once. The What's new card says so. If that was the wrong person, that person can delete them, and the right person can download again.
 
-**If a name changes.** A person is known by the account's name and the server's name. If either is renamed in Plex, earlier downloads count as someone else's. The owner can clear them with **Delete them** and download again.
+**If a name changes.** From Android 0.2.69 and Mac 0.2.34, with a Frontarr server of the same date or newer, a person renamed in Plex keeps their downloads: each download also remembers the server's number for its maker, which a rename does not change. The downloads move to the new name the next time that person signs in with a connection. Downloads made on an older app get the number the first time their maker signs in on the new one, so a rename before that still leaves them behind. If the server itself is renamed, or the server is older, earlier downloads count as someone else's. The owner can clear those with **Delete them** and download again.
 
 The web app is different: the browser saves the file in the computer's own Downloads folder, where anyone using that computer can open it.
 
@@ -94,7 +94,7 @@ This needs [BackTrackarr](BackTrackarr.md). Without it, downloads still work but
 
 ## Not yet checked on real devices
 
-- Downloads for each person (Android 0.2.68, Mac 0.2.33) were checked with the apps' own tests, not by two people switching on a real phone or Mac.
+- Downloads for each person were checked by two people switching on a real phone and a real Mac. Keeping downloads through a rename (Android 0.2.69, Mac 0.2.34) was checked with the apps' own tests, not by renaming a real person in Plex.
 - Background downloads on Android were not checked on a real phone when they were added.
 - Sending your place back after watching a download offline has not been watched happening on screen in the newest build.
 

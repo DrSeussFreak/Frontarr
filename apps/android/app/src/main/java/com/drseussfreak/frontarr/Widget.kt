@@ -25,7 +25,12 @@ class Widget : AppWidgetProvider() {
             val ids = m.getAppWidgetIds(ComponentName(c, Widget::class.java))
             if (ids.isEmpty()) return
             if (Api.cookie.isEmpty()) Api.open(c)
-            if (Api.cookie.isEmpty()) return
+            if (Api.cookie.isEmpty()) { // signed out: nothing of the last person's stays on the home screen
+                val v = RemoteViews(c.packageName, R.layout.widget)
+                v.setTextViewText(R.id.watching, "Nobody is signed in."); v.setTextViewText(R.id.recording, "")
+                v.setOnClickPendingIntent(R.id.widget, PendingIntent.getActivity(c, 0, Intent(c, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE))
+                m.updateAppWidget(ids, v); return
+            }
             val home = runCatching { Api.ask("GET", "home", quiet = true) as JSONObject }.getOrElse { if ((it as? Failure)?.locked == true) null else return }
             val row = home?.list("rows")?.firstOrNull { it.s("title").startsWith("Continue") } ?: home?.list("rows")?.firstOrNull()
             val watching = row?.list("cards").orEmpty().take(3).joinToString("\n") { x -> if (x.s("type") == "episode") x.s("show") + " · S" + x.optInt("season") + " E" + x.optInt("episode") else x.s("title") }

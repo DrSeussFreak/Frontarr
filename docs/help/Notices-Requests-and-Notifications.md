@@ -70,7 +70,7 @@ The web app shows no system notifications.
 
 ### The home-screen widget (Android)
 
-It shows up to three titles from your Continue row and the next recording. It refreshes with the same check. If Frontarr is locked it says so.
+It shows up to three titles from your Continue row and the next recording. It refreshes with the same check, and at once when another person takes over (from Android 0.2.69). If Frontarr is locked it says so, and signed out it says **Nobody is signed in.**
 
 ### While locked
 

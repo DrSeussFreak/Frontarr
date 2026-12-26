@@ -73,6 +73,24 @@ fun downloadsClaimed(all: List<JSONObject>, person: String): List<JSONObject> = 
 fun downloadsWith(all: List<JSONObject>, person: String, theirs: Collection<JSONObject>): List<JSONObject> = all.filter { downloadOwner(it) != person } + theirs
 /** A folder name for a person's files that tells nothing about them. */
 fun downloadsTag(person: String): String = java.security.MessageDigest.getInstance("SHA-256").digest(person.toByteArray()).take(8).joinToString("") { "%02x".format(it) }
+/** Who this is whatever they are called: the server's number for them, and the server. Empty from a server too old to say. */
+fun downloadsId(me: JSONObject): String = if (me.optLong("id") > 0 && me.s("server").isNotEmpty()) "${me.optLong("id")}\n${me.s("server")}" else ""
+/**
+ * A person renamed in Plex keeps their downloads. Each download carries its maker's number
+ * ("ownerId") beside the name: theirs under an older name follow the new one, theirs without
+ * a number get it, and one under this name that is someone else's by number waits for them.
+ */
+fun downloadsFollowed(all: List<JSONObject>, person: String, id: String): List<JSONObject> {
+    if (person.isEmpty() || id.isEmpty()) return all
+    fun theirs(d: JSONObject) = d.s("ownerId") == id
+    if (all.none { if (theirs(it)) downloadOwner(it) != person else downloadOwner(it) == person }) return all
+    return all.map { when {
+        theirs(it) -> if (downloadOwner(it) == person) it else it.copy().put("owner", person)
+        downloadOwner(it) != person -> it
+        it.s("ownerId").isEmpty() -> it.copy().put("ownerId", id)
+        else -> it.copy().put("owner", "\n" + it.s("ownerId"))
+    } }
+}
 /** Bytes taken by complete downloads that aren't this person's. */
 fun downloadsOthers(all: List<JSONObject>, person: String): Long = all.filter { downloadOwner(it) != person && it.optBoolean("done") }.sumOf { it.optLong("size") }
 
@@ -94,18 +112,25 @@ object Downloads {
         private set
     /** Set while one person is leaving and the next isn't known yet: nothing shows and nothing is sent. */
     private var between = false
+    private var personId = ""
 
     /** The server said who is signed in. Their downloads show; anyone else's wait on the phone, untouched. */
-    fun signedIn(me: JSONObject) { val was = between; between = false; be(downloadsPerson(person, me)); if (was && !me.optBoolean("locked")) go() }
+    fun signedIn(me: JSONObject) { val was = between; between = false; be(downloadsPerson(person, me), downloadsId(me)); if (was && !me.optBoolean("locked")) go() }
     /** Someone is switching or signing out: nobody's downloads until the server says who it is now. */
     fun leaving() { between = true; items = mapOf() }
-    private fun be(who: String) {
+    private fun be(who: String, id: String = "") {
         val changed = who != person
-        if (changed) { person = who; Api.prefs.edit().putString("downloadsPerson", who).apply() }
-        val claimed = downloadsClaimed(all, who)
+        // Their number, kept for when the server can't say (locked, or no connection): what they download then carries it too.
+        val number = id.ifEmpty { if (changed) "" else personId }
+        if (changed || number != personId) { person = who; personId = number; Api.prefs.edit().putString("downloadsPerson", who).putString("downloadsId", number).apply() }
+        val claimed = downloadsFollowed(downloadsClaimed(all, who), who, number)
         if (claimed !== all) { all = claimed; write() }
         items = downloadsOf(all, who)
-        if (changed) { progress = mapOf(); speed = mapOf(); since.clear(); Tracked.person(who); go() }
+        if (changed) {
+            progress = mapOf(); speed = mapOf(); since.clear(); Tracked.person(who); go()
+            // The home screen's widget and a TV's home row are the new person's at once, not at the next look.
+            Api.scope.launch(Dispatchers.IO) { runCatching { Widget.refresh(app) }; runCatching { TvRows.sync(app) } }
+        }
     }
     /** Someone is signed in and known: there is a list to report and to add to. */
     val settled get() = !between && person.isNotEmpty()
@@ -128,7 +153,8 @@ object Downloads {
         all = runCatching { JSONArray(list.readText()).objects() }.getOrDefault(listOf())
         // The last person known, so their downloads show with no connection too. Before downloads had owners: whose copy the phone kept.
         person = Api.prefs.getString("downloadsPerson", null) ?: Kept.who
-        be(person)
+        personId = Api.prefs.getString("downloadsId", "") ?: ""
+        be(person, personId)
         Tracked.person(person)
         quality = Api.prefs.getString("downloadQuality", "auto") ?: "auto"
         go()
@@ -225,7 +251,7 @@ object Downloads {
         i.remove("url"); i.remove("offset"); i.remove("next")
         val d = obj("key" to c.key, "type" to c.type, "title" to c.title, "show" to c.show, "showKey" to c.showKey, "season" to c.season, "episode" to c.episode, "year" to c.year,
             "duration" to (c.duration.takeIf { it > 0 } ?: i.optLong("duration")), "summary" to summary, "poster" to poster.path, "file" to file.path, "path" to path, "name" to name, "done" to false, "converted" to i.optBoolean("converted"), "asked" to quality, "expect" to i.optLong("size"),
-            "position" to c.offset, "watched" to c.watched, "pending" to false, "info" to i, "added" to System.currentTimeMillis(), "owner" to mine)
+            "position" to c.offset, "watched" to c.watched, "pending" to false, "info" to i, "added" to System.currentTimeMillis(), "owner" to mine, "ownerId" to personId)
         if (person != mine || between) return // someone else took over while the server was asked
         save(items + (c.key to d))
         go()

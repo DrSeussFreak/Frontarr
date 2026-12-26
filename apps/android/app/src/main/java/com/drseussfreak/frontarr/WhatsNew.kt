@@ -34,11 +34,11 @@ import androidx.compose.ui.unit.dp
  * web/lang, like every other sentence on screen.
  */
 object WhatsNew {
-    const val VERSION = "0.2.68"
+    const val VERSION = "0.2.69"
     val ITEMS = listOf(
-        "Downloads belong to the person who made them: on a phone several people use, each person sees and plays only their own.",
-        "Downloads made before this update now belong to whoever was signed in when it first opened.",
-        "Other people’s downloads stay on this phone and are back when that person signs in. Downloads says how much room they take.",
+        "Renamed in Plex? Your downloads stay yours. They follow you to the new name the next time you sign in.",
+        "The home-screen widget and the rows on a TV’s home screen change to the new person as soon as someone else takes over.",
+        "Signed out, the widget says so and shows nothing of the last person’s.",
     )
 
     enum class After { SHOW, QUIET, FRESH }

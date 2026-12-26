@@ -397,9 +397,9 @@ func (a *app) me(c *call) (any, error) {
 		return map[string]any{"signedIn": false, "setUp": a.st.kv("machine_id") != ""}, nil
 	}
 	if c.lock != nil && c.lock.Locked { // who, and nothing else; empty where apps expect something
-		return map[string]any{"signedIn": true, "locked": true, "name": c.u.Name, "owner": false, "server": "", "sections": []any{}, "live": false, "prefs": map[string]any{}, "copiedAt": 0, "bedtime": nil, "backtrackarr": false, "names": []any{}}, nil
+		return map[string]any{"signedIn": true, "locked": true, "id": c.u.ID, "name": c.u.Name, "owner": false, "server": "", "sections": []any{}, "live": false, "prefs": map[string]any{}, "copiedAt": 0, "bedtime": nil, "backtrackarr": false, "names": []any{}}, nil
 	}
-	return map[string]any{"signedIn": true, "name": c.u.Name, "owner": c.u.Owner, "server": a.st.kv("server_name"), "sections": a.sections(c.u), "live": a.st.kv(fmt.Sprintf("live:%d", c.u.ID)) == "1", "prefs": a.prefs(c.u), "copiedAt": c.u.CopiedAt, "bedtime": a.bedNow(c.u), "backtrackarr": a.btk().URL != "", "names": a.names()}, nil
+	return map[string]any{"signedIn": true, "id": c.u.ID, "name": c.u.Name, "owner": c.u.Owner, "server": a.st.kv("server_name"), "sections": a.sections(c.u), "live": a.st.kv(fmt.Sprintf("live:%d", c.u.ID)) == "1", "prefs": a.prefs(c.u), "copiedAt": c.u.CopiedAt, "bedtime": a.bedNow(c.u), "backtrackarr": a.btk().URL != "", "names": a.names()}, nil
 }
 
 func (a *app) loginStart(c *call) (any, error) {

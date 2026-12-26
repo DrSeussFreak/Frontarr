@@ -29,6 +29,7 @@ struct Kept: Codable, Identifiable, Hashable {
     var pending = false // where it was left hasn't reached Plex yet
     var who: String? // who watched it to there: sent to Plex only as that person
     var owner: String? // who made it (DownloadsWho.swift): only that person sees and plays it
+    var ownerId: String? // their number on the server, so a rename in Plex doesn't lose it
     var done = false
     var failed = false
     var why: String?
@@ -54,6 +55,7 @@ struct Kept: Codable, Identifiable, Hashable {
     private(set) var othersSize: Double = 0
     /// Whose downloads show: the person signed in, or the last one while the server can't be reached.
     private(set) var person = ""
+    private var personId = ""
     /// Set while one person is leaving and the next isn't known yet: nothing shows and nothing is sent.
     @ObservationIgnored private var between = false
     /// Someone is signed in and known: there is a list to report and to add to.
@@ -63,18 +65,25 @@ struct Kept: Codable, Identifiable, Hashable {
     func signedIn(_ m: Me) {
         let was = between
         between = false
-        be(downloadsPerson(now: person, signedIn: m.signedIn, locked: m.locked == true, name: m.name, server: m.server), again: was)
+        be(downloadsPerson(now: person, signedIn: m.signedIn, locked: m.locked == true, name: m.name, server: m.server), id: downloadsId(id: m.id, server: m.server), again: was)
     }
     /// Someone is switching: nobody's downloads until the server says who it is now.
     func leaving() { guard !between else { return }; between = true; be(person, again: true) }
-    private func be(_ who: String, again: Bool = false) {
+    private func be(_ who: String, id: String = "", again: Bool = false) {
         let changed = who != person
-        guard changed || again || items.values.contains(where: { $0.owner != who }) || others.contains(where: { ($0.owner ?? "").isEmpty }) else { return }
+        // Their number, kept for when the server can't say (locked, or no connection): what they download then carries it too.
+        let number = id.isEmpty ? (changed ? "" : personId) : id
+        let numbered = number != personId
+        if numbered { personId = number; UserDefaults.standard.set(number, forKey: "downloadsId") }
+        guard changed || again || numbered || items.values.contains(where: { $0.owner != who }) || others.contains(where: { ($0.owner ?? "").isEmpty }) else { return }
         // What is being fetched for the person leaving stops, and carries on from there when they are back.
         if changed || between { for t in running.values { t.cancel() } }
         var all = Array(items.values) + others
         let claimed = !who.isEmpty && all.contains { ($0.owner ?? "").isEmpty }
         if claimed { for i in all.indices where (all[i].owner ?? "").isEmpty { all[i].owner = who } }
+        let followed = downloadsFollowed(all.map { ($0.owner, $0.ownerId) }, who, number)
+        var moved = false
+        for i in all.indices where all[i].owner != followed[i].owner || all[i].ownerId != followed[i].id { all[i].owner = followed[i].owner; all[i].ownerId = followed[i].id; moved = true }
         person = who
         if changed { UserDefaults.standard.set(who, forKey: "downloadsPerson") }
         let show = between ? "" : who
@@ -82,7 +91,7 @@ struct Kept: Codable, Identifiable, Hashable {
         others = all.filter { !downloadsMine($0.owner, show) }
         othersSize = all.filter { !downloadsMine($0.owner, who) && $0.done }.reduce(0) { $0 + $1.size }
         told = Self.telling(items)
-        if claimed { write() }
+        if claimed || moved { write() }
         if changed || again { progress = [:]; speed = [:]; since = [:]; Tracked.shared.person(show) }
         if !between { go() }
     }
@@ -132,6 +141,7 @@ struct Kept: Codable, Identifiable, Hashable {
         if let d = try? Data(contentsOf: list), let l = try? JSONDecoder().decode([Kept].self, from: d) { others = l }
         // The last person known, so their downloads show with no connection too. Before downloads had owners: whose copy the Mac kept.
         person = UserDefaults.standard.string(forKey: "downloadsPerson") ?? m.kept?.who ?? ""
+        personId = UserDefaults.standard.string(forKey: "downloadsId") ?? ""
         be(person, again: true)
         // Back online: send what was watched meanwhile, and load the library again if it couldn't be.
         watch.pathUpdateHandler = { p in
@@ -220,6 +230,7 @@ struct Kept: Codable, Identifiable, Hashable {
                 d.file = own.appendingPathComponent(c.key + "." + (direct ? Self.kind(a.url) : "mp4")).path
                 d.asked = quality
                 d.owner = mine
+                d.ownerId = personId.isEmpty ? nil : personId
                 items[c.key] = d
                 save()
                 // The poster, so the Downloads page looks right with no connection.

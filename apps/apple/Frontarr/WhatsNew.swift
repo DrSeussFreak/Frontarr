@@ -9,11 +9,9 @@ import Foundation
 // web/lang, like every other sentence on screen.
 
 enum WhatsNew {
-    static let version = "0.2.33"
+    static let version = "0.2.34"
     static let items = [
-        "Downloads belong to the person who made them: on a Mac several people use, each person sees and plays only their own.",
-        "Downloads made before this update now belong to whoever was signed in when it first opened.",
-        "Other people’s downloads stay on this Mac and are back when that person signs in. Downloads says how much room they take.",
+        "Renamed in Plex? Your downloads stay yours. They follow you to the new name the next time you sign in.",
     ]
 
     enum After { case show, quiet, fresh }

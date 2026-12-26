@@ -29,6 +29,16 @@ check(downloadsPerson(now: dana, signedIn: false, locked: false, name: nil, serv
 check(downloadsPerson(now: dana, signedIn: true, locked: true, name: "Dana", server: "") == dana, "locked, the same person keeps theirs")
 check(downloadsPerson(now: dana, signedIn: true, locked: true, name: "Sam", server: "") == "", "locked as someone else: nobody's until it is opened")
 
+// A rename in Plex: the number stays, the name changes.
+let n7 = downloadsId(id: 7, server: "Home"), n9 = downloadsId(id: 9, server: "Home"), dee = downloadsWho(name: "Dee", server: "Home")
+func same(_ a: [(owner: String?, id: String?)], _ b: [(String?, String?)]) -> Bool { a.count == b.count && zip(a, b).allSatisfy { $0.owner == $1.0 && $0.id == $1.1 } }
+check(downloadsId(id: nil, server: "Home") == "" && downloadsId(id: 7, server: "") == "" && n7 != n9, "a number only when the server gives one")
+check(same(downloadsFollowed([(dana, nil), (sam, nil)], dana, n7), [(dana, n7), (sam, nil)]), "their downloads get their number")
+check(same(downloadsFollowed([(dana, n7), (sam, n9)], dee, n7), [(dee, n7), (sam, n9)]), "renamed: their downloads follow the new name")
+check(same(downloadsFollowed([(dana, n7)], dana, n9), [("\n" + n7, n7)]), "someone else now using that name gets none of them")
+check(same(downloadsFollowed(downloadsFollowed([(dana, n7)], dana, n9), dee, n7), [(dee, n7)]), "and they are back when their maker is")
+check(same(downloadsFollowed([(dana, nil)], dana, ""), [(dana, nil)]), "a server too old to give numbers changes nothing")
+
 let t = downloadsTag(dana)
 check(t.count == 16 && t.allSatisfy { "0123456789abcdef".contains($0) } && !t.contains("Dana") && t == downloadsTag(dana) && t != downloadsTag(sam), "a folder name that tells nothing, one for each person")
 exit(bad == 0 ? 0 : 1)
