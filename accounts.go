@@ -198,7 +198,13 @@ func (a *app) plexSelf(ctx context.Context, u *user) (*plexSelf, error) {
 	if err := p.call(ctx, "GET", "/api/v2/user", nil, &me); err != nil {
 		return nil, err
 	}
-	if me.Protected == nil {
+	// Once an account is known to have a PIN, only Plex's own list of the Home
+	// (or its word that there is no Home) says it has none any more. A refusal,
+	// or a list without them, is no answer: the PIN is still asked for.
+	var stored int
+	a.st.db.QueryRow(`SELECT protected FROM users WHERE id=?`, u.ID).Scan(&stored)
+	known := stored == 1
+	if me.Protected == nil || known && !*me.Protected {
 		var home struct {
 			Users []homePerson `json:"users"`
 		}
@@ -206,7 +212,7 @@ func (a *app) plexSelf(ctx context.Context, u *user) (*plexSelf, error) {
 		if err != nil && !errors.Is(err, errNotFound) && !errors.Is(err, errUnauthorized) {
 			return nil, err
 		}
-		pin := false
+		pin := known && !errors.Is(err, errNotFound)
 		for _, x := range home.Users {
 			if int64(x.ID) == u.ID {
 				pin, me.UUID = x.Protected, x.UUID

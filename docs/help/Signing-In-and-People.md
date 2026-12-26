@@ -104,7 +104,7 @@ Choose **Sign out …** in **Accounts** (or **Sign out** in settings or on the *
 ### Switching
 
 - Only an account already on the device can be switched to. Others: **That account has to sign in here again. Choose Add account.**
-- Frontarr asks Plex whether the account has a PIN. If Plex can't be asked, only an account already known to have no PIN can be switched to.
+- Frontarr asks Plex whether the account has a PIN. If Plex can't be asked, only an account already known to have no PIN can be switched to. An account known to have a PIN keeps asking for it until Plex's list of the Home says the PIN is gone.
 - Five wrong Plex PINs in five minutes: **Too many wrong PINs. Wait five minutes.**
 - The Android app stops the music and sends waiting download progress before switching.
 - In the Mac and Android apps, the downloads shown change with the person. The files of the person who left stay on the device for when they are back, and a download of theirs that was running waits until then.

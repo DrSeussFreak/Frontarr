@@ -640,6 +640,9 @@ func channelNo(s string) int {
 func (a *app) recordings(c *call) (any, error) {
 	p, ctx := a.dvrRead(c.u), c.r.Context()
 	ops, series, err := scheduled(ctx, p)
+	if errors.Is(err, errUnauthorized) && !a.dvrMay(c.u) {
+		return nil, httpErr{403, "Recordings belong to the owner, who can let you in under Who else can record."}
+	}
 	if err != nil {
 		return nil, err
 	}
