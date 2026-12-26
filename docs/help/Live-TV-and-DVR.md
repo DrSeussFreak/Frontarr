@@ -1,6 +1,6 @@
 # Live TV and DVR
 
-If your Plex server has a TV tuner with a guide set up, Frontarr shows live TV and lets you record. **Live TV** and **DVR** then appear in the menu.
+If your Plex server has a TV tuner with a guide set up, Frontarr shows live TV and lets you record. **Live TV** then appears in the menu, and **DVR** for people who may record.
 
 ## In plain words
 
@@ -67,7 +67,7 @@ Tabs: **Recording now**, **Scheduled**, **Series rules**, **Recorded**, **Failed
 
 ### Who may record
 
-The owner always may. The owner can tick other people under **Who else can record**, on the web DVR page's **Series rules** tab. They use the owner's DVR and can set, change and remove recordings. Others can watch and browse the guide only.
+The owner always may. The owner can tick other people under **Who else can record**, on the web DVR page's **Series rules** tab. They use the owner's DVR and can set, change and remove recordings. Others can watch and browse the guide only, and **DVR** is left out of their menu (in the apps from Android 0.2.70 and Mac 0.2.35).
 
 ## Details
 

@@ -5,7 +5,7 @@ Three things look back at what happened. Activity shows what the server is doing
 ## In plain words
 
 - **Activity** is for the owner (the Plex account that owns the Plex server).
-- **Reports** need [BackTrackarr](BackTrackarr.md). Everyone sees their own. The owner sees everyone.
+- **Reports** need [BackTrackarr](BackTrackarr.md). Everyone sees their own. The owner sees everyone. **Reports** is left out of the menu for someone BackTrackarr doesn't let see history, or doesn't know (in the apps from Android 0.2.70 and Mac 0.2.35).
 - **History** in the menu is BackTrackarr's own page, for the owner.
 
 ## How to use it

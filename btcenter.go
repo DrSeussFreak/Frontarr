@@ -72,12 +72,14 @@ func (a *app) centerMe(c *call) (any, error) {
 	err := b.call(c.r.Context(), "GET", "/api/me", nil, &me)
 	if he, ok := err.(httpErr); ok && he.code == 403 {
 		// Not linked to anyone in BackTrackarr: nothing to show.
+		a.keepReports(c.u, false)
 		return map[string]any{"connected": true, "linked": false}, nil
 	}
 	if err != nil {
 		return nil, err
 	}
 	a.keepHidden(c.u, me.HiddenLibraries)
+	a.keepReports(c.u, me.can("history"))
 	return map[string]any{"connected": true, "linked": true, "notices": me.can("notifications"), "requests": me.can("requests"),
 		"manage": me.can("requests.manage"), "unread": me.UnreadNotices}, nil
 }
@@ -315,6 +317,9 @@ func (a *app) hiddenFor(u *user) map[string]bool {
 			err := a.btkFor(u).call(ctx, "GET", "/api/me", nil, &me)
 			if err == nil {
 				a.keepHidden(u, me.HiddenLibraries)
+				a.keepReports(u, me.can("history"))
+			} else if he, ok := err.(httpErr); ok && he.code == 403 { // not linked to anyone there
+				a.keepReports(u, false)
 			}
 			hiddenLibs.Lock()
 			e.at, e.busy = time.Now(), nil
@@ -334,4 +339,29 @@ func (a *app) hiddenFor(u *user) map[string]bool {
 		hiddenLibs.Lock()
 	}
 	return e.ids
+}
+
+// keepReports writes down whether BackTrackarr lets a person see reports.
+func (a *app) keepReports(u *user, may bool) {
+	v := "0"
+	if may {
+		v = "1"
+	}
+	if k := fmt.Sprintf("reports:%d", u.ID); a.st.kv(k) != v {
+		a.st.setKV(k, v)
+	}
+}
+
+// reportsMay is whether Reports belongs in a person's menu, by BackTrackarr's
+// latest answer. It only tidies the menu, BackTrackarr decides each time, so
+// Reports shows until it has said no.
+func (a *app) reportsMay(u *user) bool {
+	if u == nil || a.btk().URL == "" {
+		return false
+	}
+	if u.Owner {
+		return true
+	}
+	a.hiddenFor(u) // asks again when the answer is old
+	return a.st.kv(fmt.Sprintf("reports:%d", u.ID)) != "0"
 }

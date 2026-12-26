@@ -51,7 +51,7 @@ struct Me: Codable {
     /// The server's number for this person: the same after a rename in Plex.
     var id: Int?
     var name, server: String?
-    var owner, live, backtrackarr: Bool?
+    var owner, live, backtrackarr, dvr, reports: Bool?
     var sections: [Library]?
     var prefs: JSON?
     var names: [ShownName]?
@@ -721,12 +721,13 @@ struct Done: Codable { var id: Int? }
         let libs = (me?.sections ?? []).enumerated().sorted { (order.firstIndex(of: $0.element.kind) ?? 9, $0.offset) < (order.firstIndex(of: $1.element.kind) ?? 9, $1.offset) }.map { Place(id: "lib" + $0.element.id, title: $0.element.title, icon: icons[$0.element.kind] ?? "square.stack", library: $0.element) }
         let shelfNamed = shelfTitles(plex: libs.map(\.title), names: shelf.map(\.name))
         var out = [Place(id: "home", title: "Home", icon: "house"), Place(id: "search", title: "Search", icon: "magnifyingglass")] + libs + shelf.enumerated().map { n, l in Place(id: "abs" + l.id, title: shelfNamed[n], icon: l.kind == "podcast" ? "mic" : "books.vertical") }
-        if me?.live == true { out += [Place(id: "live", title: "Live TV", icon: "antenna.radiowaves.left.and.right"), Place(id: "dvr", title: "DVR", icon: "record.circle")] }
+        if me?.live == true { out += [Place(id: "live", title: "Live TV", icon: "antenna.radiowaves.left.and.right")] }
+        if me?.live == true && me?.dvr != false { out.append(Place(id: "dvr", title: "DVR", icon: "record.circle")) } // an older server doesn't say
         if me?.backtrackarr == true { out.append(Place(id: "foryou", title: "For you", icon: "sparkles")) }
         out += [Place(id: "watchlist", title: "Watchlist", icon: "bookmark"), Place(id: "smart", title: "Smart lists", icon: "line.3.horizontal.decrease.circle"), Place(id: "fixed", title: "Playlists", icon: "list.bullet"), Place(id: "collection", title: "Collections", icon: "square.stack")]
         if me?.owner == true && me?.backtrackarr == true { out += [Place(id: "bt/history", title: "History", icon: "clock.arrow.circlepath"), Place(id: "bt/calendar", title: "Calendar", icon: "calendar"), Place(id: "bt/year", title: "Year in BackTrackarr", icon: "chart.bar")] }
         if me?.owner == true { out += [Place(id: "arr", title: "Connections", icon: "link"), Place(id: "apps", title: "Queue and calendar", icon: "tray.and.arrow.down"), Place(id: "checkup", title: "Checkup", icon: "checkmark.seal")] }
-        if me?.backtrackarr == true { out.append(Place(id: "reports", title: "Reports", icon: "chart.bar.doc.horizontal")) }
+        if me?.backtrackarr == true && me?.reports != false { out.append(Place(id: "reports", title: "Reports", icon: "chart.bar.doc.horizontal")) }
         if !onCopy { out += [Place(id: "together", title: "Watch together", icon: "person.2"), Place(id: "remote", title: "Remote", icon: "av.remote")] }
         if me?.owner == true { out += [Place(id: "activity", title: "Activity", icon: "waveform.path.ecg"), Place(id: "libraries", title: "Libraries", icon: "books.vertical"), Place(id: "hooks", title: "Webhooks", icon: "arrow.left.arrow.right")] }
         if !onCopy { out.append(Place(id: "year", title: "Your year", icon: "chart.bar.xaxis")) }

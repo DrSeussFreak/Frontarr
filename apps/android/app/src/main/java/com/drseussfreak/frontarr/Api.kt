@@ -459,14 +459,15 @@ fun allPlaces(): List<Place> {
     val out = mutableListOf(Place("home", "Home"), Place("search", "Search"), Place("downloads", "Downloads"))
     out += me.list("sections").sortedBy { order.indexOf(it.s("kind")).let { i -> if (i < 0) 9 else i } }.map { Place("lib" + it.s("id"), it.s("title"), it) }
     shelfTitles(me.list("sections").map { it.s("title") }, Shelf.libraries.map { it.s("name") }).forEachIndexed { i, t -> out += Place("abs" + Shelf.libraries[i].s("id"), t) }
-    if (me.optBoolean("live")) out += listOf(Place("live", "Live TV"), Place("dvr", "DVR"))
+    if (me.optBoolean("live")) out += Place("live", "Live TV")
+    if (me.optBoolean("live") && me.optBoolean("dvr", true)) out += Place("dvr", "DVR") // an older server doesn't say
     if (me.optBoolean("backtrackarr")) out += Place("foryou", "For you")
     if (Center.notices) out += Place("notices", "Notices" + Center.info.optInt("unread").let { if (it > 0) " ($it)" else "" })
     if (Center.requests) out += Place("requests", "Requests")
     out += listOf(Place("watchlist", "Watchlist"), Place("smart", "Smart lists"), Place("fixed", "Playlists"), Place("collection", "Collections"))
     if (me.optBoolean("owner") && me.optBoolean("backtrackarr")) out += listOf(Place("bt/history", "History"), Place("bt/calendar", "Calendar"), Place("bt/year", "Year in BackTrackarr"))
     if (me.optBoolean("owner")) out += listOf(Place("arr", "Connections"), Place("apps", "Queue and calendar"), Place("checkup", "Checkup"))
-    if (me.optBoolean("backtrackarr")) out += Place("reports", "Reports")
+    if (me.optBoolean("backtrackarr") && me.optBoolean("reports", true)) out += Place("reports", "Reports")
     // With no server, only what the phone kept is offered.
     if (!Api.onCopy) out += listOf(Place("together", "Watch together"), Place("remote", "Remote"))
     if (me.optBoolean("owner")) out += listOf(Place("activity", "Activity"), Place("libraries", "Libraries"), Place("hooks", "Webhooks"))

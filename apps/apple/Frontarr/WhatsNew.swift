@@ -9,9 +9,9 @@ import Foundation
 // web/lang, like every other sentence on screen.
 
 enum WhatsNew {
-    static let version = "0.2.34"
+    static let version = "0.2.35"
     static let items = [
-        "Renamed in Plex? Your downloads stay yours. They follow you to the new name the next time you sign in.",
+        "The menu shows only what you may use. DVR and Reports stay out for people who aren’t allowed them.",
     ]
 
     enum After { case show, quiet, fresh }

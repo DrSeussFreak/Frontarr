@@ -2,6 +2,7 @@
 "name": "Español",
 "code": "es",
 "strings": {
+"The menu shows only what you may use. DVR and Reports stay out for people who aren’t allowed them.": "El menú muestra solo lo que puedes usar. DVR e Informes no aparecen para quien no tiene permiso.",
 "Renamed in Plex? Your downloads stay yours. They follow you to the new name the next time you sign in.": "¿Te cambiaron el nombre en Plex? Tus descargas siguen siendo tuyas. Te siguen al nombre nuevo la próxima vez que inicies sesión.",
 "The home-screen widget and the rows on a TV’s home screen change to the new person as soon as someone else takes over.": "El widget de la pantalla de inicio y las filas de la pantalla de inicio de un televisor cambian a la persona nueva en cuanto otra persona toma el relevo.",
 "Signed out, the widget says so and shows nothing of the last person’s.": "Sin sesión iniciada, el widget lo dice y no muestra nada de la última persona.",

@@ -203,14 +203,14 @@ function sideItems() {
   const ic = { movie: 'movie', show: 'show', artist: 'music', audiobook: 'audiobook', photo: 'photo' }, order = ['movie', 'show', 'artist', 'audiobook', 'photo'];
   const libs = [...me.sections].sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind)).map(s => ({ id: 'lib' + s.id, href: '#/library/' + s.id, icon: ic[s.kind] || 'stack', title: s.title, media: s.kind || s.type }));
   return [{ id: 'home', href: '#/', icon: 'home', title: 'Home' }, { id: 'search', href: '#/search', icon: 'search', title: 'Search' }, ...libs, ...shelfSide(),
-    ...(me.live ? [{ id: 'live', href: '#/live', icon: 'live', title: 'Live TV' }, { id: 'dvr', href: '#/dvr', icon: 'dvr', title: 'DVR' }] : []),
+    ...(me.live ? [{ id: 'live', href: '#/live', icon: 'live', title: 'Live TV' }] : []), ...(me.live && me.dvr ? [{ id: 'dvr', href: '#/dvr', icon: 'dvr', title: 'DVR' }] : []),
     { id: 'watchlist', href: '#/lists/watchlist', icon: 'star', title: 'Watchlist' }, { id: 'smart', href: '#/lists/smart', icon: 'smart', title: 'Smart lists' }, { id: 'fixed', href: '#/lists/fixed', icon: 'list', title: 'Playlists' }, { id: 'collection', href: '#/lists/collection', icon: 'stack', title: 'Collections' },
     ...(me.owner ? [{ id: 'activity', href: '#/activity', icon: 'pulse', title: 'Activity' }, { id: 'arr', href: '#/arr', icon: 'copy', title: 'Connections' }, { id: 'add', href: '#/add', icon: 'search', title: 'Add titles' }, { id: 'apps', href: '#/apps', icon: 'down', title: 'Queue and calendar' }, { id: 'checkup', href: '#/checkup', icon: 'check', title: 'Checkup' }, { id: 'libraries', href: '#/libraries', icon: 'stack', title: 'Libraries' }] : []),
     ...(me.backtrackarr ? [{ id: 'foryou', href: '#/foryou', icon: 'star', title: 'For you' }, { id: 'explore', href: '#/explore', icon: 'compass', title: 'Explore' }] : []),
     ...(center.notices ? [{ id: 'notices', href: '#/notices', icon: 'bell', title: 'Notices', badge: center.unread }] : []),
     ...(center.requests ? [{ id: 'requests', href: '#/requests', icon: 'ask', title: 'Requests' }] : []),
     ...(me.backtrackarr && me.owner ? [{ id: 'bthistory', href: btLink('/history'), icon: 'list', title: 'History' }, { id: 'btcalendar', href: btLink('/calendar'), icon: 'dvr', title: 'Calendar' }, { id: 'btyear', href: btLink('/year'), icon: 'pulse', title: 'Year in BackTrackarr' }] : []),
-    ...(me.backtrackarr ? [{ id: 'reports', href: '#/reports', icon: 'pulse', title: 'Reports' }] : []),
+    ...(me.reports ? [{ id: 'reports', href: '#/reports', icon: 'pulse', title: 'Reports' }] : []),
     { id: 'year', href: '#/year', icon: 'pulse', title: 'Your year' }, { id: 'downloads', href: '#/downloads', icon: 'down', title: 'Downloads' },
     { id: 'copy', href: '#/copy', icon: 'copy', title: 'Plex copy' }, { id: 'settings', href: '#/settings', icon: 'gear', title: 'Settings' }];
 }

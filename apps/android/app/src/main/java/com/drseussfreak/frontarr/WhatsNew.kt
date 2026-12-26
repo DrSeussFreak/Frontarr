@@ -34,11 +34,9 @@ import androidx.compose.ui.unit.dp
  * web/lang, like every other sentence on screen.
  */
 object WhatsNew {
-    const val VERSION = "0.2.69"
+    const val VERSION = "0.2.70"
     val ITEMS = listOf(
-        "Renamed in Plex? Your downloads stay yours. They follow you to the new name the next time you sign in.",
-        "The home-screen widget and the rows on a TV’s home screen change to the new person as soon as someone else takes over.",
-        "Signed out, the widget says so and shows nothing of the last person’s.",
+        "The menu shows only what you may use. DVR and Reports stay out for people who aren’t allowed them.",
     )
 
     enum class After { SHOW, QUIET, FRESH }
