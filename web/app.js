@@ -727,6 +727,15 @@ function ask(title, ...kids) {
 // notNow takes a title off Up next until something newer happens there.
 const notNow = c => tryIt(async () => { await api('upnext/' + encodeURIComponent(c.key), undefined, 'DELETE'); toast(rowName(c) + ' is off Up next for now.'); route(); });
 const dropContinue = c => tryIt(async () => { await api('continue/' + encodeURIComponent(c.key), undefined, 'DELETE'); toast(rowName(c) + ' is off Continue until you play it again.'); route(); });
+// addKeys adds titles to a list, 500 at a time: the server takes no more at once.
+async function addKeys(id, keys) {
+  const sum = { added: 0, already: 0 };
+  for (let i = 0; i < keys.length; i += 500) {
+    try { const r = await api('list/' + id + '/edit', { op: 'add', keys: keys.slice(i, i + 500), once: true }); sum.added += r.added || 0; sum.already += r.already || 0; }
+    catch (e) { throw i ? new Error('Only the first ' + i + ' titles went in. ' + e.message) : e; }
+  }
+  return sum;
+}
 // addTo puts one title, or several, into a list, each only if it isn't there yet.
 async function addTo(cs) {
   cs = [cs].flat();
@@ -734,9 +743,9 @@ async function addTo(cs) {
   const ls = (await api('lists')).filter(l => !l.rules && (l.kind !== 'watchlist' || l.source === 'backtrackarr') && l.kind !== 'smart'), name = field('Name', h('input', { placeholder: 'Name of a new list', maxlength: 200 })), kind = pickList('Kind', [['fixed', 'Playlist'], ['collection', 'Collection']], 'fixed'), at = where(true);
   const box = h('div', { className: 'choices' }), find = field('Find a list', h('input', { type: 'search', placeholder: 'Find a list', oninput: () => draw() }));
   const said = (r, list) => r.added ? (one ? 'Added to ' + list + '.' : 'Added ' + r.added + ' to ' + list + (r.already ? ', ' + r.already + (r.already === 1 ? ' was' : ' were') + ' already there.' : '.')) : one ? 'It’s already in ' + list + '.' : 'All ' + r.already + ' were already in ' + list + '.';
-  const draw = () => { const q = find.value.toLowerCase(), l = ls.filter(x => x.name.toLowerCase().includes(q)).sort((a, b) => (a.kind === 'collection') - (b.kind === 'collection')); box.replaceChildren(...l.map(x => h('button', { onclick: tryIt(async e => { e.currentTarget.disabled = true; try { const r = await api('list/' + x.id + '/edit', { op: 'add', keys, once: true }); toast(said(r, x.name)); d.close(); } catch (er) { draw(); throw er; } }) }, x.name, h('span', { className: 'dim' }, (x.kind === 'collection' ? 'Collection' : x.kind === 'watchlist' ? 'Watchlist' : 'Playlist') + (x.source === 'own' ? '' : x.source === 'backtrackarr' ? ' · BackTrackarr' : ' · Plex'))))); if (!l.length) box.replaceChildren(h('p', { className: 'dim' }, 'No list with that name.')); };
+  const draw = () => { const q = find.value.toLowerCase(), l = ls.filter(x => x.name.toLowerCase().includes(q)).sort((a, b) => (a.kind === 'collection') - (b.kind === 'collection')); box.replaceChildren(...l.map(x => h('button', { onclick: tryIt(async e => { e.currentTarget.disabled = true; try { const r = await addKeys(x.id, keys); toast(said(r, x.name)); d.close(); } catch (er) { draw(); throw er; } }) }, x.name, h('span', { className: 'dim' }, (x.kind === 'collection' ? 'Collection' : x.kind === 'watchlist' ? 'Watchlist' : 'Playlist') + (x.source === 'own' ? '' : x.source === 'backtrackarr' ? ' · BackTrackarr' : ' · Plex'))))); if (!l.length) box.replaceChildren(h('p', { className: 'dim' }, 'No list with that name.')); };
   draw();
-  const d = ask(one ? 'Add “' + cs[0].title + '” to a list' : 'Add ' + plural(cs.length, 'title') + ' to a list', find, box, h('h3', {}, 'New list'), h('div', { className: 'bar' }, name, kind, at, h('button', { className: 'main-btn', onclick: tryIt(async () => { await api('lists/new', { name: name.value, kind: kind.value, keys, plex: !!at.value }); toast(name.value.trim() + ' was made' + (one ? '.' : ' with ' + plural(cs.length, 'title') + '.')); d.close(); }) }, 'Make it')));
+  const d = ask(one ? 'Add “' + cs[0].title + '” to a list' : 'Add ' + plural(cs.length, 'title') + ' to a list', find, box, h('h3', {}, 'New list'), h('div', { className: 'bar' }, name, kind, at, h('button', { className: 'main-btn', onclick: tryIt(async () => { const l = await api('lists/new', { name: name.value, kind: kind.value, keys: keys.slice(0, 500), plex: !!at.value }); if (keys.length > 500) try { await addKeys(l.id, keys.slice(500)); } catch (e) { d.close(); throw new Error(name.value.trim() + ' was made, but not every title went in. Add them again to finish: those already there are skipped. ' + e.message); } toast(name.value.trim() + ' was made' + (one ? '.' : ' with ' + plural(cs.length, 'title') + '.')); d.close(); }) }, 'Make it')));
 }
 // chooser lets titles of a whole list be ticked, to add them to a list at once.
 // It gives the Select button; a bar at the bottom says what to do with them.

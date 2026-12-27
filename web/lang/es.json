@@ -22,6 +22,8 @@
 "Edit {} titles together": "Editar {} títulos juntos",
 "Save to all {}": "Guardar en los {}",
 "Saved to Plex for {} titles.": "Guardado en Plex para {} títulos.",
+"Only the first {} titles went in. {}": "Solo entraron los primeros {} títulos. {}",
+"{} was made, but not every title went in. Add them again to finish: those already there are skipped. {}": "Se creó {}, pero no entraron todos los títulos. Añádelos otra vez para terminar: los que ya están se omiten. {}",
 "Add 1 title to a list": "Añadir 1 título a una lista",
 "Add {} titles to a list": "Añadir {} títulos a una lista",
 "Added {} to {}.": "Añadidos {} a {}.",
