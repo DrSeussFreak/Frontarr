@@ -538,7 +538,18 @@ func setup(t *testing.T) (*app, *fakePlex, *user, func(method, path string, body
 	if err != nil {
 		t.Fatal(err)
 	}
-	a.posters.warm = false   // no test asks a real picture server
+	a.posters.warm = false // no test asks a real picture server
+	// What is kept by the server's address in memory goes with it: the next
+	// test's server may get the same address. Runs after the wait below.
+	t.Cleanup(func() {
+		mine := fmt.Sprintf("%p|", a)
+		listsKept.Range(func(k, _ any) bool {
+			if strings.HasPrefix(k.(string), mine) {
+				listsKept.Delete(k)
+			}
+			return true
+		})
+	})
 	t.Cleanup(a.saving.Wait) // before the database closes and its folder goes
 	st.setKV("plex_url", ps.URL)
 	st.setKV("machine_id", "abc")

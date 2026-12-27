@@ -38,6 +38,7 @@ CREATE INDEX IF NOT EXISTS state_half ON state(user_id,last_viewed) WHERE offset
 CREATE INDEX IF NOT EXISTS state_seen ON state(user_id,last_viewed) WHERE views>0;
 CREATE TABLE IF NOT EXISTS plays(history_key TEXT PRIMARY KEY, account INT, key TEXT, type TEXT, title TEXT, show_title TEXT, season INT, episode INT, viewed_at INT);
 CREATE INDEX IF NOT EXISTS plays_at ON plays(viewed_at);
+CREATE INDEX IF NOT EXISTS plays_who ON plays(account,viewed_at,key,type,title,show_title);
 CREATE TABLE IF NOT EXISTS lists(id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INT, name TEXT, kind TEXT, source TEXT, source_key TEXT, rules TEXT DEFAULT '', plex TEXT DEFAULT '', note TEXT DEFAULT '',
  edited INT DEFAULT 0, hidden INT DEFAULT 0, updated_at INT);
 CREATE UNIQUE INDEX IF NOT EXISTS lists_source ON lists(user_id,source,source_key) WHERE source<>'own';
