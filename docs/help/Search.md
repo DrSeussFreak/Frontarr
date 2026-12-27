@@ -17,6 +17,8 @@ It looks at films, shows, episodes, artists, albums and tracks. It does not look
 
 On the web, clicking a name in a title page's cast searches for it.
 
+**Select** ticks several of the titles found, to add them to a list or edit them together (see [Libraries](Libraries.md)).
+
 ### Plain words
 
 Under the search box, press **Read it as plain words**. It is read on your server, with no AI.

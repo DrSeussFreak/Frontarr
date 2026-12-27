@@ -37,9 +37,9 @@ Works for films, shows, artists and albums. Type a title and year, **Search**, t
 
 This removes the file from the disk. It cannot be undone. You must type DELETE to confirm, and **Allow media deletion** must be on in Plex's settings.
 
-### Editing several titles at once (web only)
+### Editing several titles at once
 
-In a library, press **Select**, tick titles, then **Edit together…**. All of them must be of one kind. You can set year, content rating, studio and release date, and add or take away tags (not cast). Only what you fill in changes. Up to 500 titles.
+On the web, the Mac and Android (not on a TV). In a library, in Search or in a list, press **Select**, tick titles, then **Edit together…**. All of them must be of one kind. You can set year, content rating, studio and release date, and add or take away tags (not cast). Only what you fill in changes. Up to 500 titles, all from one library of your own server; ticked titles from somebody else's server are left out.
 
 ## Details
 
@@ -49,7 +49,7 @@ In a library, press **Select**, tick titles, then **Edit together…**. All of t
 
 ## Where it is in the code
 
-`meta.go`, `metamore.go`, `metamore_test.go`, `web/app.js`, `Edit.swift`, `Edit.kt`.
+`meta.go`, `metamore.go`, `metamore_test.go`, `web/app.js`, `Edit.swift`, `Select.swift`, `Choosing.swift`, `Edit.kt`, `Select.kt`, `Choosing.kt`.
 
 ## See also
 

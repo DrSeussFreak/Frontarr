@@ -78,6 +78,7 @@ The first run makes a signing key in `~/.frontarr-signing`. **Back that folder u
    Then `check-menu.sh`: tries the menu’s groups (every entry in one group, an old saved order keeps everything, owner-only entries stay owner-only).
    Then `check-home.sh`: tries the order of Home’s rows (every row is listed and moves, a new one too, and what is saved is right).
    Then `check-daytext.sh`: tries the day shown in the Calendar and Missing lists (short this year, with its year for any other).
+   Then `check-choosing.sh`: tries selecting several titles (ticks, ranges, what can be edited together and what is said).
 4. Copies the Swift code to a temporary folder.
 5. Compiles the app and the server for both Apple and Intel processors, at the same time, and joins each pair into one program.
 6. If Xcode is installed, adds what Siri and Shortcuts need. Without it the build still works, but they will not list Frontarr.
@@ -125,7 +126,7 @@ Script variables: `ANDROID_HOME` (default `~/Library/Android/sdk`), `KEYS` (defa
 ## Where it is in the code
 
 - `go.mod`, `Dockerfile`, `docker-compose.build.yml`
-- `apps/mac/build.sh`, `check-kept.sh`, `check-downloads.sh`, `check-autodelete.sh`, `check-names.sh`, `check-menu.sh`, `check-home.sh`, `check-daytext.sh`, `check-whatsnew.sh`, `lang.py`
+- `apps/mac/build.sh`, `check-kept.sh`, `check-downloads.sh`, `check-autodelete.sh`, `check-names.sh`, `check-menu.sh`, `check-home.sh`, `check-daytext.sh`, `check-choosing.sh`, `check-whatsnew.sh`, `lang.py`
 - `apps/android/build.sh`, `build.gradle.kts`, `app/build.gradle.kts`, `settings.gradle.kts`
 
 ## See also

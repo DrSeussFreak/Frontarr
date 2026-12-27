@@ -9,6 +9,7 @@ struct Edit: Encodable {
     var after: Bool?
     var on: Bool?
     var at: String?
+    var once: Bool? // titles already in the list are skipped, and counted
 }
 struct NewList: Encodable { var name, kind: String; var keys: [String]; var plex: Bool; var `where` = "" }
 struct SaveSmart: Encodable { var id: Int; var name, kind: String; var plex: Bool; var rules: Smart }
@@ -113,13 +114,14 @@ struct ListView: View {
     @State private var inSight: Set<Int> = []
     @State private var newest = 0
     @State private var looking: Task<Void, Never>?
+    @State private var pick = Picking()
     var body: some View {
         Loading(id: id) { if whole.start == nil { whole.start = start }; try await whole.load(); return page } show: { first in
             if let first {
             let p = page ?? first, l = p.list, rulesList = l.rules != nil, plain = !l.isSmart && (l.kind != "watchlist" || l.inBT)
             Group {
                 if arranging { rows(p, ordered: !l.inBT, smart: rulesList) }
-                else { WholeScroll(whole: whole, look: .tiles(model.posterSize, ratio: shape)) { _, c in Poster(card: c) } top: { VStack(alignment: .leading, spacing: 8) {
+                else { WholeScroll(whole: whole, look: .tiles(model.posterSize, ratio: shape)) { i, c in PickPoster(card: c, place: i, whole: whole, pick: pick) } top: { VStack(alignment: .leading, spacing: 8) {
                     if let n = l.note, !n.isEmpty { Text(n).font(.footnote).foregroundStyle(.secondary) }
                     Text(count(p.total, "title") + l.whereNote + (l.inBT ? ". Rename or delete it in BackTrackarr." : "")).foregroundStyle(.secondary)
                     if let c = p.counts, (c["watched"] ?? 0) + (c["out"] ?? 0) > 0 { Text(["\(c["shown"] ?? 0) shown", (c["watched"] ?? 0) > 0 ? "\(c["watched"]!) watched and hidden" : "", (c["out"] ?? 0) > 0 ? "\(c["out"]!) left out" : ""].filter { !$0.isEmpty }.joined(separator: " · ")).foregroundStyle(.secondary) }
@@ -140,7 +142,7 @@ struct ListView: View {
                             ForEach(out) { c in HStack { Text(c.spoken); Spacer(); Button("Bring back") { run(Edit(op: "back", item: .init(key: c.key, nth: 0))) } } }
                         }.padding(.horizontal).padding(.bottom)
                     }
-                } }
+                }.selecting(pick, whole) }
             }
             .toolbar {
                 ToolbarItemGroup {
@@ -148,7 +150,8 @@ struct ListView: View {
                     Button("Play all", systemImage: "list.bullet") { playAll(false) }
                     Button("Shuffle", systemImage: "shuffle") { playAll(true) }
                     if rulesList { Toggle("Only unwatched", systemImage: "eye.slash", isOn: Binding(get: { l.rules?.unwatched == true }, set: { run(Edit(op: "unwatched", on: $0)) })).help("Watched titles leave the list and come back to the same place when marked unwatched") }
-                    if plain || rulesList && p.total > 0 { Button(arranging ? "Done" : rulesList ? "Arrange or leave out" : "Edit", systemImage: arranging ? "checkmark" : "pencil") { arranging.toggle() } }
+                    if plain || rulesList && p.total > 0 { Button(arranging ? "Done" : rulesList ? "Arrange or leave out" : "Edit", systemImage: arranging ? "checkmark" : "pencil") { pick.stop(); arranging.toggle() } }
+                    if !arranging { SelectButton(pick: pick).disabled(whole.total == 0 && !pick.on) }
                     // The rest is under More, in the same order as the web and Android.
                     let home = p.home == true
                     let pinID = "pin:list:\(id)", pinned = (model.side.pins ?? []).contains { $0.id == pinID }
@@ -301,35 +304,71 @@ struct NewListView: View {
     }
 }
 
+/// Puts one title, or all the ticked ones, into a list, each only if it isn't there yet.
 struct AddToList: View {
     @Environment(Model.self) private var model
     @Environment(\.dismiss) private var dismiss
-    let card: Card
+    let titles: [Chosen]
+    private let heading: String
+    init(card: Card) { titles = [Chosen(key: card.key, type: card.type)]; heading = "Add “\(card.title)” to a list" }
+    init(titles: [Chosen]) { self.titles = titles; heading = titles.count == 1 ? String(localized: "Add 1 title to a list") : String(localized: "Add \(titles.count) titles to a list") }
     @State private var name = ""
     @State private var kind = "fixed"
     @State private var plex = true
     @State private var find = ""
+    @State private var problem = ""
+    @State private var busy = false
+    private struct Answer: Decodable { var id, added, already: Int? }
+    private var turns: [[String]] { Choosing.turns(titles.map(\.key)) }
+    /// Each part of the titles, only those that aren't in the list yet. Trying again after a failure adds none twice.
+    private func put(_ parts: some Sequence<[String]>, into id: Int) async throws -> (added: Int?, already: Int) {
+        var added: Int? = 0, already = 0
+        for keys in parts {
+            let a: Answer = try await model.post("list/\(id)/edit", Edit(op: "add", keys: keys, once: true))
+            if let n = a.added { added = added.map { $0 + n } } else { added = nil } // with no server the count isn't known
+            already += a.already ?? 0
+        }
+        return (added, already)
+    }
+    private func make() async throws -> String? {
+        let name = name.trimmingCharacters(in: .whitespaces), parts = turns
+        let a: Answer = try await model.post("lists/new", NewList(name: name, kind: kind, keys: parts.first ?? [], plex: plex))
+        var done = parts.first?.count ?? 0, why = ""
+        if let id = a.id { for p in parts.dropFirst() { do { _ = try await put([p], into: id); done += p.count } catch { why = " " + error.localizedDescription; break } } }
+        return titles.count == 1 ? nil : String(localized: "\(name) was made with \(done) titles.") + why
+    }
     var body: some View {
-        Sheet(title: "Add “\(card.title)” to a list", close: "Cancel") {
+        Sheet(title: heading, close: "Cancel") {
             Loading { (try await model.get("lists") as [ListInfo]).filter { !$0.isSmart && ($0.kind != "watchlist" || $0.inBT) } } show: { all in
                 Form {
+                    if !problem.isEmpty { Text(LocalizedStringKey(problem)).foregroundStyle(.red) }
                     Section("New list") {
                         TextField("Name", text: $name)
                         Picker("Kind", selection: $kind) { Text("Playlist").tag("fixed"); Text("Collection").tag("collection") }
                         PlexChoice(plex: $plex)
-                        Button("Make it and add") { go { try await model.tell("lists/new", NewList(name: name, kind: kind, keys: [card.key], plex: plex)) } }.disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
+                        Button("Make it and add") { go(make) }.disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
                     }
                     Section("Your lists") {
                         TextField("Find a list", text: $find)
                         ForEach(all.filter { find.isEmpty || $0.name.localizedCaseInsensitiveContains(find) }.sorted { ($0.kind == "collection" ? 1 : 0, $0.name) < ($1.kind == "collection" ? 1 : 0, $1.name) }) { l in
-                            Button { go { try await model.tell("list/\(l.id)/edit", Edit(op: "add", keys: [card.key])) } } label: { LabeledContent(l.name, value: (l.kind == "collection" ? "Collection" : l.kind == "watchlist" ? "Watchlist" : "Playlist") + (l.source == "own" ? "" : l.inBT ? " · BackTrackarr" : " · Plex")).contentShape(.rect) }.buttonStyle(.plain)
+                            Button { go {
+                                let a = try await put(turns, into: l.id)
+                                // One title that went in needs no words.
+                                return titles.count == 1 && a.added != 0 ? nil : addedSaid(a.added, already: a.already, of: titles.count, to: l.name)
+                            } } label: { LabeledContent(l.name, value: (l.kind == "collection" ? "Collection" : l.kind == "watchlist" ? "Watchlist" : "Playlist") + (l.source == "own" ? "" : l.inBT ? " · BackTrackarr" : " · Plex")).contentShape(.rect) }.buttonStyle(.plain)
                         }
                     }
-                }.formStyle(.grouped)
+                }.formStyle(.grouped).disabled(busy)
             }
         }
     }
-    func go(_ f: @escaping () async throws -> Void) { Task { if await model.attempt(f) { model.changes += 1; dismiss() } } }
+    private func go(_ f: @escaping () async throws -> String?) {
+        busy = true; problem = ""
+        Task {
+            do { let said = try await f(); if let said { model.notice = said }; model.changes += 1; dismiss() } catch { problem = error.localizedDescription }
+            busy = false
+        }
+    }
 }
 
 struct SortPickers: View {

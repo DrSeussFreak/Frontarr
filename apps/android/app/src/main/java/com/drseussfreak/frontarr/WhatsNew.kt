@@ -34,9 +34,10 @@ import androidx.compose.ui.unit.dp
  * web/lang, like every other sentence on screen.
  */
 object WhatsNew {
-    const val VERSION = "0.2.70"
+    const val VERSION = "0.2.71"
     val ITEMS = listOf(
-        "The menu shows only what you may use. DVR and Reports stay out for people who aren’t allowed them.",
+        "Select several titles at once: press Select in a library, in Search or in a list, tick the posters, then add them all to a list. Titles already in the list are skipped.",
+        "The owner can also edit the ticked titles together: year, content rating, studio, release date, and tags to add or take away.",
     )
 
     enum class After { SHOW, QUIET, FRESH }

@@ -71,14 +71,7 @@ fun Poster(c: Card, modifier: Modifier = Modifier, inContinue: Boolean = false, 
     val spot = LocalSpot.current; val id = LocalRow.current + "|" + c.key
     Box(modifier) {
         Column(Modifier.tvSpot(id).focusRing().onKeyEvent { if (it.key == androidx.compose.ui.input.key.Key.Menu) { if (it.type == androidx.compose.ui.input.key.KeyEventType.KeyUp) menu = true; true } else false }.combinedClickable(onLongClickLabel = "More actions", onLongClick = { menu = true }) { spot.last = id; if (c.type == "track") Sound.play(listOf(c)) else nav.open(Title(c.key, c.title)) }.padding(4.dp).semantics(mergeDescendants = true) { contentDescription = c.spoken }) {
-            Box {
-                Picture(c.picture, "poster", c.heading, if (c.isSound) 1f else 2f / 3)
-                val b = if (c.left > 0) "${c.left}" else if (c.watched && !c.isSound) "✓" else ""
-                if (b.isNotEmpty()) Text(b, Modifier.align(Alignment.TopEnd).padding(6.dp).background(Color(0xcc000000), MaterialTheme.shapes.small).padding(7.dp, 2.dp), Color.White, style = MaterialTheme.typography.labelMedium)
-                if (c.offset > 0 && c.duration > 0) LinearProgressIndicator({ minOf(1f, c.offset.toFloat() / c.duration) }, Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(6.dp))
-            }
-            Name(c.heading, Modifier.padding(top = 4.dp).clearAndSetSemantics { }, maxLines = 1, fontWeight = FontWeight.Medium, style = MaterialTheme.typography.bodyMedium)
-            if (c.detail.isNotEmpty()) Name(c.detail, Modifier.clearAndSetSemantics { }, MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, style = MaterialTheme.typography.bodyMedium)
+            PosterFace(c)
         }
         DropdownMenu(menu, { menu = false }) {
             fun act(f: () -> Unit): () -> Unit = { menu = false; f() }
@@ -92,6 +85,20 @@ fun Poster(c: Card, modifier: Modifier = Modifier, inContinue: Boolean = false, 
         }
     }
     if (adding) AddToList(c) { adding = false }
+}
+
+/** The picture with its marks, and the words under it. [over] is drawn on the picture. */
+@Composable
+fun PosterFace(c: Card, over: @Composable BoxScope.() -> Unit = {}) {
+    Box {
+        Picture(c.picture, "poster", c.heading, if (c.isSound) 1f else 2f / 3)
+        val b = if (c.left > 0) "${c.left}" else if (c.watched && !c.isSound) "✓" else ""
+        if (b.isNotEmpty()) Text(b, Modifier.align(Alignment.TopEnd).padding(6.dp).background(Color(0xcc000000), MaterialTheme.shapes.small).padding(7.dp, 2.dp), Color.White, style = MaterialTheme.typography.labelMedium)
+        if (c.offset > 0 && c.duration > 0) LinearProgressIndicator({ minOf(1f, c.offset.toFloat() / c.duration) }, Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(6.dp))
+        over()
+    }
+    Name(c.heading, Modifier.padding(top = 4.dp).clearAndSetSemantics { }, maxLines = 1, fontWeight = FontWeight.Medium, style = MaterialTheme.typography.bodyMedium)
+    if (c.detail.isNotEmpty()) Name(c.detail, Modifier.clearAndSetSemantics { }, MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, style = MaterialTheme.typography.bodyMedium)
 }
 
 @Composable
@@ -128,6 +135,10 @@ fun SearchPage() {
     var text by rememberSaveable { mutableStateOf("") }; val whole = remember { Whole.of<Card>("search") }; val grid = rememberLazyGridState()
     // Read as plain words instead, until the words change.
     var plain by rememberSaveable { mutableStateOf("") }; var looked by rememberSaveable { mutableStateOf("") }
+    val pick = remember { Picking() }
+    // Other words find other titles: nothing stays ticked out of sight.
+    val asked = text.trim() + "\n" + plain; var ticked by remember { mutableStateOf(asked) }
+    LaunchedEffect(asked) { if (ticked != asked) { ticked = asked; pick.clear() } }
     LaunchedEffect(Door.words) { if (Door.words.isNotEmpty()) { text = Door.words; plain = ""; Door.words = "" } }
     // Asked again when the words change, and when what is found may have changed (Live.kt): then quietly, the words staying as they are.
     LaunchedEffect(text, plain, Live.lists, Api.changes) {
@@ -136,7 +147,7 @@ fun SearchPage() {
         delay(250); whole.ask("search", mapOf("q" to q), JSONObject::card); whole.keepLoading()
         if (looked != q) { looked = q; grid.scrollToItem(0) }
     }
-    WholePosters(whole, grid) {
+    WholePosters(whole, grid, pick = pick) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             OutlinedTextField(text, { text = it; plain = "" }, Modifier.widthIn(max = 560.dp).fillMaxWidth(), label = { Text("Titles, people, music, books") }, singleLine = true)
             if (plain.isNotEmpty()) PlainWords(plain, whole)
@@ -145,6 +156,7 @@ fun SearchPage() {
                 if (text.isNotBlank()) OutlinedButton({ plain = text.trim(); looked = "" }, Modifier.focusRing()) { Text("Read it as plain words") }
                 if (looked.isNotEmpty() && whole.total > 0) Dim(count(whole.total, "title"))
             }
+            if (whole.count > 0 || pick.on) SelectButton(pick, whole)
         }
     }
 }
@@ -161,7 +173,9 @@ fun LibraryPage(lib: JSONObject) {
     var open by remember { mutableStateOf(wide && !Tv.on && Api.settings.optBoolean("filters", true)) }
     var manage by remember { mutableStateOf(false) }
     if (manage) ManageLibrary(id, lib.s("title")) { manage = false }
-    fun set(n: JSONObject) { s = n; scope.launch { grid.scrollToItem(0) }; Api.keep("library", (Api.settings.optJSONObject("library") ?: JSONObject()).copy().put(id, n)) }
+    val pick = remember { Picking() }
+    // Another choice of titles: nothing stays ticked out of sight.
+    fun set(n: JSONObject) { pick.clear(); s = n; scope.launch { grid.scrollToItem(0) }; Api.keep("library", (Api.settings.optJSONObject("library") ?: JSONObject()).copy().put(id, n)) }
     fun query(type: String = s.s("type"), sort: String = s.s("sort")): Map<String, String> {
         val r = if (type == s.s("type")) s.list("rules").filter(::ready) else listOf()
         return mapOf("section" to id, "type" to type, "sort" to sort, "desc" to if (s.optBoolean("desc")) "1" else "", "then" to s.s("then"), "thenDesc" to if (s.optBoolean("thenDesc")) "1" else "", "rules" to if (r.isEmpty()) "" else obj("match" to s.s("match"), "rules" to JSONArray(r)).toString())
@@ -178,7 +192,7 @@ fun LibraryPage(lib: JSONObject) {
     val on = s.list("rules").count(::ready)
     Row(Modifier.fillMaxSize()) {
         Box(Modifier.weight(1f)) {
-            WholePosters(whole, grid, s.s("type") in listOf("artist", "album", "track")) {
+            WholePosters(whole, grid, s.s("type") in listOf("artist", "album", "track"), pick) {
                 Column {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), itemVerticalAlignment = Alignment.CenterVertically) {
                         val kinds = when (kind) { "artist" -> listOf("artist" to "Artists", "album" to "Albums", "track" to "Tracks"); "audiobook" -> listOf("artist" to "Authors", "album" to "Books", "track" to "Parts"); "show" -> listOf("show" to "Shows", "episode" to "Episodes"); else -> listOf("movie" to "Movies") } + ("folders" to "Folders")
@@ -187,6 +201,7 @@ fun LibraryPage(lib: JSONObject) {
                         var second by remember { mutableStateOf(false) }
                         SortChoices(s, second, ::set)
                         if (kind != "audiobook") OutlinedButton({ Api.run { nav.all(Api.get("items", *query(when (kind) { "show" -> "episode"; "artist" -> "track"; else -> s.s("type") }, "random").toList().toTypedArray()).cards("cards")) } }, Modifier.focusRing()) { Text("Shuffle") }
+                        SelectButton(pick, whole)
                         // The rest is under More: a second sort, and managing the library (owner).
                         val owns = Api.me?.optBoolean("owner") == true && id.all(Char::isDigit)
                         if (owns || (!second && s.s("then").isEmpty())) Choice("More", buildList { if (!second && s.s("then").isEmpty()) add("then" to "Then sort by…"); if (owns) add("manage" to "Manage library") }, "") { if (it == "then") second = true else manage = true }

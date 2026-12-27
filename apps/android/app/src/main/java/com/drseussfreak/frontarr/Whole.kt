@@ -24,7 +24,7 @@ import org.json.JSONObject
 class Whole<T : Any>(val size: Int = 100) {
     class Part<T>(val total: Int, val items: List<T>)
     /** The first titles, and where the rest comes from (null: these are all). */
-    class Start<T>(val total: Int, val items: List<T>, val more: (suspend (Int) -> Part<T>)?)
+    class Start<T>(val total: Int, val items: List<T>, val view: String = "", val more: (suspend (Int) -> Part<T>)?)
 
     /** -1 until the first answer. */
     var total by mutableIntStateOf(-1); private set
@@ -36,6 +36,7 @@ class Whole<T : Any>(val size: Int = 100) {
     private val jobs = mutableMapOf<Int, Job>()
     private var running = 0
     private var version = 0 // the list shown now
+    private var view = ""   // the server's name for it, when it keeps one
     private var asked = 0   // the last time the page was asked
     private var near = 0 until 0
     private var again: Job? = null
@@ -47,11 +48,11 @@ class Whole<T : Any>(val size: Int = 100) {
     val held get() = parts.size to running
 
     /** A list that is all here already. */
-    fun set(items: List<T>) { asked++; take(Start(items.size, items, null), chop(items)) }
+    fun set(items: List<T>) { asked++; take(Start(items.size, items, more = null), chop(items)) }
     private fun chop(items: List<T>) = items.chunked(size).withIndex().associate { it.index to it.value }
     private fun take(s: Start<T>, got: Map<Int, List<T>>) {
         version++; jobs.values.forEach { it.cancel() }; jobs.clear()
-        more = if (s.items.size >= s.total) null else s.more
+        more = if (s.items.size >= s.total) null else s.more; view = s.view
         parts.keys.toList().forEach { if (it !in got) parts.remove(it) }; parts.putAll(got)
         total = s.total; problem = ""; want(near)
     }
@@ -113,6 +114,16 @@ class Whole<T : Any>(val size: Int = 100) {
     /** One title, fetched if it isn't here. */
     suspend fun sure(i: Int): T? = this[i] ?: more?.invoke(i / size * size)?.items?.getOrNull(i % size)
 
+    /** The titles from one place up to another, loaded or not. The server gives them all at once, only their keys and kinds. */
+    suspend fun some(from: Int, to: Int, brief: (T) -> Chosen): List<Chosen> {
+        all?.let { return it.subList(minOf(from, it.size), minOf(to, it.size)).map(brief) }
+        if (view.isNotEmpty() && !Api.onCopy) try { return Api.get("whole/$view/keys", "from" to "$from", "to" to "$to").list("cards").map { Chosen(it.s("key"), it.s("type")) } } catch (e: Failure) { if (e.code == 410) renew(); throw e }
+        // An older server, or the phone's own copy: part by part.
+        val out = mutableListOf<Chosen>()
+        while (from + out.size < to) { val x = more?.invoke(from + out.size)?.items ?: break; if (x.isEmpty()) break; out += x.take(to - from - out.size).map(brief) }
+        return out
+    }
+
     companion object {
         const val MOST = 3; const val KEPT = 8
         val waits = listOf(400L, 1200, 3000, 8000, 20000, 40000)
@@ -124,7 +135,7 @@ class Whole<T : Any>(val size: Int = 100) {
         /** What a page answered with whole=1. An older server, or the phone's own copy, leaves "view" out; then later parts are asked of the page itself, with an offset. */
         fun <T : Any> begin(d: JSONObject, size: Int, read: (JSONObject) -> T, path: String, q: Map<String, String>): Start<T> {
             val items = d.list("cards").map(read); val view = d.s("view"); val total = if (d.has("total") && (view.isNotEmpty() || path == "items" || path == "search")) d.optInt("total") else items.size
-            return Start(total, items) { at ->
+            return Start(total, items, view) { at ->
                 val x = if (view.isNotEmpty()) Api.part("whole/$view", mapOf("offset" to "$at", "limit" to "$size")) else Api.part(path, q + ("offset" to "$at"))
                 Part(if (x.has("total")) x.optInt("total") else total, x.list("cards").map(read))
             }
@@ -147,14 +158,15 @@ fun Whole<*>.Follow(state: LazyListState, before: Int = 1) = LaunchedEffect(this
     snapshotFlow { state.layoutInfo.visibleItemsInfo.let { (it.firstOrNull()?.index ?: 0) to (it.lastOrNull()?.index ?: -1) } }.collect { (a, b) -> want(maxOf(0, a - before)..b - before) }
 }
 
-/** Posters of a whole list, with something above. */
+/** Posters of a whole list, with something above; [pick] when they can be ticked (Select.kt). */
 @Composable
-fun WholePosters(whole: Whole<Card>, state: LazyGridState = rememberLazyGridState(), square: Boolean = false, top: @Composable () -> Unit = {}) {
+fun WholePosters(whole: Whole<Card>, state: LazyGridState = rememberLazyGridState(), square: Boolean = false, pick: Picking? = null, top: @Composable () -> Unit = {}) = Column(Modifier.fillMaxSize()) {
     whole.Follow(state)
-    LazyVerticalGrid(PosterCells(posterSize()), Modifier.fillMaxSize(), state, contentPadding = PaddingValues(12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    LazyVerticalGrid(PosterCells(posterSize()), Modifier.weight(1f).fillMaxWidth(), state, contentPadding = PaddingValues(12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item(span = { GridItemSpan(maxLineSpan) }) { Column { top(); if (whole.problem.isNotEmpty()) Dim(whole.problem) } }
-        items(whole.count) { i -> val c = whole[i]; if (c == null) Waiting(if (square) 1f else 2f / 3) else key(c.key) { Poster(c) } }
+        items(whole.count) { i -> val c = whole[i]; if (c == null) Waiting(if (square) 1f else 2f / 3) else key(c.key) { if (pick?.on == true) PickPoster(c, pick) else Poster(c) } }
     }
+    if (pick?.on == true) PickBar(pick, whole)
 }
 
 /** A title that isn't here yet, as large as one that is. */

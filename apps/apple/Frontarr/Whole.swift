@@ -10,10 +10,13 @@ import SwiftUI
 /// out; then later parts are asked of the same page with an offset.
 struct WholePart<Item: Decodable>: Decodable { var view: String?; var total: Int?; var cards: [Item]; var marks: [ListMark]?; var years: [String]? }
 
+/// Only the keys and kinds of many titles.
+private struct KeysPart: Decodable { var cards: [Chosen] }
+
 @MainActor @Observable final class Whole<Item> {
     typealias Part = (total: Int, items: [Item])
     /// The first titles, and where the rest comes from (nil: these are all).
-    struct Start { var total: Int; var items: [Item]; var more: ((Int) async throws -> Part)? }
+    struct Start { var total: Int; var items: [Item]; var more: ((Int) async throws -> Part)?; var view: String? }
 
     private(set) var total = 0
     private(set) var ready = false
@@ -31,7 +34,8 @@ struct WholePart<Item: Decodable>: Decodable { var view: String?; var total: Int
     @ObservationIgnored private var more: ((Int) async throws -> Part)?
     @ObservationIgnored private var tasks: [Int: Task<Void, Never>] = [:]
     @ObservationIgnored private var running = 0
-    @ObservationIgnored private var version = 0   // the list shown now
+    @ObservationIgnored private(set) var version = 0   // the list shown now
+    @ObservationIgnored private var view: String?  // the server's name for it, when it keeps one
     @ObservationIgnored private var asked = 0     // the last time the page was asked
     @ObservationIgnored private var near = 0..<0
     @ObservationIgnored private var again: Task<Void, Never>?
@@ -63,6 +67,7 @@ struct WholePart<Item: Decodable>: Decodable { var view: String?; var total: Int
         for t in tasks.values { t.cancel() }
         tasks = [:]
         more = s.items.count >= s.total ? nil : s.more
+        view = s.view
         parts = got; total = s.total; ready = true; problem = nil
         if first >= total { first = 0; line = 0 }
         want(near)
@@ -146,6 +151,25 @@ struct WholePart<Item: Decodable>: Decodable { var view: String?; var total: Int
         return try? await more(i / size * size).items.dropFirst(i % size).first
     }
 
+    /// The titles from one place to another, loaded or not. The server gives them all at once, only their keys and kinds.
+    func some(_ r: Range<Int>, _ model: Model) async throws -> [Chosen] where Item == Card {
+        func brief(_ l: some Sequence<Card>) -> [Chosen] { l.map { Chosen(key: $0.key, type: $0.type) } }
+        let r = r.clamped(to: 0..<total)
+        if let all { return brief(all[r.clamped(to: 0..<all.count)]) }
+        if let view {
+            do { return (try await model.get("whole/" + view + "/keys", ["from": String(r.lowerBound), "to": String(r.upperBound)]) as KeysPart).cards }
+            catch let f as Failure where f.code == 410 { renew(); throw f }
+        }
+        // An older server, or this Mac's own copy: part by part.
+        var out: [Chosen] = []
+        while out.count < r.count, let more {
+            let x = try await more(r.lowerBound + out.count).items
+            if x.isEmpty { break }
+            out += brief(x.prefix(r.count - out.count))
+        }
+        return out
+    }
+
     /// Scrolls there. Works anywhere in the list, loaded or not.
     func jump(to i: Int) { target = min(max(0, i), max(0, total - 1)); jumps += 1 }
     /// Shows a move at once, while the server is told. Only when everything between is here.
@@ -171,11 +195,11 @@ extension Whole where Item: Decodable {
         }
     }
     static func begin(_ model: Model, view: String?, total: Int?, _ items: [Item], _ path: String, _ q: [String: String], _ size: Int) -> Start {
-        Start(total: total ?? items.count, items: items) { at in
+        Start(total: total ?? items.count, items: items, more: { at in
             let x: WholePart<Item>
             if let view { x = try await model.get("whole/" + view, ["offset": String(at), "limit": String(size)]) } else { x = try await model.get(path, q.merging(["offset": String(at)]) { $1 }) }
             return (x.total ?? total ?? items.count, x.cards)
-        }
+        }, view: view)
     }
 }
 

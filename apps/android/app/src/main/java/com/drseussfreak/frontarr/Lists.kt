@@ -89,7 +89,7 @@ fun PlexChoice(on: Boolean, changing: Boolean = false, set: (Boolean) -> Unit) =
 @Composable
 fun ListScreen(id: Int) {
     val whole = remember(id) { Whole.of<Card>("list|$id") }; val rows = rememberLazyListState(); val grid = rememberLazyGridState()
-    var fresh by remember { mutableIntStateOf(0) }
+    var fresh by remember { mutableIntStateOf(0) }; val pick = remember(id) { Picking() }
     Loading(Triple(id, fresh, Live.lists), {
         suspend fun page() = Api.any("list/$id", mapOf("whole" to "1"))
         fun begin(d: JSONObject) = Whole.begin(d, whole.size, JSONObject::card, "list/$id", mapOf())
@@ -115,8 +115,9 @@ fun ListScreen(id: Int) {
                     else Button({ playAll(false) }, Modifier.focusRing(), enabled = some) { Text("Play all") }
                     OutlinedButton({ playAll(true) }, Modifier.focusRing(), enabled = some) { Text("Shuffle") }
                     if (ruled) { val on = l.optJSONObject("rules")?.optBoolean("unwatched") == true; FilterChip(on, { change(obj("op" to "unwatched", "on" to !on)) }, { Text("Only unwatched") }, Modifier.focusRing()) }
-                    if (plain || ruled && whole.count > 0) OutlinedButton({ edit = !edit }, Modifier.focusRing()) { Text(if (edit) "Done" else if (ruled) "Arrange or leave out" else "Edit") }
+                    if (plain || ruled && whole.count > 0) OutlinedButton({ pick.stop(); edit = !edit }, Modifier.focusRing()) { Text(if (edit) "Done" else if (ruled) "Arrange or leave out" else "Edit") }
                     if (edit && !ruled) OutlinedButton({ adding = true }, Modifier.focusRing()) { Text("Add titles") }
+                    if (!edit) SelectButton(pick, whole)
                     val home = p.optBoolean("home")
                     val pinID = "pin:list:$id"; val pinned = sideNow().list("pins").any { it.s("id") == pinID }
                     // The rest is under More, in the same order as the web and the Mac.
@@ -168,7 +169,7 @@ fun ListScreen(id: Int) {
                     else TextButton({ edit { obj("op" to "remove", "item" to spot(i)) } }, Modifier.focusRing().semantics { contentDescription = "Remove ${c.title}" }, enabled = !busy) { Text("Remove") }
                 }
             }
-        } else WholePosters(whole, grid) { top() }
+        } else WholePosters(whole, grid, pick = pick) { top() }
         if (adding) Sheet("Add titles", { adding = false }) { Finder { change(obj("op" to "add", "keys" to JSONArray(listOf(it.key)))); Api.notice = "Added ${it.title}." } }
         if (rules) SmartEditor(l.optJSONObject("rules")!!.copy(), l.s("kind"), l) { rules = false }
         name?.let { n -> AlertDialog({ name = null }, { TextButton({ change(obj("op" to "rename", "name" to n)); name = null }) { Text("Save") } }, dismissButton = { TextButton({ name = null }) { Text("Cancel") } }, title = { Text("Rename") }, text = { OutlinedTextField(n, { name = it }, label = { Text("Name") }, singleLine = true) }) }
@@ -203,19 +204,38 @@ fun NewList(kind: String, close: () -> Unit) {
 }
 
 @Composable
-fun AddToList(c: Card, close: () -> Unit) = Sheet("Add “${c.title}” to a list", close) {
+fun AddToList(c: Card, close: () -> Unit) = AddToList("Add “${c.title}” to a list", listOf(Chosen(c.key, c.type)), close)
+@Composable
+fun AddToList(titles: List<Chosen>, close: () -> Unit) = AddToList(if (titles.size == 1) "Add 1 title to a list" else "Add ${titles.size} titles to a list", titles, close)
+/** Puts one title, or all the ticked ones, into a list, each only if it isn't there yet. */
+@Composable
+private fun AddToList(heading: String, titles: List<Chosen>, close: () -> Unit) = Sheet(heading, close) {
     var name by remember { mutableStateOf("") }; var kind by remember { mutableStateOf("fixed") }; var plex by remember { mutableStateOf(true) }; var find by remember { mutableStateOf("") }
-    fun go(to: String, path: String, b: JSONObject) = Api.run({ Api.changes++; Api.notice = "Added to $to."; close() }) { Api.post(path, b) }
-    val keys = JSONArray(listOf(c.key))
+    var busy by remember { mutableStateOf(false) }
+    fun go(f: suspend () -> String) { if (!busy) { busy = true; Api.run { try { val said = f(); Api.changes++; Api.notice = said; close() } finally { busy = false } } } }
+    val turns = titles.map { it.key }.chunked(Choosing.AT_ONCE); val n = titles.size
+    suspend fun put(id: String, keys: List<String>) = Api.post("list/$id/edit", obj("op" to "add", "keys" to JSONArray(keys), "once" to true))
+    // Each part of the titles, only those that aren't in the list yet: trying again after a failure adds none twice.
+    suspend fun addTo(id: String, list: String): String {
+        var added: Int? = 0; var already = 0
+        turns.forEach { val r = put(id, it); added = if (r.has("added")) added?.plus(r.optInt("added")) else null; already += r.optInt("already") } // with no server the count isn't known
+        return addedSaid(added, already, n, list)
+    }
+    suspend fun make(): String {
+        val called = name.trim(); val id = Api.post("lists/new", obj("name" to called, "kind" to kind, "keys" to JSONArray(turns.firstOrNull() ?: listOf<String>()), "plex" to plex)).s("id")
+        var done = turns.firstOrNull()?.size ?: 0; var why = ""
+        if (id.isNotEmpty()) for (part in turns.drop(1)) try { put(id, part); done += part.size } catch (e: java.io.IOException) { why = " " + e.message; break }
+        return if (n == 1) "Added to $called." else "$called was made with $done titles.$why"
+    }
     Loading("add", { Api.getAll("lists").objects().filter { !it.isSmart() && (it.s("kind") != "watchlist" || it.inBT()) }.sortedBy { it.s("kind") == "collection" } }) { all ->
         LazyColumn {
             item {
                 OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), label = { Text("Name of a new list") }, singleLine = true)
                 Row(Modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp)) { Choice("", listOf("fixed" to "Playlist", "collection" to "Collection"), kind, show = true) { kind = it }; PlexChoice(plex) { plex = it } }
-                Button({ go(name.trim(), "lists/new", obj("name" to name, "kind" to kind, "keys" to keys, "plex" to plex)) }, Modifier.focusRing(), enabled = name.isNotBlank()) { Text("Make it and add") }
+                Button({ go { make() } }, Modifier.focusRing(), enabled = name.isNotBlank() && !busy) { Text("Make it and add") }
                 Head("Your lists", Modifier.padding(top = 16.dp)); OutlinedTextField(find, { find = it }, Modifier.fillMaxWidth(), label = { Text("Find a list") }, singleLine = true)
             }
-            items(all.filter { it.s("name").contains(find, true) }, key = { it.s("id") }) { l -> Column(Modifier.fillMaxWidth().focusRing().clickable { go(l.s("name"), "list/${l.s("id")}/edit", obj("op" to "add", "keys" to keys)) }.padding(10.dp)) { Text(l.s("name")); Dim((if (l.s("kind") == "collection") "Collection" else if (l.s("kind") == "watchlist") "Watchlist" else "Playlist") + if (l.s("source") == "own") "" else if (l.inBT()) " · BackTrackarr" else " · Plex") } }
+            items(all.filter { it.s("name").contains(find, true) }, key = { it.s("id") }) { l -> Column(Modifier.fillMaxWidth().focusRing().clickable(enabled = !busy) { go { addTo(l.s("id"), l.s("name")) } }.padding(10.dp)) { Text(l.s("name")); Dim((if (l.s("kind") == "collection") "Collection" else if (l.s("kind") == "watchlist") "Watchlist" else "Playlist") + if (l.s("source") == "own") "" else if (l.inBT()) " · BackTrackarr" else " · Plex") } }
         }
     }
 }

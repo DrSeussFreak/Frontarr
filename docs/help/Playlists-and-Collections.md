@@ -28,7 +28,7 @@ A collection on Plex holds one kind of title from one library. Adding a show or 
 
 ### Adding titles
 
-On a title page choose **Add to a list**. Or press **Select**, tick several, then **Add to list…**. You can make a new list right there. Titles already in the list are skipped.
+On a title page choose **Add to a list**. Or press **Select** in a library, in Search or in another list, tick several, then **Add to list…**. You can make a new list right there. Titles already in the list are skipped, and you are told how many. See [Libraries](Libraries.md) for more about Select.
 
 ### Using a list
 

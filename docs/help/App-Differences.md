@@ -18,6 +18,7 @@ Home, libraries, folders, photos, search and plain-words search, title pages wit
 
 | Feature | Web | Mac | Android | Android TV |
 |---|---|---|---|---|
+| Selecting several titles | Yes | Yes | Yes | No |
 | Separate **Add titles** page | Yes | No; "Add to…" within connections | No; same | No; same |
 | Explore page | Yes | Not found | Not found | Not found |
 | Notices and Requests pages | Yes | Not found | Yes | Yes |

@@ -58,6 +58,8 @@ struct Poster: View {
     let card: Card
     var inContinue = false
     var upNext = false
+    /// While titles are being selected (Select.swift): ticked or not.
+    var ticked: Bool?
     @State private var adding = false
     var body: some View {
         Group {
@@ -81,6 +83,7 @@ struct Poster: View {
                     if let n = card.left, n > 0 { badge(Text(n, format: .number)) } else if card.watched == true, !card.isSound { badge(Image(systemName: "checkmark")) }
                 }
                 .overlay(alignment: .bottom) { if let o = card.offset, let d = card.duration, o > 0, d > 0 { ProgressView(value: min(1, o / d)).padding(6) } }
+                .overlay { if let ticked { TickMark(ticked: ticked) } }
             Text(card.heading).font(.subheadline.weight(.semibold)).lineLimit(1)
             if !card.detail.isEmpty { Text(card.detail).font(.caption).foregroundStyle(.secondary).lineLimit(1) }
         }.contentShape(.rect)
@@ -138,8 +141,9 @@ struct SearchView: View {
     @State private var shape: CGFloat = 2 / 3
     /// Read as plain words instead, until the words change.
     @State private var plain = ""
+    @State private var pick = Picking()
     var body: some View {
-        WholeScroll(whole: whole, look: .tiles(model.posterSize, ratio: shape)) { _, c in Poster(card: c) } top: {
+        WholeScroll(whole: whole, look: .tiles(model.posterSize, ratio: shape)) { i, c in PickPoster(card: c, place: i, whole: whole, pick: pick) } top: {
             VStack(alignment: .leading, spacing: 12) {
                 if !plain.isEmpty { PlainWords(q: plain, whole: whole).id(plain) }
                 else if !text.trimmingCharacters(in: .whitespaces).isEmpty { Button("Read it as plain words") { plain = text.trimmingCharacters(in: .whitespaces) }.help("Like “90s comedies under 2 hours”") }
@@ -151,7 +155,11 @@ struct SearchView: View {
                 else if whole.total > 0 { Text(count(whole.total, "title")).font(.subheadline).foregroundStyle(.secondary).padding(.horizontal).padding(.top, 8) }
             }
         }
+        .selecting(pick, whole)
+        .toolbar { ToolbarItem { SelectButton(pick: pick).disabled(whole.total == 0 && !pick.on) } }
         .searchable(text: $text, prompt: "Titles, people, music, books").modifier(FocusSearch())
+        // Other words find other titles: nothing stays ticked out of sight.
+        .onChange(of: [text, plain]) { pick.clear() }
         .task(id: Door.shared.words) { if let w = Door.shared.words { text = w; Door.shared.words = nil } }
         .task(id: text + "\n" + plain) {
             let q = text.trimmingCharacters(in: .whitespaces)
@@ -227,6 +235,7 @@ struct LibraryView: View {
     var filtering: Binding<Bool> { Binding(get: { opened ?? (model.prefs["filters"]?.flag != false) }, set: { on in if on != filtering.wrappedValue { opened = on; model.keep("filters", .bool(on)) } }) }
     @State private var started = false
     @State private var managing = false
+    @State private var pick = Picking()
     var kinds: [(String, String)] {
         switch library.kind { case "artist": [("artist", "Artists"), ("album", "Albums"), ("track", "Tracks")]; case "audiobook": [("artist", "Authors"), ("album", "Books"), ("track", "Parts")]; case "show": [("show", "Shows"), ("episode", "Episodes")]; default: [("movie", "Movies")] }
     }
@@ -234,7 +243,7 @@ struct LibraryView: View {
         HStack(spacing: 0) {
             VStack(alignment: .leading, spacing: 6) {
                 Picker("Show", selection: Binding(get: { folders ? "folders" : s.type }, set: { if $0 == "folders" { folders = true } else { folders = false; s.type = $0 } })) { ForEach(kinds, id: \.0) { Text($0.1).tag($0.0) }; Text("Folders").tag("folders") }.pickerStyle(.segmented).labelsHidden().padding(.horizontal).frame(maxWidth: 420).padding(.top, 6)
-                if folders { FoldersView(library: library) } else { titles }
+                if folders { FoldersView(library: library) } else { titles.selecting(pick, whole) }
             }
             if started, !folders, filtering.wrappedValue {
                 Divider()
@@ -243,6 +252,7 @@ struct LibraryView: View {
         }
         .toolbar {
             ToolbarItemGroup {
+                if !folders { SelectButton(pick: pick).disabled(whole.total == 0 && !pick.on) }
                 if library.kind != "audiobook" { Button("Shuffle", systemImage: "shuffle") { shuffle() } }
                 Menu("Sort", systemImage: "arrow.up.arrow.down") { SortPickers(s: $s) }
                 if model.me?.owner == true, library.id.allSatisfy(\.isNumber) { Button("Manage library", systemImage: "wrench.adjustable") { managing = true } }
@@ -260,7 +270,9 @@ struct LibraryView: View {
         }
         // New titles here, or its scan ended (Live). A long list isn't pulled from under a reader who is far down it.
         .onChange(of: Live.shared.library(library.id)) { if started, !folders, whole.first < 24 { Task { try? await whole.load() } } }
+        .onChange(of: folders) { pick.stop() }
         .onChange(of: s) { _, new in
+            pick.clear() // another choice of titles: nothing stays ticked out of sight
             whole.jump(to: 0)
             var all = model.prefs["library"] ?? .object([:])
             all[library.id] = .of(new)
@@ -282,7 +294,7 @@ struct LibraryView: View {
     }
     var titles: some View {
         HStack(spacing: 0) {
-            WholeScroll(whole: whole, look: .tiles(model.posterSize, ratio: ["artist", "album", "track"].contains(s.type) ? 1 : 2 / 3)) { _, c in Poster(card: c) } top: {
+            WholeScroll(whole: whole, look: .tiles(model.posterSize, ratio: ["artist", "album", "track"].contains(s.type) ? 1 : 2 / 3)) { i, c in PickPoster(card: c, place: i, whole: whole, pick: pick) } top: {
                 Text(count(whole.total, "title")).font(.subheadline).foregroundStyle(.secondary).padding(.horizontal)
                 WholeProblem(text: whole.problem)
             }

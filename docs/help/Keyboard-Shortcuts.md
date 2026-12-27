@@ -51,6 +51,7 @@ Your keys are saved with your settings, so they also work in the Mac and Android
 
 - **Web and Mac, in a library:** type a letter to jump to titles starting with it.
 - **Web, picking several titles:** **Space** ticks, **Shift**-click picks a range, **Esc** stops.
+- **Mac, picking several titles:** **Shift**-click picks a range, **Esc** stops.
 - **Photo viewer (web and Mac):** **←** and **→** change photo.
 - **Web menu:** when arranging, **Alt ↑** and **Alt ↓** move an item.
 - **Mac music:** **⌘→** next, **⌘←** previous (the Playing menu). The keyboard's media keys work too.

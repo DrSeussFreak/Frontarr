@@ -118,7 +118,7 @@ fun ShelfPage(library: String) {
             suspend fun part(p: Int, list: String) = Api.part(if (list == "series") "$path/series" else path, if (list == "series") mapOf("page" to "$p") else mapOf("page" to "$p", "sort" to sort, "show" to show))
             var last = 0
             whole.start = {
-                if (q.isNotEmpty()) { val d = Api.get(path, "q" to q); val l = d.list("series").map { it.put("aSeries", true) } + d.list("items"); Whole.Start(l.size, l, null) }
+                if (q.isNotEmpty()) { val d = Api.get(path, "q" to q); val l = d.list("series").map { it.put("aSeries", true) } + d.list("items"); Whole.Start(l.size, l, more = null) }
                 else {
                     val list = if (tab == "series") "series" else "items"; val d = part(0, list); last = maxOf(0, d.optInt("pages") - 1)
                     fun read(x: JSONObject) = x.list(list).onEach { if (list == "series") it.put("aSeries", true) }

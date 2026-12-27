@@ -72,6 +72,7 @@ apps/mac/check-names.sh
 apps/mac/check-menu.sh
 apps/mac/check-home.sh
 apps/mac/check-daytext.sh
+apps/mac/check-choosing.sh
 ```
 
 They open no window. `build.sh` runs both. To also check against a stand-in server (such as the demo above):
@@ -96,6 +97,7 @@ The copy is made again on each build, so it holds your latest code only after a 
 | Test | Covers |
 |---|---|
 | `KeptTest` | The phone's own copy and changes made offline. |
+| `ChoosingTest` | Selecting several titles: ticks, what can be edited together, and what is said after adding. |
 | `DownloadsTest` | Downloads belong to the person who made them. |
 | `KeysTest` | Remote, controller and keyboard keys. |
 | `LiveTest` | Reading live update messages. |
@@ -139,7 +141,7 @@ When the server changes, GitHub runs `go vet`, `go test ./...`, and then starts 
 
 - `*_test.go`
 - `tests/`
-- `apps/mac/check-kept.sh`, `check-downloads.sh`, `check-autodelete.sh`, `check-names.sh`, `check-menu.sh`, `check-home.sh`, `check-daytext.sh`, `check-whatsnew.sh`
+- `apps/mac/check-kept.sh`, `check-downloads.sh`, `check-autodelete.sh`, `check-names.sh`, `check-menu.sh`, `check-home.sh`, `check-daytext.sh`, `check-choosing.sh`, `check-whatsnew.sh`
 - `apps/android/app/src/test/`
 - `.github/workflows/image.yml`
 

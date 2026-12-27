@@ -9,9 +9,10 @@ import Foundation
 // web/lang, like every other sentence on screen.
 
 enum WhatsNew {
-    static let version = "0.2.35"
+    static let version = "0.2.36"
     static let items = [
-        "The menu shows only what you may use. DVR and Reports stay out for people who aren’t allowed them.",
+        "Select several titles at once: press Select in a library, in Search or in a list, tick the posters, then add them all to a list. Titles already in the list are skipped.",
+        "The owner can also edit the ticked titles together: year, content rating, studio, release date, and tags to add or take away.",
     ]
 
     enum After { case show, quiet, fresh }

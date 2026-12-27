@@ -115,6 +115,7 @@ Files ending `_test.go` are tests. See [Running the tests](Running-the-Tests.md)
 |---|---|
 | `App.swift`, `API.swift` | The app, the server inside it, talking to the server. |
 | `Whole.swift` | Long lists, loaded near the screen only. |
+| `Choosing.swift`, `Select.swift` | Selecting several titles: the rules, and the ticks, bar and editing window. |
 | `Browse.swift`, `Folders.swift`, `Strip.swift`, `HomeRows.swift`, `Lists.swift` | Browsing, folders, letter strip, Home rows, lists and settings. |
 | `Players.swift`, `PlayerMore.swift`, `PlayOn.swift`, `Cast.swift`, `Together.swift` | Playing, casting, watch together. |
 | `Live.swift`, `Way.swift`, `Connection.swift`, `PlexAddresses.swift`, `Kept.swift` | Live updates, which way in, addresses, the Mac's own copy. |
@@ -139,6 +140,7 @@ Kotlin files are in `app/src/main/java/com/drseussfreak/frontarr/`.
 | `Live.kt`, `Way.kt`, `Connection.kt`, `PlexAddresses.kt`, `Kept.kt` | Live updates, addresses, the device's own copy. |
 | `Guide.kt`, `Dvr.kt`, `Downloads.kt`, `Tracked.kt`, `WhoHas.kt`, `Checkin.kt`, `News.kt` | Guide, recording, downloads, background jobs, notifications. |
 | `Whole.kt` | Long lists, loaded near the screen only. |
+| `Choosing.kt`, `Select.kt` | Selecting several titles: the rules, and the ticks, bar and editing window. |
 | `HomeRows.kt`, `Lists.kt`, `Folders.kt`, `Strip.kt`, `People.kt`, `Lock.kt` | Home, lists, people, lock. |
 | `Edit.kt`, `Libraries.kt`, `Manage.kt`, `Refresh.kt`, `Activity.kt`, `Checkup.kt`, `Hooks.kt` | Owner tools. |
 | `Arrs.kt`, `BackTrackarr.kt`, `Center.kt`, `ForYou.kt`, `Shelf.kt`, `Reports.kt`, `Year.kt` | Connections and BackTrackarr, books, reports. |
@@ -151,7 +153,7 @@ Unit tests are in `app/src/test/`.
 | Path | What it is |
 |---|---|
 | `apps/logo.png`, `apps/banner.png` | Icon and TV banner used by the builds. |
-| `apps/mac/` | `build.sh`, `check-kept.sh`, `check-downloads.sh`, `check-autodelete.sh`, `check-names.sh`, `check-menu.sh`, `check-home.sh`, `check-daytext.sh`, `check-whatsnew.sh`, `lang.py`. |
+| `apps/mac/` | `build.sh`, `check-kept.sh`, `check-downloads.sh`, `check-autodelete.sh`, `check-names.sh`, `check-menu.sh`, `check-home.sh`, `check-daytext.sh`, `check-choosing.sh`, `check-whatsnew.sh`, `lang.py`. |
 | `deploy/portainer/stack.yml` | Portainer stack. |
 | `deploy/swag/frontarr.subdomain.conf.sample` | SWAG proxy setting. |
 | `tests/keys_test.js`, `tests/player_test.js`, `tests/menu_test.js` | Web tests. |
