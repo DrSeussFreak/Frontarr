@@ -235,8 +235,8 @@ struct ArrListsView: View {
                     }
                     if paged { Text("\(d.n("total").formatted()) in all").foregroundStyle(.secondary) }
                 }
-            }
-        }.padding()
+            }.id(what + "/" + app) // another tab or app starts empty, never with the last one's titles
+        }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).padding()
         .task(id: what) { while what == "queue", !Task.isCancelled { try? await Task.sleep(for: .seconds(20)); if removing == nil, ask == nil, !Task.isCancelled { beat += 1 } } }
         .sheet(item: $ask) { a in Sheet(title: "Releases for " + a.title) { ReleasesView(ask: a) } }
         .confirmationDialog("Take this out of the queue?", isPresented: .init(get: { removing != nil }, set: { if !$0 { removing = nil } }), presenting: removing) { r in

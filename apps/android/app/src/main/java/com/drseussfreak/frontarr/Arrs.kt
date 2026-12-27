@@ -156,7 +156,8 @@ fun ArrListsPage() {
     LaunchedEffect(what) { while (what == "queue") { delay(20_000); if (removing == null) beat++ } }
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
         Row(Modifier.horizontalScroll(rememberScrollState()).padding(top = 12.dp), Arrangement.spacedBy(8.dp)) { shows.forEach { (k, t) -> Act(t, k == what) { what = k } } }
-        Loading("$what/$app/$beat", { Api.get("arr/list/$what", "app" to app, "page" to "1") }) { d ->
+        // Another tab or app starts empty, never with the last one's titles.
+        key(what, app) { Loading("$what/$app/$beat", { Api.get("arr/list/$what", "app" to app, "page" to "1") }) { d ->
             // Missing and history come in pages of 50; the next ones load as the end comes near, again until they come.
             val apps = d.list("apps"); val paged = what == "missing" || what == "history"
             var rows by remember(d) { mutableStateOf(d.list("items")) }; var ended by remember(d) { mutableStateOf(!paged || rows.size < 50) }; val state = rememberLazyListState()
@@ -189,7 +190,7 @@ fun ArrListsPage() {
                 }
                 if (paged) item { if (ended) Dim("${d.optInt("total")} in all") else LinearProgressIndicator(Modifier.fillMaxWidth()) }
             }
-        }
+        } }
     }
     ask?.let { Releases(it) { ask = null } }
     removing?.let { r -> var block by remember { mutableStateOf(false) }

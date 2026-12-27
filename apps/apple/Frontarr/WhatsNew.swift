@@ -9,10 +9,10 @@ import Foundation
 // web/lang, like every other sentence on screen.
 
 enum WhatsNew {
-    static let version = "0.2.36"
+    static let version = "0.2.37"
     static let items = [
-        "Select several titles at once: press Select in a library, in Search or in a list, tick the posters, then add them all to a list. Titles already in the list are skipped.",
-        "The owner can also edit the ticked titles together: year, content rating, studio, release date, and tags to add or take away.",
+        "Queue and calendar, and Checkup: another tab no longer shows the last one’s titles while it loads.",
+        "On the Mac, the tabs of Queue and calendar stay at the top when nothing is downloading.",
     ]
 
     enum After { case show, quiet, fresh }

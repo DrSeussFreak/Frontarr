@@ -35,7 +35,8 @@ fun CheckupPage() {
             kinds.forEach { (k, t) -> if (k == kind) Button({}, Modifier.focusRing()) { Text(t) } else OutlinedButton({ kind = k }, Modifier.focusRing()) { Text(t) } }
         }
         Dim(about[kind] ?: "", Modifier.padding(vertical = 8.dp))
-        Loading(kind + "/" + lib, { Api.get("checkup", "kind" to kind, "section" to lib) }) { d ->
+        // Another tab or app starts empty, never with the last one's titles.
+        key(kind) { Loading(kind + "/" + lib, { Api.get("checkup", "kind" to kind, "section" to lib) }) { d ->
             val libs = d.list("libraries").filter { kind != "missing" || it.s("type") == "show" }
             val rows = d.list("rows"); val total = d.optInt("total"); val w = what[kind]!!
             LazyColumn(contentPadding = PaddingValues(bottom = 24.dp)) {
@@ -47,7 +48,7 @@ fun CheckupPage() {
                     items(l) { r -> Row(r) { k -> nav.open(Title(k, r.s("title"))) } }
                 }
             }
-        }
+        } }
     }
 }
 

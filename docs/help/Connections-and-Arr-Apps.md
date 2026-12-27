@@ -89,6 +89,7 @@ The page has four tabs: **Queue**, **Calendar**, **Missing** and **History**. Yo
 - **Calendar**: from yesterday to 30 days ahead, monitored things only. A day in another year shows its year.
 - **Missing**: 50 to a page, with **Search** and **Choose a release**. Each row shows its date, with the year when it is not this year.
 - **Missing** and **History** can be long. More loads by itself as you scroll.
+- A tab is empty until its own titles have loaded.
 - **History**: for example "Sent to the download client", "Imported", "Download failed".
 
 Rows link to the title in Plex when Frontarr can find it.

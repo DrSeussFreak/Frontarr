@@ -53,8 +53,8 @@ struct CheckupView: View {
                         }
                     }
                 }
-            }
-        }.padding()
+            }.id(kind) // another check starts empty, never with the last one's titles
+        }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).padding()
     }
     func count(_ d: CheckupResult) -> String {
         guard d.total > 0, let w = Self.what[kind] else { return "Nothing found. All good here." }
