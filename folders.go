@@ -64,19 +64,32 @@ func (a *app) folders(c *call) (any, error) {
 		Folders []folder `json:"folders"`
 		Items   []card   `json:"items"`
 	}{[]folder{}, []card{}}
-	for _, d := range mc.Directory {
-		k := d.Key
+	add := func(k, title string) {
+		if k == "" {
+			return
+		}
 		if !strings.HasPrefix(k, "/") { // some Plex versions answer relative to the library
 			k = "/library/sections/" + raw + "/" + k
 		}
-		if _, _, ok := folderPath(raw, k); ok && d.Title != "" {
-			out.Folders = append(out.Folders, folder{d.Title, k})
+		if _, _, ok := folderPath(raw, k); ok && title != "" {
+			out.Folders = append(out.Folders, folder{title, k})
+		}
+	}
+	for _, d := range mc.Directory {
+		add(d.Key, d.Title)
+	}
+	// Plex may also list folders among the titles; those have no number.
+	for _, it := range mc.Metadata {
+		if it.RatingKey == "" {
+			add(it.Key, it.Title)
 		}
 	}
 	// What the local copy has shows as usual; anything else plainly.
 	var keys []string
 	for _, it := range mc.Metadata {
-		keys = append(keys, it.RatingKey)
+		if it.RatingKey != "" {
+			keys = append(keys, it.RatingKey)
+		}
 	}
 	known := map[string]card{}
 	if len(keys) > 0 {

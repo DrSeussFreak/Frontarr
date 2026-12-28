@@ -391,8 +391,8 @@ func (f *fakePlex) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			mc["Directory"] = []m{{"key": "/library/sections/" + sec + "/folder?parent=900", "title": "Favourites"}, {"key": "/somewhere/else", "title": "Not a folder"}}
 			mc["Metadata"] = f.find([]string{"5"})
 		case "900":
-			mc["Directory"] = []m{{"key": "folder?parent=901", "title": "Old ones"}}
-			mc["Metadata"] = append(f.find([]string{"3", "1"}), m{"ratingKey": "9999", "type": "movie", "title": "Loose file", "thumb": "/library/metadata/9999/thumb/1"})
+			// Folders among the titles, without a number.
+			mc["Metadata"] = append(append([]m{{"key": "/library/sections/" + sec + "/folder?parent=901", "title": "Old ones"}, {"key": "/somewhere/else", "title": "Not a folder"}}, f.find([]string{"3", "1"})...), m{"ratingKey": "9999", "type": "movie", "title": "Loose file", "thumb": "/library/metadata/9999/thumb/1"})
 		case "901":
 			mc["Metadata"] = f.find([]string{"2"})
 		default:
