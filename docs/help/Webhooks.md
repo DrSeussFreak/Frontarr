@@ -65,6 +65,7 @@ Pick a channel from the list, grouped by category. A channel not yet set up is a
 1. Under **Others tell Frontarr**, press **Turn on**.
 2. Copy the address (**Copy** on Android, **Copy address** on Mac).
 3. Paste it into Plex (Settings, Webhooks; this needs Plex Pass), and into Sonarr and Radarr (Settings, Connect, Webhook).
+   - With two copies of one app, give each its own **Instance Name** (in Sonarr or Radarr: Settings, General). Otherwise both call themselves "Radarr" here. An **Application URL** that is the same as the address under Connections works too.
 
 Anyone who has the address can make Frontarr look for changes, so keep it private. **Make a new address** stops the old one. **Turn off** stops it altogether. If the address says localhost and the other app runs on another computer, use this computer's network address instead.
 

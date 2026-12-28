@@ -359,6 +359,7 @@ func (a *app) hookIn(w http.ResponseWriter, r *http.Request) {
 		Event     string `json:"event"`     // Plex
 		EventType string `json:"eventType"` // the *arr apps
 		App       string `json:"instanceName"`
+		URL       string `json:"applicationUrl"`
 	}
 	var err error
 	if strings.HasPrefix(r.Header.Get("Content-Type"), "multipart/") {
@@ -375,7 +376,7 @@ func (a *app) hookIn(w http.ResponseWriter, r *http.Request) {
 	}
 	from, what := "Plex", in.Event
 	if in.EventType != "" {
-		from, what = in.App, in.EventType
+		from, what = a.hookFrom(in.App, in.URL), in.EventType
 		if from == "" {
 			from = "Another app"
 		}
@@ -392,6 +393,29 @@ func (a *app) hookIn(w http.ResponseWriter, r *http.Request) {
 		a.lookSoon("arr")
 	}
 	w.WriteHeader(204)
+}
+
+// hookFrom names the app a message came from. Every copy of Radarr calls
+// itself "Radarr" until told otherwise, so its own address, when it sends one,
+// says which copy it is.
+func (a *app) hookFrom(name, address string) string {
+	host := func(s string) string {
+		u, err := url.Parse(strings.TrimSpace(s))
+		if err != nil || u.Host == "" {
+			return ""
+		}
+		return strings.ToLower(u.Host + strings.TrimRight(u.Path, "/"))
+	}
+	at := host(address)
+	if at == "" {
+		return name
+	}
+	for n, c := range a.ownArrs() {
+		if host(c.URL) == at {
+			return arrLabel(n, c)
+		}
+	}
+	return name
 }
 
 func short(s string) string {

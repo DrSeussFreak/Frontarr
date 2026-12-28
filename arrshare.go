@@ -9,6 +9,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode"
 )
 
 // One set of *arr apps. Once BackTrackarr is paired it keeps them: Frontarr
@@ -42,7 +43,8 @@ func arrTitle(name string) string {
 	if name == "" {
 		return name
 	}
-	return string(name[0]-32) + name[1:]
+	r := []rune(name) // it may already have its capital, or not start with a letter
+	return string(unicode.ToUpper(r[0])) + string(r[1:])
 }
 
 // pickShared keeps every app BackTrackarr has, each copy under its own
