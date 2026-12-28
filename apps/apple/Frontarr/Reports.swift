@@ -108,7 +108,7 @@ struct ReportsView: View {
                     if d.unlinked == true { Text("BackTrackarr doesn’t know which plays are yours yet. Ask the owner to link you to your Plex name there.").foregroundStyle(.red) }
                     Text(d.everyone ? (d.user.isEmpty ? L("All plays, {} to {}.", nice(d.from), nice(d.to)) : L("{}’s plays, {} to {}.", model.person(d.user), nice(d.from), nice(d.to))) : L("Your plays, {} to {}.", nice(d.from), nice(d.to))).foregroundStyle(.secondary)
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 150))], alignment: .leading, spacing: 10) {
-                        stat(d.report.plays.formatted(), L("plays")); stat(d.report.hours.formatted(), L("hours")); stat(d.report.titles.formatted(), L("films, shows and artists"))
+                        stat(d.report.plays.formatted(), L(d.report.plays == 1 ? "play" : "plays")); stat(d.report.hours.formatted(), L(d.report.hours == 1 ? "hour" : "hours")); stat(d.report.titles.formatted(), L(d.report.titles == 1 ? "film, show or artist" : "films, shows and artists"))
                     }
                     ForEach(Array(board.panels.enumerated()), id: \.element) { i, id in panel(id, i, d) }
                     if board.panels.isEmpty { Text("Every panel is hidden. Bring them back under Dashboard options.").foregroundStyle(.secondary) }

@@ -238,9 +238,9 @@ private fun AutoDeleteRule(r: JSONObject, many: Boolean, people: List<String>, t
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             if (many) Text("In " + r.optString("instance").replace('_', ' '), fontWeight = FontWeight.Bold)
-            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) { Switch(on, { on = it }, Modifier.focusRing()); Spacer(Modifier.width(8.dp)); Text("Delete after watching") }
+            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) { Switch(on, { on = it }, Modifier.focusRing().named("Delete after watching")); Spacer(Modifier.width(8.dp)); Text("Delete after watching") }
             if (hasWhole) {
-                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) { Switch(whole, { whole = it }, Modifier.focusRing()); Spacer(Modifier.width(8.dp)); Text("Delete the whole show when finished") }
+                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) { Switch(whole, { whole = it }, Modifier.focusRing().named("Delete the whole show when finished")); Spacer(Modifier.width(8.dp)); Text("Delete the whole show when finished") }
                 Dim("Takes the show out of Sonarr, with every file, once everyone ticked has watched every episode and the show has ended. Until then no episode is deleted, unless “Delete after watching” is on too.")
             }
             if (people.isEmpty()) Dim("No one to choose yet.") else {

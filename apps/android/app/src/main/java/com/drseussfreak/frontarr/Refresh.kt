@@ -59,12 +59,12 @@ fun RefreshLibraries(close: () -> Unit) {
                 }
                 l.forEach { (id, title, doing) ->
                     Row(Modifier.fillMaxWidth().focusRing().clickable { picked = if (id in picked) picked - id else picked + id }, verticalAlignment = Alignment.CenterVertically) {
-                        Checkbox(id in picked, { on -> picked = if (on) picked + id else picked - id })
+                        Checkbox(id in picked, { on -> picked = if (on) picked + id else picked - id }, Modifier.named(title))
                         Text(if (doing.isEmpty()) title else "$title · $doing")
                     }
                 }
                 Row(Modifier.fillMaxWidth().focusRing().clickable { full = !full }, verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(full, { full = it })
+                    Checkbox(full, { full = it }, Modifier.named("Also download posters and details again"))
                     Column {
                         Text("Also download posters and details again")
                         Text("Slow: can take hours. Leave it off to only find new, moved or removed files.", style = MaterialTheme.typography.bodySmall)

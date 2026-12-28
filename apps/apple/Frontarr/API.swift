@@ -515,7 +515,7 @@ struct Done: Codable { var id: Int? }
             if code == 423, answer?.locked == true { Lock.shared.refused() }
             if code == 423, answer?.confirm == true { try await Lock.shared.again(); return try await send(method, path, q, body) }
             let said = answer?.error
-            throw Failure(said ?? "The server answered HTTP \(code).", signedOut: code == 401, code: code)
+            throw Failure(said ?? "Frontarr couldn’t do that just now (error \(code)). Try again in a moment.", signedOut: code == 401, code: code)
         }
         if method == "GET", path == "me" { lastMe = data } else if method == "GET", path == "smart" { lastMenu = data }
         do { return try JSONDecoder().decode(T.self, from: data) } catch { throw Failure("This app doesn’t understand the server’s answer. Update both to the same version.") }

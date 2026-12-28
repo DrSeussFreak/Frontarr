@@ -91,13 +91,13 @@ private fun RowChoices(title: String, close: () -> Unit, got: (JSONObject?) -> U
             Text("Poster size", fontWeight = FontWeight.Bold)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) { rowSizes.forEach { (k, t, _) -> FilterChip(o.s("size").ifEmpty { "m" } == k, { apply { it.put("size", if (k == "m") "" else k) } }, { Text(t) }, Modifier.focusRing()) } }
             Text("Show only", fontWeight = FontWeight.Bold)
-            Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(o.optBoolean("unwatched"), { on -> apply { it.put("unwatched", on) } }, Modifier.focusRing()); Text("Not watched yet") }
+            Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(o.optBoolean("unwatched"), { on -> apply { it.put("unwatched", on) } }, Modifier.focusRing().named("Not watched yet")); Text("Not watched yet") }
             Choice("Genre", listOf("" to "Any genre") + genres.map { it to it }, o.s("genre"), show = true) { v -> apply { it.put("genre", v) } }
             Choice("Decade", listOf("" to "Any decade") + (2020 downTo 1900 step 10).map { "$it" to "${it}s" }, o.s("decade"), show = true) { v -> apply { it.put("decade", v) } }
             Choice("Library", listOf("" to "Any library") + (Api.me?.list("sections") ?: listOf()).filter { it.s("type") != "photo" }.map { it.s("id") to it.s("title") }, o.s("library"), show = true) { v -> apply { it.put("library", v) } }
             Text("Sorted by", fontWeight = FontWeight.Bold)
             Choice("", rowSorts, o.s("sort"), show = true) { v -> apply { it.put("sort", v) } }
-            Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(o.optBoolean("desc"), { on -> apply { it.put("desc", on) } }, Modifier.focusRing()); Text("Reverse the order") }
+            Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(o.optBoolean("desc"), { on -> apply { it.put("desc", on) } }, Modifier.focusRing().named("Reverse the order")); Text("Reverse the order") }
             // Where it sits on Home: one place at a time, past the hidden rows. The sheet stays open for the next step.
             val home = Api.settings.optJSONObject("home") ?: JSONObject()
             fun to(by: Int) = HomeOrder.moved(homeTitles, home.strings("order"), title, by, home.strings("hidden"))

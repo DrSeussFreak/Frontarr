@@ -437,7 +437,7 @@ fun LockSettings(close: () -> Unit) {
 }
 
 @Composable
-private fun OnOff(text: String, on: Boolean, set: (Boolean) -> Unit) = Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) { Text(text, Modifier.weight(1f)); Switch(on, set, Modifier.focusRing()) }
+private fun OnOff(text: String, on: Boolean, set: (Boolean) -> Unit) = Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) { Text(text, Modifier.weight(1f)); Switch(on, set, Modifier.focusRing().named(text)) }
 
 /** Turn on or change the lock, turn it off, or set the fingerprint up: each takes the PIN or password there is now. */
 @Composable

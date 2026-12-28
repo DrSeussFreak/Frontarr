@@ -323,6 +323,6 @@ fun DiscordStatus(modifier: Modifier) {
     val st = s ?: return
     if (!st.optBoolean("paired")) return
     Head("Discord status", modifier)
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { Text("Show what I’m watching in Discord", Modifier.weight(1f)); Switch(st.optBoolean("on"), { on -> Api.run { s = Api.post("status", "on" to on) } }, Modifier.focusRing(), enabled = st.s("channel").isNotEmpty()) }
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { Text("Show what I’m watching in Discord", Modifier.weight(1f)); Switch(st.optBoolean("on"), { on -> Api.run { s = Api.post("status", "on" to on) } }, Modifier.focusRing().named("Show what I’m watching in Discord"), enabled = st.s("channel").isNotEmpty()) }
     Dim(if (st.s("channel").isNotEmpty()) "Shown in " + st.s("channelName").ifEmpty { "Discord" } + " while you watch, and taken away when you stop." else if (st.optBoolean("owner")) "Choose the Discord channel in Frontarr in a browser, under Customize." else "The owner hasn’t chosen a Discord channel yet.")
 }

@@ -206,8 +206,11 @@ func lockName(kind string) string {
 }
 
 func waitText(sec int64) string {
+	if sec <= 1 {
+		return "1 second"
+	}
 	if sec < 90 {
-		return fmt.Sprintf("%d seconds", max(sec, 1))
+		return fmt.Sprintf("%d seconds", sec)
 	}
 	return fmt.Sprintf("%d minutes", (sec+59)/60)
 }

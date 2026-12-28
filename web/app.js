@@ -494,7 +494,7 @@ async function btkBox(invited) {
 // What the server does by itself, and when each job last ran: no app has to
 // be open for any of it.
 function workBox() {
-  const body = h('div', {}, h('p', { className: 'dim' }, 'Loading…')), when = t => new Date(t * 1000).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+  const body = h('div', {}, h('p', { className: 'dim' }, 'Loading…'));
   api('work').then(d => body.replaceChildren(
     h('p', { className: d.insideApp ? 'bad' : 'dim' }, d.line + ' Running since ' + when(d.started) + '.'),
     ...d.jobs.map(j => h('div', { style: 'margin:8px 0' }, h('div', {}, j.title), h('div', { className: j.problem && !j.off ? 'bad' : 'dim' },
@@ -1243,7 +1243,7 @@ const pages = {
     const me1 = d.people ? String(d.who) : '';
     const picks = h('div', { className: 'bar' }, pickList('Year', d.years.map(v => [String(v), String(v)]), String(d.year), e => go(e.target.value, who)),
       d.people && d.people.length > 1 ? pickList('Person', d.people.map(p => [String(p.id), p.name]), me1, e => go(d.year, e.target.value)) : null);
-    const stat = (n, t) => h('div', { className: 'stat' }, h('b', {}, typeof n === 'number' ? n.toLocaleString() : n), h('span', { className: 'dim' }, t));
+    const stat = (n, one, rest) => h('div', { className: 'stat' }, h('b', {}, n.toLocaleString()), h('span', { className: 'dim' }, n === 1 ? one : rest || one + 's'));
     const bars = (vals, names) => { const top = Math.max(1, ...vals); return h('div', { className: 'yr-bars', role: 'list' }, vals.map((v, i) => h('div', { role: 'listitem', title: names[i] + ': ' + plural(v, 'play') }, h('i', { style: 'height:' + Math.round(v / top * 100) + '%' }), h('small', {}, names[i])))); };
     const list = (t, l, link) => l.length ? h('section', { className: 'set' }, h('h2', {}, t), h('ol', {}, l.map(x => h('li', {}, link && x.key ? h('a', { href: '#/title/' + x.key }, x.title) : x.title, h('span', { className: 'dim' }, ' · ' + plural(x.plays, 'play')))))) : null;
     const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'], wd = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -1251,7 +1251,7 @@ const pages = {
     const head = h('h1', {}, d.year + ' in review' + (d.people && who ? ': ' + d.name : ''));
     if (!d.plays) return [head, picks, h('p', {}, 'Nothing played in ' + d.year + ' yet.'), !d.complete ? h('p', { className: 'dim' }, 'The play history is still being copied from Plex.') : null].filter(Boolean);
     return [head, picks,
-      h('div', { className: 'stats' }, stat(d.plays, 'plays'), stat(d.hours, 'hours'), stat(d.movies, 'films'), stat(d.episodes, 'episodes'), d.tracks ? stat(d.tracks, 'songs') : null, stat(d.days, 'days with something on')),
+      h('div', { className: 'stats' }, stat(d.plays, 'play'), stat(d.hours, 'hour'), stat(d.movies, 'film'), stat(d.episodes, 'episode'), d.tracks ? stat(d.tracks, 'song') : null, stat(d.days, 'day with something on', 'days with something on')),
       busy ? h('p', {}, 'Busiest day: ' + busy + ', with ' + plural(d.busiestPlays, 'play') + '.') : null,
       d.untimed ? h('p', { className: 'dim' }, 'Hours leave out ' + plural(d.untimed, 'play') + ' of titles no longer in your libraries.') : null,
       h('section', { className: 'set' }, h('h2', {}, 'By month'), bars(d.months, months)),
@@ -1354,7 +1354,7 @@ const pages = {
     const tabs = d.manage && h('div', { className: 'bar' }, h('a', { className: 'btn' + (all ? '' : ' main-btn'), href: '#/requests' }, 'Mine'), h('a', { className: 'btn' + (all ? ' main-btn' : ''), href: '#/requests/all' }, 'Everyone\u2019s'));
     const status = { waiting: 'Waiting', approved: 'Approved', denied: 'Turned down' };
     const row = r => {
-      const note = h('input', { placeholder: 'A note to them (optional)', style: 'min-width:200px' });
+      const note = h('input', { placeholder: 'A note to them (optional)', 'aria-label': 'A note to them (optional)', style: 'min-width:200px' });
       const answer = what => tryIt(async () => { const x = await api('requests/' + r.id + '/' + what, { answer: note.value.trim() }); toast(x.message || 'Done.'); route(); });
       return h('div', { className: 'notice' }, h('div', {}, h('b', {}, r.title || r.perm_label || r.kind_label),
         h('div', { className: 'dim' }, [r.kind_label, r.perm_label && r.perm_label !== r.title && r.perm_label, all && !r.mine && r.who, when(r.created_at)].filter(Boolean).join(' \u00b7 ')),
@@ -1902,7 +1902,7 @@ async function editMany(cs) {
       for (const k of Object.keys(adds)) { if (split(adds[k].value).length) add[k] = split(adds[k].value); if (split(drops[k].value).length) remove[k] = split(drops[k].value); }
       if (!Object.keys(values).length && !Object.keys(add).length && !Object.keys(remove).length) return toast('Nothing was changed.');
       e.currentTarget.disabled = true;
-      try { const r = await api('meta/batch', { keys: own.map(c => c.key), values, add, remove }); toast('Saved to Plex for ' + r.changed + ' titles.'); d.close(); } finally { e.target.disabled = false; }
+      try { const r = await api('meta/batch', { keys: own.map(c => c.key), values, add, remove }); toast(r.changed === 1 ? 'Saved to Plex.' : 'Saved to Plex for ' + r.changed + ' titles.'); d.close(); } finally { e.target.disabled = false; }
     }) }, 'Save to all ' + own.length)));
   d.classList.add('wide');
 }
@@ -1977,7 +1977,7 @@ async function tracked() {
   const pick = (label, key, opts) => { const el = pickList(label, opts, '', e => { f[key] = e.target.value; load(); }); return el; };
   const personBox = pick('Person', 'person', [['', 'Everyone']]), deviceBox = pick('Device', 'device', [['', 'Every device']]);
   const personPick = personBox, devicePick = deviceBox; // pickList gives the <select> itself
-  const search = h('input', { type: 'search', placeholder: 'Search titles, people, devices', style: 'min-width:240px', oninput: e => { clearTimeout(timer); timer = setTimeout(() => { f.q = e.target.value.trim(); load(); }, 250); } });
+  const search = h('input', { type: 'search', placeholder: 'Search titles, people, devices', 'aria-label': 'Search titles, people, devices', style: 'min-width:240px', oninput: e => { clearTimeout(timer); timer = setTimeout(() => { f.q = e.target.value.trim(); load(); }, 250); } });
   const bar = h('div', { className: 'bar' }, search, personBox, deviceBox,
     pick('Status', 'status', [['', 'Any status'], ['done', 'Downloaded'], ['downloading', 'Downloading'], ['failed', 'Failed'], ['removing', 'Waiting for the device'], ['removed', 'Removed']]),
     h('label', { className: 'tick' }, h('input', { type: 'checkbox', onchange: e => { f.removed = e.target.checked ? '1' : ''; load(); } }), h('span', {}, 'Show removed too')));
@@ -2221,7 +2221,8 @@ async function loadCenter() {
   drawTop();
   clearTimeout(centerTimer); centerTimer = setTimeout(loadCenter, 120000);
 }
-const when = t => new Date(t * 1000).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+// A day and time, with the year when it is another one.
+const when = t => { const d = new Date(t * 1000); return d.toLocaleString([], { year: d.getFullYear() === new Date().getFullYear() ? undefined : 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }); };
 const kindState = { on: 'On', silent: 'Posted silently', paused: 'Paused', muted: 'Muted' };
 // askFor sends a request to BackTrackarr. kind '' lets the person pick.
 async function askFor(kind, title, hint, d) {
@@ -2303,7 +2304,7 @@ function btForm(b, here) {
     if (x.t === 'field') {
       if (x.type === 'select') fields.push(h('label', {}, x.label ? h('span', { className: 'dim' }, x.label + ' ') : null, h('select', { name: x.name, onchange: e => { if (!hasButton) go(e.target.form); } }, ...(x.options || []).map(o => h('option', { value: o.value, selected: !!o.selected }, o.label)))));
       else if (x.type === 'checkbox') fields.push(h('label', {}, h('input', { type: 'checkbox', name: x.name, value: x.value || 'on', checked: !!x.checked }), ' ' + (x.label || '')));
-      else fields.push(h('input', { type: x.type === 'hidden' ? 'hidden' : (x.type === 'search' ? 'search' : x.type === 'number' ? 'number' : x.type === 'date' ? 'date' : 'text'), name: x.name, value: x.value || '', placeholder: x.placeholder || x.label || '' }));
+      else fields.push(h('input', { type: x.type === 'hidden' ? 'hidden' : (x.type === 'search' ? 'search' : x.type === 'number' ? 'number' : x.type === 'date' ? 'date' : 'text'), name: x.name, value: x.value || '', placeholder: x.placeholder || x.label || '', 'aria-label': x.type === 'hidden' ? null : x.label || x.placeholder || null }));
     } else if (x.t === 'button') fields.push(h('button', { type: 'submit' }, x.text || 'Go'));
     else if (x.children && !['panel', 'details', 'table', 'list'].includes(x.t)) walk(x.children);
     else fields.push(...btBlocks([x], here)); // the pager's links and "Page 1 of …"

@@ -109,7 +109,7 @@ fun WhoIsWatching(close: () -> Unit) {
             WhoList { close() }
             if (Api.device.list("accounts").any { it.optBoolean("on") }) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Column(Modifier.weight(1f)) { Text("Keep me signed in as me"); Dim("Frontarr opens straight as $name on this device, without asking who’s watching, until you sign out. Off, the sign-in ends after 90 days.") }
-                Switch(Api.device.optBoolean("keep"), { on -> Api.run { Api.post("accounts/keep", "on" to on); Api.device = Api.get("accounts") } }, Modifier.focusRing())
+                Switch(Api.device.optBoolean("keep"), { on -> Api.run { Api.post("accounts/keep", "on" to on); Api.device = Api.get("accounts") } }, Modifier.focusRing().named("Keep me signed in as me"))
             }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton({ close(); Api.adding = true }, Modifier.focusRing()) { Text("Add account") }

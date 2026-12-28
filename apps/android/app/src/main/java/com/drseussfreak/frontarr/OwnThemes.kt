@@ -88,7 +88,7 @@ fun OwnThemeRows() {
             editing = t to true
         }, Modifier.focusRing(), enabled = OwnThemes.raw().size < 30) { Text("Make my own from “${now.name}”") }
     }
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { Text("Follow this device’s light or dark", Modifier.weight(1f)); Switch(st.optBoolean("followDevice"), { Api.keep("followDevice", it) }, Modifier.focusRing()) }
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { Text("Follow this device’s light or dark", Modifier.weight(1f)); Switch(st.optBoolean("followDevice"), { Api.keep("followDevice", it) }, Modifier.focusRing().named("Follow this device’s light or dark")) }
     if (st.optBoolean("followDevice")) Choice("While it’s light", (OwnThemes.all() + themes).filter { it.value.light }.map { it.key to it.value.name }, st.s("themeLight").ifEmpty { "paper" }, show = true) { Api.keep("themeLight", it) }
     editing?.let { (t, fresh) -> OwnThemeEditor(t, fresh, dark) { editing = null } }
 }

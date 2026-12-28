@@ -334,6 +334,9 @@ fun Content(page: Page) = when (page) {
 
 // ---- small pieces every page uses ----
 
+/** The name a screen reader says for a switch, box or slider whose words stand beside it. */
+fun Modifier.named(name: String): Modifier = semantics { contentDescription = Tr.of(name) }
+
 /** A clear outline around whatever a remote or keyboard is on. */
 fun Modifier.focusRing(): Modifier = composed {
     var on by remember { mutableStateOf(false) }
@@ -471,7 +474,7 @@ fun QueueSheet(close: () -> Unit) = ModalBottomSheet(close, sheetState = remembe
                 coil.compose.AsyncImage(Sound.art, null, Modifier.size(220.dp).clip(MaterialTheme.shapes.medium))
                 Name(Sound.title, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center); Dim(Sound.artist)
                 val d = maxOf(1L, Sound.duration)
-                Slider(minOf(Sound.time, d).toFloat(), { Sound.time = it.toLong(); m?.seekTo(it.toLong()) }, Modifier.widthIn(max = 560.dp), valueRange = 0f..d.toFloat())
+                Slider(minOf(Sound.time, d).toFloat(), { Sound.time = it.toLong(); m?.seekTo(it.toLong()) }, Modifier.widthIn(max = 560.dp).named("Position"), valueRange = 0f..d.toFloat())
                 Dim(clock(Sound.time) + " of " + clock(Sound.duration))
                 Row { listOf<Pair<String, () -> Unit>>("Previous" to { m?.seekToPrevious() }, "−15 s" to { m?.seekBack() }, (if (Sound.playing) "Pause" else "Play") to { m?.run { if (isPlaying) pause() else play() } }, "+30 s" to { m?.seekForward() }, "Next" to { m?.seekToNextMediaItem() }).forEach { (t, f) -> TextButton(f, Modifier.focusRing(), contentPadding = PaddingValues(8.dp)) { Text(t) } } }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { Choice("Speed", listOf("0.8", "1.0", "1.25", "1.5", "1.75", "2.0").map { it to "$it×" }, "${Sound.speed}", show = true) { m?.setPlaybackSpeed(it.toFloat()) }; Choice("Sleep", Sleep.choices, Sleep.choice, show = true) { Sleep.set(it) }; if (Sleep.left.isNotEmpty()) Text(Sleep.left, Modifier.align(Alignment.CenterVertically), style = MaterialTheme.typography.bodySmall) }

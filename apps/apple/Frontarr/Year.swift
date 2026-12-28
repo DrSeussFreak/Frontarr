@@ -34,12 +34,15 @@ struct YearView: View {
                         if !d.complete { Text("The play history is still being copied from Plex.").foregroundStyle(.secondary) }
                     } else {
                         LazyVGrid(columns: [GridItem(.adaptive(minimum: 130))], alignment: .leading, spacing: 10) {
-                            stat(d.plays, "plays"); stat(d.hours, "hours"); stat(d.movies, "films"); stat(d.episodes, "episodes")
-                            if d.tracks > 0 { stat(d.tracks, "songs") }
-                            stat(d.days, "days with something on")
+                            stat(d.plays, "play"); stat(d.hours, "hour"); stat(d.movies, "film"); stat(d.episodes, "episode")
+                            if d.tracks > 0 { stat(d.tracks, "song") }
+                            stat(d.days, "day with something on", "days with something on")
                         }
-                        if let day = BTCalendarView.inDate.date(from: d.busiest) { Text("Busiest day: \(day.formatted(.dateTime.weekday(.wide).month(.wide).day())), with \(d.busiestPlays.formatted()) plays.") }
-                        if d.untimed > 0 { Text("Hours leave out \(d.untimed.formatted()) plays of titles no longer in your libraries.").foregroundStyle(.secondary) }
+                        if let day = BTCalendarView.inDate.date(from: d.busiest) {
+                            let on = day.formatted(.dateTime.weekday(.wide).month(.wide).day())
+                            if d.busiestPlays == 1 { Text("Busiest day: \(on), with 1 play.") } else { Text("Busiest day: \(on), with \(d.busiestPlays.formatted()) plays.") }
+                        }
+                        if d.untimed == 1 { Text("Hours leave out 1 play of a title no longer in your libraries.").foregroundStyle(.secondary) } else if d.untimed > 1 { Text("Hours leave out \(d.untimed.formatted()) plays of titles no longer in your libraries.").foregroundStyle(.secondary) }
                         bars("By month", d.months, Self.months)
                         bars("By day of the week", d.weekdays, Self.days)
                         tops("Top films", d.topMovies, link: true)
@@ -50,8 +53,8 @@ struct YearView: View {
             }
         }
     }
-    func stat(_ n: Int, _ t: String) -> some View {
-        VStack(alignment: .leading) { Text(n.formatted()).font(.title.bold()); Text(t).foregroundStyle(.secondary) }
+    func stat(_ n: Int, _ one: String, _ rest: String? = nil) -> some View {
+        VStack(alignment: .leading) { Text(n.formatted()).font(.title.bold()); Text(n == 1 ? one : rest ?? one + "s").foregroundStyle(.secondary) }
             .frame(maxWidth: .infinity, alignment: .leading).padding(12).background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 12))
     }
     func bars(_ title: String, _ v: [Int], _ names: [String]) -> some View {

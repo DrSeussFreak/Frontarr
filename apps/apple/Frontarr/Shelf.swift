@@ -73,7 +73,7 @@ private struct ShelfPoster: View {
                     .overlay(alignment: .bottom) { if let p = book.progress, p > 0, book.done != true { ProgressView(value: min(1, p)).padding(4) } }
                     .overlay(alignment: .topTrailing) { if book.done == true { Image(systemName: "checkmark.circle.fill").padding(6).accessibilityLabel("Finished") } }
                 Text(book.title).lineLimit(1).font(.subheadline.weight(.semibold))
-                Text(under ?? book.episodeTitle ?? (book.kind == "podcast" ? "\(book.episodes ?? 0) episodes" : book.author ?? "")).lineLimit(1).font(.caption).foregroundStyle(.secondary)
+                Text(under ?? book.episodeTitle ?? (book.kind == "podcast" ? count(book.episodes ?? 0, "episode") : book.author ?? "")).lineLimit(1).font(.caption).foregroundStyle(.secondary)
             }.contentShape(.rect)
         }.buttonStyle(.plain).accessibilityElement(children: .combine)
     }

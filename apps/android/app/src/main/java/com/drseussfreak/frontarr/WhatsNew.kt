@@ -34,9 +34,10 @@ import androidx.compose.ui.unit.dp
  * web/lang, like every other sentence on screen.
  */
 object WhatsNew {
-    const val VERSION = "0.2.72"
+    const val VERSION = "0.2.73"
     val ITEMS = listOf(
-        "Queue and calendar, and Checkup: another tab no longer shows the last one’s titles while it loads.",
+        "Small fixes: one of something is said right (1 play, 1 episode), and errors are in plain words.",
+        "Screen readers now say what every switch and tick box is for.",
     )
 
     enum class After { SHOW, QUIET, FRESH }

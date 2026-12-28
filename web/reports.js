@@ -130,7 +130,7 @@
     return [h('h1', {}, 'Reports' + (st.boards.length > 1 ? ': ' + (b.name === 'Everything' ? tr(b.name) : b.name) : '')), picks,
       d.unlinked ? h('p', { className: 'bad' }, 'BackTrackarr doesn’t know which plays are yours yet. Ask the owner to link you to your Plex name there.') : null,
       h('p', { className: 'dim' }, (d.user && d.everyone ? person(d.user) + '’s plays' : d.everyone ? 'All plays' : 'Your plays') + ', ' + new Date(d.from + 'T12:00').toLocaleDateString([], { dateStyle: 'medium' }) + ' to ' + new Date(d.to + 'T12:00').toLocaleDateString([], { dateStyle: 'medium' }) + '.'),
-      h('div', { className: 'stats' }, [[r.plays, 'plays'], [r.hours, 'hours'], [r.titles, 'films, shows and artists']].map(([n, t]) => h('div', { className: 'stat' }, h('b', {}, n.toLocaleString(undefined, { maximumFractionDigits: 1 })), h('span', { className: 'dim' }, t)))),
+      h('div', { className: 'stats' }, [[r.plays, r.plays === 1 ? 'play' : 'plays'], [r.hours, r.hours === 1 ? 'hour' : 'hours'], [r.titles, r.titles === 1 ? 'film, show or artist' : 'films, shows and artists']].map(([n, t]) => h('div', { className: 'stat' }, h('b', {}, n.toLocaleString(undefined, { maximumFractionDigits: 1 })), h('span', { className: 'dim' }, t)))),
       manage,
       arranging && off.length ? h('p', { className: 'bar' }, 'Hidden: ', off.map(p => h('button', { onclick: () => { b.panels.push(p[0]); redraw(); } }, tr('Show') + ' ' + tr(p[1])))) : null,
       h('div', { className: 'rep-grid' }, panels)].flat(9).filter(x => x != null && x !== false);

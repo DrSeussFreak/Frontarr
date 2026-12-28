@@ -123,7 +123,7 @@ fun WhoHasPage() {
                     Choice("Device", listOf("" to "Every device") + devices.map { it.s("id") to it.s("name") + if (ev && it.s("person").isNotEmpty()) " (${it.s("person")})" else "" }, device, show = true) { device = it }
                     Choice("Status", statuses, status, show = true) { status = it }
                 }
-                Row(verticalAlignment = Alignment.CenterVertically) { Switch(withRemoved, { withRemoved = it }, Modifier.focusRing()); Spacer(Modifier.width(8.dp)); Text("Show removed too") }
+                Row(verticalAlignment = Alignment.CenterVertically) { Switch(withRemoved, { withRemoved = it }, Modifier.focusRing().named("Show removed too")); Spacer(Modifier.width(8.dp)); Text("Show removed too") }
             }
         }
         if (ev && people.isNotEmpty()) {

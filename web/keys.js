@@ -9,7 +9,7 @@ const KEYS = (() => {
     ['play', 'k', 'Play or pause', 1], ['back', 'j', 'Back 10 seconds', 1], ['forward', 'l', 'Forward 30 seconds', 1], ['mute', 'm', 'Sound off and on', 1],
     ['next', 'n', 'Next episode', 1], ['previous', 'p', 'Start again', 1], ['fullscreen', 'f', 'Full screen', 1]];
   // After G: where to go.
-  const places = [['h', '#/', 'Home'], ['l', '#/live', 'Live TV'], ['d', '#/dvr', 'Recordings'], ['w', '#/watchlist', 'Watchlist'], ['n', '#/notices', 'Notices'], ['s', '#/settings', 'Settings']];
+  const places = [['h', '#/', 'Home'], ['l', '#/live', 'Live TV'], ['d', '#/dvr', 'Recordings'], ['w', '#/lists/watchlist', 'Watchlist'], ['n', '#/notices', 'Notices'], ['s', '#/settings', 'Settings']];
   // One character, and not G (which starts "go to") or a space (which plays and pauses).
   const good = v => typeof v === 'string' && [...v.trim()].length === 1 && v.trim().toLowerCase() !== 'g';
   // table is the person's own keys over the standard ones.

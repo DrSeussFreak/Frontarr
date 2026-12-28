@@ -94,7 +94,7 @@ function shelfSide() {
   // ---- one book or podcast ----
   async function book(id) {
     const d = await api('abs/item/' + id), pod = d.kind === 'podcast';
-    const facts = [d.year, !pod && d.duration ? long(d.duration) : '', pod && d.parts ? d.parts.length + ' episodes' : '', d.publisher, ...(d.genres || []).slice(0, 3)].filter(Boolean);
+    const facts = [d.year, !pod && d.duration ? long(d.duration) : '', pod && d.parts ? plural(d.parts.length, 'episode') : '', d.publisher, ...(d.genres || []).slice(0, 3)].filter(Boolean);
     const started = d.at > 30 && !d.done;
     const mark = (state, said, episode) => tryIt(async () => { await api('abs/place', { item: id, episode: episode || '', state }); toast(said); route(); });
     const bar = pod ? null : h('div', { className: 'bar' },

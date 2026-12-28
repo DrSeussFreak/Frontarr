@@ -88,7 +88,7 @@ fun RecordChoices(guid: String?, sub: String?, name: String, close: () -> Unit) 
                             val id = s.s("id"); val v = values[id] ?: s.s("value"); val options = s.optJSONArray("options")
                             when {
                                 options != null -> Choose(s.s("label"), (0 until options.length()).map { options.getJSONArray(it).let { p -> p.getString(0) to (if (p.length() > 1) p.getString(1) else p.getString(0)) } }, v) { values[id] = it }
-                                s.s("type") == "bool" -> Row(verticalAlignment = Alignment.CenterVertically) { Switch(v == "true", { values[id] = it.toString() }, Modifier.focusRing()); Spacer(Modifier.width(8.dp)); Text(s.s("label")) }
+                                s.s("type") == "bool" -> Row(verticalAlignment = Alignment.CenterVertically) { Switch(v == "true", { values[id] = it.toString() }, Modifier.focusRing().named(s.s("label"))); Spacer(Modifier.width(8.dp)); Text(s.s("label")) }
                                 s.s("type") == "int" -> Row(verticalAlignment = Alignment.CenterVertically) { Text(s.s("label"), Modifier.weight(1f)); OutlinedButton({ values[id] = maxOf(0, (v.toIntOrNull() ?: 0) - 1).toString() }, Modifier.focusRing()) { Text("−") }; Text(" $v ", fontWeight = FontWeight.Bold); OutlinedButton({ values[id] = minOf(180, (v.toIntOrNull() ?: 0) + 1).toString() }, Modifier.focusRing()) { Text("+") } }
                                 else -> OutlinedTextField(v, { values[id] = it }, label = { Text(s.s("label")) })
                             }
@@ -144,9 +144,9 @@ fun YourChannels(chans: List<JSONObject>, close: () -> Unit) {
             items(chans) { c ->
                 val id = c.s("id"); val isFav = id in fav; val shown = id !in hidden
                 Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
-                    TextButton({ if (isFav) fav.remove(id) else fav.add(id); setChannel(id, "fav" to !isFav) }, Modifier.focusRing()) { Text(if (isFav) "★" else "☆", color = if (isFav) Color(0xfff5b301) else MaterialTheme.colorScheme.onSurfaceVariant) }
+                    TextButton({ if (isFav) fav.remove(id) else fav.add(id); setChannel(id, "fav" to !isFav) }, Modifier.focusRing().named((if (isFav) "Not a favourite: " else "Make a favourite: ") + c.s("number") + " " + c.s("name"))) { Text(if (isFav) "★" else "☆", color = if (isFav) Color(0xfff5b301) else MaterialTheme.colorScheme.onSurfaceVariant) }
                     ChannelLogo(c.s("logo"), Modifier.size(40.dp, 28.dp)); Text(c.s("number"), fontWeight = FontWeight.Bold); Text(c.s("name"), Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Switch(shown, { if (it) hidden.remove(id) else hidden.add(id); setChannel(id, "hidden" to !it) }, Modifier.focusRing())
+                    Switch(shown, { if (it) hidden.remove(id) else hidden.add(id); setChannel(id, "hidden" to !it) }, Modifier.focusRing().named("Show ${c.s("number")} ${c.s("name")}"))
                 }
             }
         }

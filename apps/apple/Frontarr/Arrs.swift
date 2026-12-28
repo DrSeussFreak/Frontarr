@@ -89,7 +89,7 @@ struct ArrTitleBox: View {
                     ForEach(x.list("seasons"), id: \.self) { s in
                         let label = s.n("season") == 0 ? "Specials" : "Season \(s.n("season"))"
                         HStack {
-                            VStack(alignment: .leading) { Text(label); Text(line([s.b("monitored") ? "Monitored" : "Not monitored", "\(s.n("have")) of \(s.n("total")) episodes"])).font(.caption).foregroundStyle(.secondary) }
+                            VStack(alignment: .leading) { Text(label); Text(line([s.b("monitored") ? "Monitored" : "Not monitored", "\(s.n("have")) of " + count(s.n("total"), "episode")])).font(.caption).foregroundStyle(.secondary) }
                             Spacer()
                             Button(s.b("monitored") ? "Stop monitoring" : "Monitor") { act("arr/do", base.merging(["do": .string("monitor"), "season": .number(s.d("season")), "on": .bool(!s.b("monitored"))]) { $1 }) }.accessibilityLabel((s.b("monitored") ? "Stop monitoring " : "Monitor ") + label)
                             Button("Search") { act("arr/do", base.merging(["do": .string("search"), "season": .number(s.d("season"))]) { $1 }, "\(x.s("title")) is searching.") }.accessibilityLabel("Search for " + label)
@@ -170,7 +170,7 @@ private struct ReleasesView: View {
                     HStack {
                         VStack(alignment: .leading, spacing: 3) {
                             Text(r.s("title"))
-                            Text(line([r.s("quality"), r.s("size"), r.s("indexer"), "\(r.n("age")) days old", r.s("protocol") == "torrent" ? "\(r.n("seeders")) seeders" : ""])).font(.caption).foregroundStyle(.secondary)
+                            Text(line([r.s("quality"), r.s("size"), r.s("indexer"), count(r.n("age"), "day") + " old", r.s("protocol") == "torrent" ? count(r.n("seeders"), "seeder") : ""])).font(.caption).foregroundStyle(.secondary)
                             if r.b("rejected") { Text(line(r.words("why"))).font(.caption).foregroundStyle(.red) }
                         }
                         Spacer()

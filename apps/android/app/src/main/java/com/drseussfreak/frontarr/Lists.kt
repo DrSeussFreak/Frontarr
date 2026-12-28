@@ -196,7 +196,7 @@ fun NewList(kind: String, close: () -> Unit) {
     var inBT by remember { mutableStateOf(false) }; val canBT = kind == "collection" && Api.me?.optBoolean("owner") == true && Api.me?.optBoolean("backtrackarr") == true
     Sheet(if (kind == "collection") "New collection" else "New playlist", close, "Save" to { busy = true; Api.scope; Api.run({ Api.changes++; close() }) { try { Api.post("lists/new", "name" to name, "kind" to kind, "keys" to JSONArray(picked.map { it.key }), "plex" to (plex && !inBT), "where" to if (inBT) "backtrackarr" else "") } finally { busy = false } } }, name.isNotBlank() && !busy) {
         OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), label = { Text("Name") }, singleLine = true); if (!inBT) PlexChoice(plex) { plex = it }
-        if (canBT) Row(verticalAlignment = Alignment.CenterVertically) { Switch(inBT, { inBT = it }, Modifier.focusRing()); Spacer(Modifier.width(8.dp)); Text("Keep it in BackTrackarr (movies and shows)") }
+        if (canBT) Row(verticalAlignment = Alignment.CenterVertically) { Switch(inBT, { inBT = it }, Modifier.focusRing().named("Keep it in BackTrackarr (movies and shows)")); Spacer(Modifier.width(8.dp)); Text("Keep it in BackTrackarr (movies and shows)") }
         Dim(if (kind == "collection") "A collection on Plex holds one kind of title from one library." else "A show or album adds all its episodes or tracks.")
         picked.toList().forEachIndexed { i, c -> Row(verticalAlignment = Alignment.CenterVertically) { Text(c.title, Modifier.weight(1f)); TextButton({ picked.removeAt(i) }, Modifier.focusRing()) { Text("Remove") } } }
         Finder { picked += it }
@@ -347,7 +347,7 @@ fun SmartEditor(start: JSONObject, kind0: String, list: JSONObject? = null, clos
             }
             Dim("A list is saved on Plex only if Plex finds exactly the same titles with your rules.")
             RulesEditor(s, setOf(), 0) { s = it }
-            Row(verticalAlignment = Alignment.CenterVertically) { Switch(s.optBoolean("unwatched"), { s = s.copy().put("unwatched", it) }, Modifier.focusRing()); Spacer(Modifier.width(8.dp)); Text("Only unwatched: a title leaves when watched and comes back to the same place") }
+            Row(verticalAlignment = Alignment.CenterVertically) { Switch(s.optBoolean("unwatched"), { s = s.copy().put("unwatched", it) }, Modifier.focusRing().named("Only unwatched: a title leaves when watched and comes back to the same place")); Spacer(Modifier.width(8.dp)); Text("Only unwatched: a title leaves when watched and comes back to the same place") }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { SortChoices(s) { s = it } }
             if (s.s("sort") == "own") Choice("New titles go", listOf("" to "New titles go at the end", "start" to "New titles go at the start", "series" to "New titles go next to their series"), s.s("newAt"), show = true) { s = s.copy().put("newAt", it) }
             OutlinedTextField(if (s.optInt("limit") > 0) s.s("limit") else "", { s = s.copy().put("limit", it.toIntOrNull() ?: 0) }, label = { Text("Most titles (empty for all)") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))

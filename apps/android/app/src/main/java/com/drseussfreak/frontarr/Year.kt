@@ -42,16 +42,16 @@ fun YearPage() {
             item {
                 @OptIn(ExperimentalLayoutApi::class)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf("plays" to "plays", "hours" to "hours", "movies" to "films", "episodes" to "episodes", "tracks" to "songs", "days" to "days with something on").filter { it.first != "tracks" || d.optInt("tracks") > 0 }.forEach { (k, t) ->
-                        Surface(shape = MaterialTheme.shapes.medium, tonalElevation = 2.dp) { Column(Modifier.padding(12.dp)) { Text("%,d".format(d.optInt(k)), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold); Dim(t) } }
+                    listOf(Triple("plays", "play", "plays"), Triple("hours", "hour", "hours"), Triple("movies", "film", "films"), Triple("episodes", "episode", "episodes"), Triple("tracks", "song", "songs"), Triple("days", "day with something on", "days with something on")).filter { it.first != "tracks" || d.optInt("tracks") > 0 }.forEach { (k, one, more) ->
+                        Surface(shape = MaterialTheme.shapes.medium, tonalElevation = 2.dp) { Column(Modifier.padding(12.dp)) { Text("%,d".format(d.optInt(k)), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold); Dim(if (d.optInt(k) == 1) one else more) } }
                     }
                 }
             }
             if (d.s("busiest").isNotEmpty()) item {
                 val day = runCatching { java.time.LocalDate.parse(d.s("busiest")).format(java.time.format.DateTimeFormatter.ofPattern("EEEE d MMMM")) }.getOrDefault(d.s("busiest"))
-                Text("Busiest day: $day, with ${d.optInt("busiestPlays")} plays.")
+                Text(d.optInt("busiestPlays").let { if (it == 1) "Busiest day: $day, with 1 play." else "Busiest day: $day, with $it plays." })
             }
-            if (d.optInt("untimed") > 0) item { Dim("Hours leave out ${d.optInt("untimed")} plays of titles no longer in your libraries.") }
+            if (d.optInt("untimed") > 0) item { Dim(d.optInt("untimed").let { if (it == 1) "Hours leave out 1 play of a title no longer in your libraries." else "Hours leave out $it plays of titles no longer in your libraries." }) }
             item { Head("By month"); Bars(ints("months"), monthNames) }
             item { Head("By day of the week"); Bars(ints("weekdays"), dayNames) }
             for ((k, t) in listOf("topMovies" to "Top films", "topShows" to "Top shows", "topArtists" to "Top artists")) {
@@ -70,7 +70,7 @@ private fun Bars(v: List<Int>, names: List<String>) {
     val top = maxOf(1, v.maxOrNull() ?: 1)
     Row(Modifier.fillMaxWidth().height(130.dp).padding(top = 6.dp), Arrangement.spacedBy(4.dp), Alignment.Bottom) {
         v.forEachIndexed { i, n ->
-            Column(Modifier.weight(1f).fillMaxHeight().semantics { contentDescription = "${names[i]}: $n plays" }, verticalArrangement = Arrangement.Bottom, horizontalAlignment = Alignment.CenterHorizontally) {
+            Column(Modifier.weight(1f).fillMaxHeight().semantics { contentDescription = "${names[i]}: " + count(n, "play") }, verticalArrangement = Arrangement.Bottom, horizontalAlignment = Alignment.CenterHorizontally) {
                 Box(Modifier.fillMaxWidth().fillMaxHeight(maxOf(0.02f, n.toFloat() / top) * 0.85f).background(MaterialTheme.colorScheme.primary, RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp)))
                 Dim(names[i])
             }

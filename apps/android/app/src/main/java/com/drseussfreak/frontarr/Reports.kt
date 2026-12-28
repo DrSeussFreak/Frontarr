@@ -117,7 +117,7 @@ fun ReportsPage() {
             item { Dim((if (!everyone) "Your plays" else if (user.isEmpty()) "All plays" else Api.person(user) + "’s plays") + ", ${nice(from)} to ${nice(to)}.") }
             item {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf("%,d".format(r.optInt("plays")) to "plays", num(r.optDouble("hours", 0.0)) to "hours", "%,d".format(r.optInt("titles")) to "films, shows and artists").forEach { (n, t) ->
+                    listOf("%,d".format(r.optInt("plays")) to (if (r.optInt("plays") == 1) "play" else "plays"), num(r.optDouble("hours", 0.0)) to (if (r.optDouble("hours", 0.0) == 1.0) "hour" else "hours"), "%,d".format(r.optInt("titles")) to (if (r.optInt("titles") == 1) "film, show or artist" else "films, shows and artists")).forEach { (n, t) ->
                         Surface(shape = MaterialTheme.shapes.medium, tonalElevation = 2.dp) { Column(Modifier.padding(12.dp)) { Text(n, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold); Dim(t) } }
                     }
                 }

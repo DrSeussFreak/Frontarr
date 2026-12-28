@@ -331,7 +331,11 @@ func (a *app) tellAdded(u *user) {
 	rows.Close()
 	for i, f := range all {
 		if i == 10 {
-			a.tell(event{Event: "added", Count: len(all) - 10, Text: fmt.Sprintf("Added %d more titles", len(all)-10)}, nil, "")
+			more := event{Event: "added", Count: len(all) - 10, Text: "Added 1 more title"}
+			if more.Count > 1 {
+				more.Text = fmt.Sprintf("Added %d more titles", more.Count)
+			}
+			a.tell(more, nil, "")
 			break
 		}
 		e := event{Event: "added", Count: f.n, Text: "Added " + named1(a.cardOf(u, f.key))}

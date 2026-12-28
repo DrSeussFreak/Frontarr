@@ -215,6 +215,14 @@ func (a *app) arrPrefsSave(c *call) (any, error) {
 
 type jmap = map[string]any
 
+// haveOf says "3 of 8 episodes", and "1 of 1 episode".
+func haveOf(have, total int, one string) string {
+	if total != 1 {
+		one += "s"
+	}
+	return fmt.Sprintf("%d of %d %s", have, total, one)
+}
+
 func jnum(m jmap, k string) int {
 	switch v := m[k].(type) {
 	case float64:
@@ -544,7 +552,7 @@ func (a *app) arrFillTitle(ctx context.Context, n string, p plexRef, x *arrIn) e
 			fact(map[string]string{"announced": "Announced", "inCinemas": "In cinemas", "released": "Released"}[jstr(m, "status")])
 		}
 	case "sonarr":
-		fact(fmt.Sprintf("%d of %d episodes", jnum(stats, "episodeFileCount"), jnum(stats, "episodeCount")))
+		fact(haveOf(jnum(stats, "episodeFileCount"), jnum(stats, "episodeCount"), "episode"))
 		fact(gb(asFloat(stats["sizeOnDisk"])))
 		fact(map[string]string{"continuing": "Still running", "ended": "Ended", "upcoming": "Not started yet"}[jstr(m, "status")])
 		for _, s := range jlist(m, "seasons") {
@@ -556,7 +564,7 @@ func (a *app) arrFillTitle(ctx context.Context, n string, p plexRef, x *arrIn) e
 		case "season":
 			for _, s := range x.Seasons {
 				if s.Season == p.Season {
-					x.Part = &arrPart{What: "season", Season: s.Season, Monitored: s.Monitored, Have: s.Total > 0 && s.Have >= s.Total, Note: fmt.Sprintf("%d of %d episodes", s.Have, s.Total)}
+					x.Part = &arrPart{What: "season", Season: s.Season, Monitored: s.Monitored, Have: s.Total > 0 && s.Have >= s.Total, Note: haveOf(s.Have, s.Total, "episode")}
 				}
 			}
 		case "episode":
@@ -574,7 +582,7 @@ func (a *app) arrFillTitle(ctx context.Context, n string, p plexRef, x *arrIn) e
 			}
 		}
 	case "lidarr":
-		fact(fmt.Sprintf("%d of %d tracks", jnum(stats, "trackFileCount"), jnum(stats, "trackCount")))
+		fact(haveOf(jnum(stats, "trackFileCount"), jnum(stats, "trackCount"), "track"))
 		fact(gb(asFloat(stats["sizeOnDisk"])))
 		if p.Typ == "album" {
 			var albums []jmap
@@ -585,12 +593,12 @@ func (a *app) arrFillTitle(ctx context.Context, n string, p plexRef, x *arrIn) e
 				if sameName(jstr(al, "title"), p.Title) {
 					st := jsub(al, "statistics")
 					x.Part = &arrPart{What: "album", ID: jnum(al, "id"), Monitored: jbool(al, "monitored"), Have: jnum(st, "trackFileCount") > 0 && jnum(st, "trackFileCount") >= jnum(st, "trackCount"),
-						Note: fmt.Sprintf("%d of %d tracks", jnum(st, "trackFileCount"), jnum(st, "trackCount"))}
+						Note: haveOf(jnum(st, "trackFileCount"), jnum(st, "trackCount"), "track")}
 				}
 			}
 		}
 	case "readarr":
-		fact(fmt.Sprintf("%d of %d books", jnum(stats, "bookFileCount"), jnum(stats, "bookCount")))
+		fact(haveOf(jnum(stats, "bookFileCount"), jnum(stats, "bookCount"), "book"))
 	}
 	return nil
 }

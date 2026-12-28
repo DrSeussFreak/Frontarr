@@ -229,7 +229,7 @@ object Downloads {
             ask(c.key, session, quality, home)
         } catch (e: Failure) {
             // A server from before downloads: it can still hand over the original file.
-            if (e.offline || e.signedOut || !(e.message ?: "").contains("HTTP 40")) throw e
+            if (e.offline || e.signedOut || !(e.message ?: "").contains("(error 40")) throw e
             Api.post("play/${c.key}", "session" to session, "quality" to "", "offset" to 0, "version" to 0, "containers" to containers, "video" to Abilities.video, "audio" to Abilities.audio, "subtitles" to true)
         }
         val path = i.s("url")

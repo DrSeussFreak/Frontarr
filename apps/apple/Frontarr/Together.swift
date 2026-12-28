@@ -55,7 +55,7 @@ struct RemoteDevices: Decodable { var devices: [RemoteDevice]; var now: Double }
         r.setValue("1", forHTTPHeaderField: "X-Frontarr-Quiet")
         let (d, resp) = try await session.data(for: r)
         let code = (resp as? HTTPURLResponse)?.statusCode ?? 0
-        guard code == 200 else { throw Refused(code: code, errorDescription: (try? JSONDecoder().decode(Said.self, from: d))?.error ?? "The server answered HTTP \(code).") }
+        guard code == 200 else { throw Refused(code: code, errorDescription: (try? JSONDecoder().decode(Said.self, from: d))?.error ?? "Frontarr couldn’t do that just now (error \(code)). Try again in a moment.") }
         return try JSONDecoder().decode(T.self, from: d)
     }
 

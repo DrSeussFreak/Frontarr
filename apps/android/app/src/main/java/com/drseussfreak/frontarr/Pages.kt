@@ -399,7 +399,7 @@ fun SettingsPage() {
             Choice("Language", listOf("auto" to "Same as this device") + Tr.langs, Tr.choice, show = true) { Tr.choose(it) }
             Dim("The words in Frontarr’s own screens. Names of films and shows stay as they are.")
             SettingsGroup("Playback")
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { Text("Play the next one by itself", Modifier.weight(1f)); Switch(st.optBoolean("autoplay", true), { Api.keep("autoplay", it) }, Modifier.focusRing()) }
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { Text("Play the next one by itself", Modifier.weight(1f)); Switch(st.optBoolean("autoplay", true), { Api.keep("autoplay", it) }, Modifier.focusRing().named("Play the next one by itself")) }
             Choice("Video quality", qualities, st.s("quality"), show = true) { Api.keep("quality", it) }
             Choice("Music quality", musicQualities, st.s("musicQuality"), show = true) { Api.keep("musicQuality", it) }
             Choice("Music loudness", musicLoudness, st.s("evenMusic").ifEmpty { "off" }, show = true) { Api.keep("evenMusic", it) }
@@ -424,7 +424,7 @@ fun SettingsPage() {
             SettingsGroup("Notifications")
             if (Center.notices) {
                 var phone by remember { mutableStateOf(Center.phoneOn()) }
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { Text("Show BackTrackarr’s notices on this phone", Modifier.weight(1f)); Switch(phone, { phone = it; Api.prefs.edit().putBoolean("btNotices", it).putLong("btNoticeLast", -1).apply() }, Modifier.focusRing()) }
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { Text("Show BackTrackarr’s notices on this phone", Modifier.weight(1f)); Switch(phone, { phone = it; Api.prefs.edit().putBoolean("btNotices", it).putLong("btNoticeLast", -1).apply() }, Modifier.focusRing().named("Show BackTrackarr’s notices on this phone")) }
                 Dim("Off by default. Only new notices show, about every 15 minutes.")
                 Row(pad, Arrangement.spacedBy(8.dp)) { OutlinedButton({ Keys.go = "notices" }, Modifier.focusRing()) { Text("Open Notices") } }
             } else Dim("Notices come from BackTrackarr. There are none to set up while it isn’t connected.")

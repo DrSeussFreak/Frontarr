@@ -184,7 +184,7 @@ object Api {
                 if (!j.optBoolean("confirm")) scope.launch { Lock.refused() }
                 throw Failure(j.s("error").ifEmpty { "Frontarr is locked." }, code = 423, locked = !j.optBoolean("confirm"), confirm = j.optBoolean("confirm"))
             }
-            if (r.code != 200) throw Failure(runCatching { JSONObject(text).getString("error") }.getOrDefault("The server answered HTTP ${r.code}."), r.code == 401, code = r.code)
+            if (r.code != 200) throw Failure(runCatching { JSONObject(text).getString("error") }.getOrDefault("Frontarr couldn’t do that just now (error ${r.code}). Try again in a moment."), r.code == 401, code = r.code)
             r.headers("Set-Cookie").firstOrNull { it.startsWith("frontarr=") }?.let { keepCookie(it.substringAfter("=").substringBefore(";")) }
             return runCatching { JSONTokener(text).nextValue() }.getOrNull()?.takeIf { path != "me" || it is JSONObject } ?: throw if (path == "me") notFrontarr else Failure("This app doesn’t understand the server’s answer. Update both to the same version.")
         }

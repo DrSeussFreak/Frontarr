@@ -93,7 +93,7 @@ fun ArrTitleBox(key: String) {
                 }
                 if (i.s("type") == "show") x.list("seasons").forEach { s ->
                     val n = s.optInt("season"); val label = if (n == 0) "Specials" else "Season $n"; val sm = s.optBoolean("monitored")
-                    HorizontalDivider(); Text(label, fontWeight = FontWeight.Medium); Dim(line(if (sm) "Monitored" else "Not monitored", "${s.optInt("have")} of ${s.optInt("total")} episodes"))
+                    HorizontalDivider(); Text(label, fontWeight = FontWeight.Medium); Dim(line(if (sm) "Monitored" else "Not monitored", "${s.optInt("have")} of " + count(s.optInt("total"), "episode")))
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Act(if (sm) "Stop monitoring" else "Monitor", on = !busy) { act("arr/do", "", *base, "do" to "monitor", "season" to n, "on" to !sm) }
                         Act("Search", on = !busy) { act("arr/do", "$app is searching.", *base, "do" to "search", "season" to n) }
@@ -141,7 +141,7 @@ private fun Releases(a: Ask, close: () -> Unit) = Sheet("Releases for ${a.title}
     Loading(a.title, { Api.get("arr/releases", "app" to a.app, *a.q) }) { d ->
         val l = d.list("releases")
         if (l.isEmpty()) Empty("The indexers have nothing for this right now.") else LazyColumn { items(l) { r -> val no = r.optBoolean("rejected")
-            Line(r.s("title"), line(r.s("quality"), r.s("size"), r.s("indexer"), "${r.optInt("age")} days old", if (r.s("protocol") == "torrent") "${r.optInt("seeders")} seeders" else ""), if (no) r.strings("why").joinToString(" · ") else "", if (no) "Get it anyway" else "Get this one", "Sent") { Api.post("arr/grab", "app" to a.app, "guid" to r.s("guid"), "indexerId" to r.optInt("indexerId")) } } }
+            Line(r.s("title"), line(r.s("quality"), r.s("size"), r.s("indexer"), count(r.optInt("age"), "day") + " old", if (r.s("protocol") == "torrent") count(r.optInt("seeders"), "seeder") else ""), if (no) r.strings("why").joinToString(" · ") else "", if (no) "Get it anyway" else "Get this one", "Sent") { Api.post("arr/grab", "app" to a.app, "guid" to r.s("guid"), "indexerId" to r.optInt("indexerId")) } } }
     }
 }
 
