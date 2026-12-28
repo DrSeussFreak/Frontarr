@@ -6,9 +6,16 @@
 // anyone else's is kept in Frontarr.
 let shelf = { libraries: [] };
 async function loadShelf() {
+  const had = shelf.libraries.length;
   try { shelf = await api('abs'); } catch { shelf = { libraries: [] }; }
   if (!shelf.libraries) shelf.libraries = [];
-  if (shelf.libraries.length) drawTop();
+  if (had || shelf.libraries.length) drawTop();
+}
+// Another person signed in: the last one's libraries go at once, before theirs are asked for.
+let shelfOf = null;
+function shelfFor(who) {
+  if (who !== shelfOf) shelf = { libraries: [] };
+  shelfOf = who;
 }
 // What each Audiobookshelf library is called in the menu and on its page, given the Plex libraries' names.
 // Its own name while that is free. When a Plex library has the name already: just "Audiobookshelf" if it is

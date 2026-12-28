@@ -57,6 +57,7 @@ Run from the project folder, with the JavaScript tool that comes with macOS:
 /System/Library/Frameworks/JavaScriptCore.framework/Versions/Current/Helpers/jsc tests/keys_test.js
 /System/Library/Frameworks/JavaScriptCore.framework/Versions/Current/Helpers/jsc tests/menu_test.js
 /System/Library/Frameworks/JavaScriptCore.framework/Versions/Current/Helpers/jsc tests/player_test.js
+/System/Library/Frameworks/JavaScriptCore.framework/Versions/Current/Helpers/jsc tests/shelf_test.js
 ```
 
 The first checks keyboard and game controller keys. The second checks subtitle and lyrics reading and volume evening.

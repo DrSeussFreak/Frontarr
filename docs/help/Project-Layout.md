@@ -156,7 +156,7 @@ Unit tests are in `app/src/test/`.
 | `apps/mac/` | `build.sh`, `check-kept.sh`, `check-downloads.sh`, `check-autodelete.sh`, `check-names.sh`, `check-menu.sh`, `check-home.sh`, `check-daytext.sh`, `check-choosing.sh`, `check-whatsnew.sh`, `lang.py`. |
 | `deploy/portainer/stack.yml` | Portainer stack. |
 | `deploy/swag/frontarr.subdomain.conf.sample` | SWAG proxy setting. |
-| `tests/keys_test.js`, `tests/player_test.js`, `tests/menu_test.js` | Web tests. |
+| `tests/keys_test.js`, `tests/player_test.js`, `tests/menu_test.js`, `tests/shelf_test.js` | Web tests. |
 | `Dockerfile`, `docker-compose.yml`, `docker-compose.build.yml` | The server image and how to run it. |
 
 ## See also

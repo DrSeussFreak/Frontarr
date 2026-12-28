@@ -122,7 +122,7 @@ async function start() {
   if (await pickFirst()) return;
   if (me.locked) return lockScreen();
   bedFrom(me.bedtime && me.bedtime.in);
-  look(); sideCarry(); drawTop(); route(); liveOpen();
+  shelfFor(me.id); look(); sideCarry(); drawTop(); route(); liveOpen();
   if (me.backtrackarr) loadCenter();
   if (me.backtrackarr) loadShelf(); // abs.js
   trackSoon();
