@@ -19,7 +19,7 @@ You can drive Frontarr from a keyboard on the web, the Mac and Android. TV remot
 | Live TV | **G L** | **G L** or **⌘2** | **G L** |
 | Recordings (DVR) | **G D** | **G D** or **⌘3** | **G D** |
 | Watchlist | **G W** | **G W** or **⌘4** | **G W** |
-| Notices | **G N** | **G N** or **⌘5** | **G N** |
+| Notices | **G N** | Not on the Mac, which has no Notices page | **G N** |
 | Settings | **G S** | **G S**, or **⌘,** | **G S** |
 | Move and choose | Arrows, Enter | | Arrows, Enter |
 | Back | The browser's Back | | **Esc** or **Alt ←** |
