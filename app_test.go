@@ -24,12 +24,15 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 )
 
 // fakePlex is a small stand-in Plex server. Nothing here talks to a real one.
 type fakePlex struct {
+	slowDays  time.Duration // how long each "anything on that day?" takes
+	dayAsks   atomic.Int32  // how often that was asked
 	scanning  bool
 	mu        sync.Mutex
 	items     []map[string]any
@@ -408,6 +411,10 @@ func (f *fakePlex) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case p == "/tv.epg:2/lineups/dvr/channels":
 		io.WriteString(w, `{"MediaContainer":{"Channel":[{"id":"c-11","title":"Eleven","vcn":"11.1"},{"id":"c-2","title":"Two","vcn":"2.1","thumb":"https://provider-static.plex.tv/epg/two.png"}]}}`)
 	case p == "/tv.epg:2/grid":
+		if r.URL.Query().Get("X-Plex-Container-Size") == "1" {
+			f.dayAsks.Add(1)
+			time.Sleep(f.slowDays) // "how many days ahead?" is the slow question
+		}
 		n := time.Now().Unix()
 		at := func(ch, title string, from, to int64) m {
 			return m{"type": "episode", "guid": "plex://episode/" + strings.ReplaceAll(title, " ", ""), "title": title, "grandparentTitle": "Show of " + title, "Media": []m{{"beginsAt": n + from*60, "endsAt": n + to*60, "channelIdentifier": ch, "channelTitle": ch}}}

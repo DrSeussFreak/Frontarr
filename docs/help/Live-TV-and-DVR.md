@@ -72,6 +72,7 @@ The owner always may. The owner can tick other people under **Who else can recor
 ## Details
 
 - The guide reaches as far ahead as Plex has listings, at most about three weeks.
+- How far ahead Plex has listings is slow to find out, so the guide never waits for it. The server remembers the last answer, also over a restart, and checks again once an hour behind the scenes. The very first guide after a new setup may show only today; the other days are there the next time it opens.
 - The open guide refreshes every 5 minutes when no window is open.
 - Recordings are Plex's own. Frontarr asks Plex to set them up, and Plex records.
 - Bedtime applies to live TV. See [Playing and resume](Playing-and-Resume.md).
@@ -85,7 +86,7 @@ The owner always may. The owner can tick other people under **Who else can recor
 
 ## Where it is in the code
 
-`web.go`, `dvr.go`, `dvr_test.go`, `web/dvr.js`, `DVR.swift`, `Browse.swift` (the Mac guide), `Guide.kt`, `Dvr.kt`.
+`web.go`, `media.go`, `dvr.go`, `dvr_test.go`, `guidedays_test.go`, `web/dvr.js`, `DVR.swift`, `Browse.swift` (the Mac guide), `Guide.kt`, `Dvr.kt`.
 
 ## See also
 

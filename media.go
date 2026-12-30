@@ -351,21 +351,75 @@ func grid(ctx context.Context, p *plexClient, d dvr, from, until int64, each fun
 	}
 }
 
-// guideDays says how many days ahead the guide has anything, found with a
-// few small questions to Plex and kept for an hour.
+// guideDays says how many days ahead the guide has anything. Finding out
+// takes Plex several questions, and each can take seconds on a full guide, so
+// nobody waits for them: the last answer is given at once (it is kept over a
+// restart too), and one older than an hour is found again behind the scenes.
+// Only when there has never been an answer is it waited for, and then briefly:
+// the guide opens with today alone and has its days the next time.
 var guideDaysKept = struct {
 	sync.Mutex
-	m map[string][2]int64 // DVR's guide: days, when found
-}{m: map[string][2]int64{}}
+	m    map[string][2]int64 // DVR's guide: days, when found (0: from before the restart)
+	busy map[string]chan struct{}
+}{m: map[string][2]int64{}, busy: map[string]chan struct{}{}}
 
-func guideDays(ctx context.Context, p *plexClient, d dvr, now int64) int {
-	k := p.base + d.EPG
+var guideDaysWait = 2 * time.Second
+
+func (a *app) guideDays(p *plexClient, d dvr, now int64) int {
+	k, saved := p.base+d.EPG, "guide_days:"+d.EPG
 	guideDaysKept.Lock()
 	x, ok := guideDaysKept.m[k]
+	if !ok {
+		if n, _ := strconv.Atoi(a.st.kv(saved)); n > 0 {
+			x, ok = [2]int64{int64(n), 0}, true
+			guideDaysKept.m[k] = x
+		}
+	}
+	var done chan struct{}
+	if !ok || now-x[1] >= 3600 {
+		if done = guideDaysKept.busy[k]; done == nil {
+			done = make(chan struct{})
+			guideDaysKept.busy[k] = done
+			a.saving.Add(1)
+			go func() {
+				defer a.saving.Done()
+				ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+				defer cancel()
+				n, sure := countGuideDays(ctx, p, d, now)
+				guideDaysKept.Lock()
+				if sure {
+					guideDaysKept.m[k] = [2]int64{int64(n), now}
+				}
+				delete(guideDaysKept.busy, k)
+				guideDaysKept.Unlock()
+				if sure {
+					a.st.setKV(saved, strconv.Itoa(n))
+				}
+				close(done)
+			}()
+		}
+	}
 	guideDaysKept.Unlock()
-	if ok && now-x[1] < 3600 {
+	if ok {
 		return int(x[0])
 	}
+	select {
+	case <-done:
+	case <-time.After(guideDaysWait):
+	}
+	guideDaysKept.Lock()
+	x, ok = guideDaysKept.m[k]
+	guideDaysKept.Unlock()
+	if ok {
+		return int(x[0])
+	}
+	return 1
+}
+
+// countGuideDays asks Plex, with a few small questions. It isn't sure when
+// one of them wasn't answered.
+func countGuideDays(ctx context.Context, p *plexClient, d dvr, now int64) (int, bool) {
+	sure := true
 	has := func(day int) bool {
 		var g struct {
 			MediaContainer struct {
@@ -375,10 +429,14 @@ func guideDays(ctx context.Context, p *plexClient, d dvr, now int64) int {
 		}
 		at := now + int64(day)*86400
 		q := fmt.Sprintf("/%s/grid?type=1,4&beginsAt%%3E=%d&beginsAt%%3C=%d&X-Plex-Container-Start=0&X-Plex-Container-Size=1", d.EPG, at, at+86400)
-		return p.call(ctx, "GET", q, nil, &g) == nil && (g.MediaContainer.Total > 0 || len(g.MediaContainer.Metadata) > 0)
+		if err := p.call(ctx, "GET", q, nil, &g); err != nil {
+			sure = false
+			return false
+		}
+		return g.MediaContainer.Total > 0 || len(g.MediaContainer.Metadata) > 0
 	}
 	lo, hi := 0, 21 // today always counts; Plex keeps two weeks or so
-	for lo < hi {
+	for lo < hi && sure {
 		mid := (lo + hi + 1) / 2
 		if has(mid) {
 			lo = mid
@@ -386,12 +444,7 @@ func guideDays(ctx context.Context, p *plexClient, d dvr, now int64) int {
 			hi = mid - 1
 		}
 	}
-	if ctx.Err() == nil {
-		guideDaysKept.Lock()
-		guideDaysKept.m[k] = [2]int64{int64(lo + 1), now}
-		guideDaysKept.Unlock()
-	}
-	return lo + 1
+	return lo + 1, sure
 }
 
 // planned is what Plex is set to record, by channel and start, with the rule
@@ -493,7 +546,7 @@ func (a *app) guide(c *call) (any, error) {
 			return nil, err
 		}
 		if c.r.FormValue("days") != "" {
-			days = max(days, guideDays(ctx, p, d, now))
+			days = max(days, a.guideDays(p, d, now))
 		}
 	}
 	// What is set to record is marked.
