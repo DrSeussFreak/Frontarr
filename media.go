@@ -364,8 +364,10 @@ var gridKeptAt = struct {
 }{m: map[string]*keptGrid{}, busy: map[string]bool{}}
 
 type keptGrid struct {
-	items []*epgItem
-	at    time.Time
+	guide       string // whose: the server and its guide
+	from, until int64
+	items       []*epgItem
+	at          time.Time
 }
 
 const gridFresh, gridOld = 3 * time.Minute, 30 * time.Minute
@@ -373,43 +375,94 @@ const gridFresh, gridOld = 3 * time.Minute, 30 * time.Minute
 func gridKept(ctx context.Context, p *plexClient, d dvr, from, until int64) ([]*epgItem, error) {
 	from -= from % 1800
 	until += (1800 - until%1800) % 1800
-	k := fmt.Sprintf("%s|%s|%d|%d", p.base, d.EPG, from, until)
-	ask := func(ctx context.Context) ([]*epgItem, error) {
-		items := []*epgItem{}
-		if err := grid(ctx, p, d, from, until, func(it *epgItem) { items = append(items, it) }); err != nil {
-			return nil, err
-		}
-		gridKeptAt.Lock()
-		for old, g := range gridKeptAt.m {
-			if time.Since(g.at) > gridOld {
-				delete(gridKeptAt.m, old)
-			}
-		}
-		gridKeptAt.m[k] = &keptGrid{items, time.Now()}
-		gridKeptAt.Unlock()
-		return items, nil
-	}
+	guide := p.base + "|" + d.EPG
+	k := fmt.Sprintf("%s|%d|%d", guide, from, until)
 	gridKeptAt.Lock()
-	g := gridKeptAt.m[k]
+	// The newest answer that has all of this time in it, such as the longer one
+	// guideOften keeps ready; whoever asks leaves out what is outside.
+	var g *keptGrid
+	for _, x := range gridKeptAt.m {
+		if x.guide == guide && x.from <= from && x.until >= until && (g == nil || x.at.After(g.at)) {
+			g = x
+		}
+	}
 	again := g != nil && time.Since(g.at) >= gridFresh && time.Since(g.at) < gridOld && !gridKeptAt.busy[k]
 	if again {
 		gridKeptAt.busy[k] = true
 	}
 	gridKeptAt.Unlock()
 	if g == nil || time.Since(g.at) >= gridOld {
-		return ask(ctx)
+		return gridAsk(ctx, p, d, from, until)
 	}
 	if again {
 		go func() {
 			ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 			defer cancel()
-			ask(ctx)
+			gridAsk(ctx, p, d, from, until)
 			gridKeptAt.Lock()
 			delete(gridKeptAt.busy, k)
 			gridKeptAt.Unlock()
 		}()
 	}
 	return g.items, nil
+}
+
+// gridAsk asks Plex for the listings of a time and keeps the answer.
+func gridAsk(ctx context.Context, p *plexClient, d dvr, from, until int64) ([]*epgItem, error) {
+	from -= from % 1800
+	until += (1800 - until%1800) % 1800
+	items := []*epgItem{}
+	if err := grid(ctx, p, d, from, until, func(it *epgItem) { items = append(items, it) }); err != nil {
+		return nil, err
+	}
+	guide := p.base + "|" + d.EPG
+	gridKeptAt.Lock()
+	defer gridKeptAt.Unlock()
+	for old, g := range gridKeptAt.m {
+		if time.Since(g.at) > gridOld {
+			delete(gridKeptAt.m, old)
+		}
+	}
+	gridKeptAt.m[fmt.Sprintf("%s|%d|%d", guide, from, until)] = &keptGrid{guide, from, until, items, time.Now()}
+	return items, nil
+}
+
+// guideOften keeps what every app opens the guide with ready, for those who
+// use the guide: from an hour back to eight hours ahead. Without it the first
+// to open the guide in a while waited for Plex.
+const guideUsed = "guide_used" // when the guide was last opened
+
+func (a *app) guideOften() {
+	for {
+		time.Sleep(time.Minute)
+		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+		if err := a.guideReady(ctx, time.Now()); err != nil {
+			log.Println("keeping the TV guide ready:", err)
+		}
+		cancel()
+		time.Sleep(14 * time.Minute)
+	}
+}
+
+func (a *app) guideReady(ctx context.Context, now time.Time) error {
+	if used, _ := strconv.ParseInt(a.st.kv(guideUsed), 10, 64); now.Unix()-used > 14*86400 {
+		return nil // nobody here looks at the guide
+	}
+	u := a.owner()
+	if u == nil {
+		return nil
+	}
+	p := a.plex(u)
+	ds, err := dvrs(ctx, p)
+	if err != nil {
+		return err
+	}
+	for _, d := range ds {
+		if _, err := gridAsk(ctx, p, d, now.Unix()-3600, now.Unix()+8*3600); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // guideDays says how many days ahead the guide has anything. Finding out
@@ -562,6 +615,9 @@ func (a *app) guide(c *call) (any, error) {
 		return nil, err
 	}
 	now := time.Now().Unix()
+	if used, _ := strconv.ParseInt(a.st.kv(guideUsed), 10, 64); now-used > 3600 {
+		a.st.setKV(guideUsed, strconv.FormatInt(now, 10))
+	}
 	// A window of the guide: from (default now) for some hours (default 4).
 	from, _ := strconv.ParseInt(c.r.FormValue("from"), 10, 64)
 	if from == 0 {

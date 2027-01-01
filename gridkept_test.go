@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"strings"
 	"testing"
 	"time"
@@ -48,5 +49,48 @@ func TestGuideKeepsItsListings(t *testing.T) {
 	open()
 	if n := f.gridAsks.Load(); n != before+1 {
 		t.Errorf("a very old answer was used: %d, then %d", before, n)
+	}
+}
+
+// For those who use the guide, a longer stretch is kept ready, and what an
+// app asks for is taken out of it: nobody waits, and nothing outside the time
+// asked for shows.
+func TestGuideIsReadyBeforeItIsOpened(t *testing.T) {
+	a, f, _, do := setup(t)
+	gridKeptAt.Lock()
+	clear(gridKeptAt.m)
+	gridKeptAt.Unlock()
+	if err := a.guideReady(context.Background(), time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	if n := f.gridAsks.Load(); n != 0 {
+		t.Errorf("Plex was asked %d times though nobody uses the guide", n)
+	}
+	_, plain := do("GET", "/api/guide?hours=1", nil)
+	if a.st.kv(guideUsed) == "" {
+		t.Error("opening the guide isn't remembered")
+	}
+	gridKeptAt.Lock()
+	clear(gridKeptAt.m)
+	gridKeptAt.Unlock()
+	if err := a.guideReady(context.Background(), time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	asked := f.gridAsks.Load()
+	_, ready := do("GET", "/api/guide?hours=1", nil)
+	do("GET", "/api/guide?hours=6", nil)
+	if n := f.gridAsks.Load(); n != asked {
+		t.Errorf("the guide asked Plex %d more times though it was ready", n-asked)
+	}
+	titles := func(s string) (out []string) {
+		for _, x := range []string{"Evening News", "Late Garden", "Old Bridges", "Over Already"} {
+			if strings.Contains(s, x) {
+				out = append(out, x)
+			}
+		}
+		return
+	}
+	if a, b := strings.Join(titles(plain), ","), strings.Join(titles(ready), ","); a != b || strings.Contains(b, "Over Already") {
+		t.Errorf("the ready guide shows %q, asked directly it is %q", b, a)
 	}
 }

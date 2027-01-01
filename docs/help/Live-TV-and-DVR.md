@@ -75,6 +75,8 @@ The owner always may. The owner can tick other people under **Who else can recor
 - How far ahead Plex has listings is slow to find out, so the guide never waits for it. The server remembers the last answer, also over a restart, and checks again once an hour behind the scenes. The very first guide after a new setup may show only today; the other days are there the next time it opens.
 - The open guide refreshes every 5 minutes when no window is open.
 - The server keeps Plex's listings for a few minutes, because they are Plex's slowest answer and rarely change. Listings under 3 minutes old are shown as they are. Up to 30 minutes old they are still shown at once and fetched again behind the scenes. So a change to the listings in Plex can take a few minutes to show. What is set to record is always asked fresh.
+- While someone has used the guide in the last two weeks, the server fetches the listings every 15 minutes, from an hour back to eight hours ahead, so that the guide opens without waiting for Plex.
+- On Android a channel has no previous, next or running time. Back 10 and forward 30 seconds stay: they work within what has been received.
 - To build the guide the server asks Plex for the channels, the listings and what is set to record, all at the same time, so the guide takes as long as the slowest of them and not all of them added up.
 - Recordings are Plex's own. Frontarr asks Plex to set them up, and Plex records.
 - Bedtime applies to live TV. See [Playing and resume](Playing-and-Resume.md).

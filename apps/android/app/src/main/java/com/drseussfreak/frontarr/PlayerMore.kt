@@ -90,6 +90,12 @@ object PlayerMore {
 
     /** Subtitles that are words are drawn by the app, so they can be restyled. Picture subtitles stay as they are. */
     @OptIn(UnstableApi::class)
+    /** A channel has no previous, next or length. Back and forward stay: they work within what has come in. */
+    fun channel(view: PlayerView) {
+        view.setShowPreviousButton(false); view.setShowNextButton(false)
+        view.findViewById<android.view.View>(androidx.media3.ui.R.id.exo_time)?.alpha = 0f // the player itself sets whether it is there
+    }
+
     fun look(view: PlayerView) {
         val s = view.subtitleView ?: return
         val colour = runCatching { android.graphics.Color.parseColor(sub("colour", "#ffffff")) }.getOrDefault(android.graphics.Color.WHITE)

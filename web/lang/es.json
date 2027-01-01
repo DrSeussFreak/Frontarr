@@ -3,6 +3,7 @@
 "code": "es",
 "strings": {
 "Small fixes: one of something is said right (1 play, 1 episode), and errors are in plain words.": "Pequeños arreglos: el singular se dice bien (1 reproducción, 1 episodio) y los errores se explican con palabras sencillas.",
+"Live TV no longer shows previous, next and a running time, which mean nothing for a channel.": "La TV en directo ya no muestra anterior, siguiente ni el tiempo transcurrido, que no significan nada en un canal.",
 "Screen readers now say what every switch and tick box is for.": "Los lectores de pantalla ya dicen para qué sirve cada interruptor y cada casilla.",
 "Queue and calendar, and Checkup: another tab no longer shows the last one’s titles while it loads.": "Cola y calendario, y Revisión: al cambiar de pestaña ya no se ven los títulos de la anterior mientras carga.",
 "On the Mac, the tabs of Queue and calendar stay at the top when nothing is downloading.": "En el Mac, las pestañas de Cola y calendario se quedan arriba cuando no se descarga nada.",

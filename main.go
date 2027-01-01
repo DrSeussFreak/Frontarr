@@ -74,6 +74,7 @@ func main() {
 	go a.btkKeepOften()  // find BackTrackarr again when it moves
 	go a.mirrorOften()   // smart playlists kept on Plex
 	go a.continueOften() // Continue watching ready before Home is opened
+	go a.guideOften()    // the TV guide ready before it is opened
 	go a.warmLists()     // the lists page ready before it is first opened
 	if os.Getenv("EXIT_WITH_PARENT") != "" {
 		// The Mac app holds our input open; when the app is gone, so are we.
