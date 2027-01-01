@@ -224,19 +224,27 @@ func TestHiddenDoesntWaitForBackTrackarr(t *testing.T) {
 // what made these pages slow on a small server.
 func TestQuickPagesUseIndexes(t *testing.T) {
 	a, _, _, _ := setup(t)
-	for name, want := range map[string]string{"items_find": "items(type,title,sort_title,key)", "items_next": "items(show_key,type,added_at,season,episode,key,year)", "items_brief": "items(key,type,show_key,season,episode,year,added_at)"} {
+	for name, want := range map[string]string{"items_find": "items(type,title,sort_title,key)", "items_played": "items(key,duration,show_key)", "items_find_main": "items(sort_title,key,type,title) WHERE type IN('movie','show','artist','album')", "items_find_parts": "items(sort_title,key,type,title) WHERE type IN('episode','track')", "items_next": "items(show_key,type,added_at,season,episode,key,year)", "items_brief": "items(key,type,show_key,season,episode,year,added_at)"} {
 		var sql string
 		a.st.db.QueryRow(`SELECT sql FROM sqlite_master WHERE name=?`, name).Scan(&sql)
 		if !strings.HasSuffix(sql, want) {
 			t.Errorf("%s is %q, want it on %s", name, sql, want)
 		}
 	}
-	for what, q := range map[string]string{"search": searchFind, "up next, long history": dueQuery(true), "up next, short history": dueQuery(false), "new TV": newTVQuery(` AND ` + theirs("i.key"))} {
+	plans := map[string]string{"up next, long history": dueQuery(true), "up next, short history": dueQuery(false), "new TV": newTVQuery(` AND ` + theirs("i.key"))}
+	for i, q := range searchParts {
+		plans[fmt.Sprint("search part ", i)] = q
+	}
+	for what, q := range plans {
+		search := strings.HasPrefix(what, "search")
 		args := []any{7, 1, 1}
-		switch what {
-		case "search":
+		switch {
+		case search:
 			args = []any{7, "%a%", "a%", "a"}
-		case "new TV":
+			if what != "search part 0" {
+				args = args[:3]
+			}
+		case what == "new TV":
 			args = []any{7}
 		}
 		rows, err := a.st.db.Query(`EXPLAIN QUERY PLAN `+q, args...)
@@ -249,6 +257,9 @@ func TestQuickPagesUseIndexes(t *testing.T) {
 			var plan string
 			rows.Scan(&x, &y, &z, &plan)
 			n++
+			if search && strings.Contains(plan, "TEMP B-TREE FOR ORDER BY") {
+				t.Errorf("%s sorts what it found: %s", what, plan)
+			}
 			if f := strings.Fields(plan); len(f) > 1 && (f[1] == "i" || f[1] == "e") && !strings.Contains(plan, "COVERING INDEX") {
 				t.Errorf("%s reads whole titles: %s", what, plan)
 			}

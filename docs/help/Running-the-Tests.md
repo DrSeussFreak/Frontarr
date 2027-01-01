@@ -122,6 +122,7 @@ The copy is made again on each build, so it holds your latest code only after a 
 | `backup_test.go` | Backup, restore and undo. |
 | `gridkept_test.go` | The TV guide keeps Plex's listings a few minutes, renews older ones behind the scenes, and never uses very old ones. |
 | `guidedays_test.go` | The TV guide opens at once while Plex is slow to say how many days it has. |
+| `searchparts_test.go` | Search, done in parts side by side, finds the same titles in the same order as one plain query, each person only their own; Your year, read by quarters, counts each play once. |
 | `whole_test.go` | Long lists: 50,000 made-up titles, any part quickly, and hidden libraries never in a length. |
 | `lists_speed_test.go`, `upnext_speed_test.go` | A large library stays quick. |
 | `copyfinish_test.go` | A copy counts once the libraries are in, says what failed, is finished after a restart, and its page doesn't go through the full records. The watchlist is read in small pages. |

@@ -771,33 +771,84 @@ func (a *app) letterCounts(uid int64, sm *smart, section string) (map[string]int
 	return out, rows.Err()
 }
 
-// searchFind gives the keys of what matches, the best first. It needs indexes
-// only (see quickIndexes); posters are read for the titles sent, not for
-// every match.
-const searchFind = `SELECT i.key FROM items i INDEXED BY items_find CROSS JOIN state s ON s.key=i.key AND s.user_id=?1 WHERE i.type IN('movie','show','episode','artist','album','track') AND
- (i.title LIKE ?2 ESCAPE '\' OR (i.type IN('movie','show') AND i.key IN(SELECT t.key FROM tags t WHERE t.kind IN('actor','director') AND t.value>=?4 AND t.value<?4||char(1114111) AND t.value LIKE ?3 ESCAPE '\')))
- ORDER BY i.title LIKE ?3 ESCAPE '\' DESC, i.type IN('episode','track'), i.sort_title, i.key`
+// The search goes through every title. It does so in parts side by side, each
+// over an index that already has the order of the results, so that nothing is
+// sorted and the parts only need putting one after another: films, shows,
+// artists and albums in one, episodes and tracks (most of a library) in three,
+// by the alphabet. Only the indexes are read (see quickIndexes); posters are
+// read for the titles sent, not for every match.
+var searchParts = func() []string {
+	const may = ` CROSS JOIN state s ON s.key=i.key AND s.user_id=?1 WHERE `
+	const order = ` ORDER BY i.sort_title, i.key`
+	out := []string{`SELECT i.key, i.title LIKE ?3 ESCAPE '\' FROM items i INDEXED BY items_find_main` + may + `i.type IN('movie','show','artist','album') AND
+ (i.title LIKE ?2 ESCAPE '\' OR (i.type IN('movie','show') AND i.key IN(SELECT t.key FROM tags t WHERE t.kind IN('actor','director') AND t.value>=?4 AND t.value<?4||char(1114111) AND t.value LIKE ?3 ESCAPE '\')))` + order}
+	// Every title is in exactly one of these; one without a sort title comes first.
+	for _, where := range []string{`i.sort_title IS NULL`, `i.sort_title<'h'`, `i.sort_title>='h' AND i.sort_title<'p'`, `i.sort_title>='p'`} {
+		out = append(out, `SELECT i.key, i.title LIKE ?3 ESCAPE '\' FROM items i INDEXED BY items_find_parts`+may+`i.type IN('episode','track') AND `+where+` AND i.title LIKE ?2 ESCAPE '\'`+order)
+	}
+	return out
+}()
+
+// searchKeys gives the keys of what matches, the best first: titles that
+// start with the words before those that have them further on, and in each
+// films, shows, artists and albums before episodes and tracks.
+func (s *store) searchKeys(userID int64, q string) ([]string, error) {
+	type part struct{ starts, has []string }
+	parts, errs := make([]part, len(searchParts)), make([]error, len(searchParts))
+	e := likeEscape(q)
+	var wg sync.WaitGroup
+	for i, find := range searchParts {
+		wg.Go(func() {
+			args := []any{userID, "%" + e + "%", e + "%", q}
+			if i > 0 {
+				args = args[:3] // only the first part looks for people
+			}
+			rows, err := s.db.Query(find, args...)
+			if err != nil {
+				errs[i] = err
+				return
+			}
+			defer rows.Close()
+			for rows.Next() {
+				var k string
+				var starts bool
+				if errs[i] = rows.Scan(&k, &starts); errs[i] != nil {
+					return
+				}
+				if starts {
+					parts[i].starts = append(parts[i].starts, k)
+				} else {
+					parts[i].has = append(parts[i].has, k)
+				}
+			}
+			errs[i] = rows.Err()
+		})
+	}
+	wg.Wait()
+	out := []string{}
+	for _, p := range parts {
+		out = append(out, p.starts...)
+	}
+	for _, p := range parts {
+		out = append(out, p.has...)
+	}
+	return out, errors.Join(errs...)
+}
 
 func (a *app) search(c *call) (any, error) {
 	q := strings.TrimSpace(c.r.FormValue("q"))
 	if q == "" {
 		return map[string]any{"cards": []card{}}, nil
 	}
-	e := likeEscape(q)
-	args := []any{c.u.ID, "%" + e + "%", e + "%", q}
-	if wantsWhole(c.r) {
-		keys, err := a.st.keys(searchFind, args...)
-		if err != nil {
-			return nil, err
-		}
-		out := map[string]any{}
-		return out, a.whole(c.u, keys, out)
-	}
-	keys, err := a.st.keys(searchFind+` LIMIT 100`, args...)
+	keys, err := a.st.searchKeys(c.u.ID, q)
 	if err != nil {
 		return nil, err
 	}
-	cs, err := a.st.cardsByKeys(c.u.ID, keys)
+	if wantsWhole(c.r) {
+		out := map[string]any{}
+		return out, a.whole(c.u, keys, out)
+	}
+	cs, err := a.st.cardsByKeys(c.u.ID, keys[:min(len(keys), 100)])
 	return map[string]any{"cards": cs}, err
 }
 

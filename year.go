@@ -1,9 +1,12 @@
 package main
 
 import (
+	"errors"
 	"net/http"
+	"slices"
 	"sort"
 	"strconv"
+	"sync"
 	"time"
 )
 
@@ -62,12 +65,41 @@ func (a *app) yearReview(c *call) (any, error) {
 	if !c.u.Owner {
 		still, args = ` AND (i.key IS NULL OR `+theirs("i.key")+`)`, append(args, c.u.ID)
 	}
-	rows, err := a.st.db.Query(`SELECT p.key, ifnull(p.type,''), ifnull(p.title,''), ifnull(p.show_title,''), p.viewed_at, ifnull(i.duration,0), ifnull(i.show_key,'')
-		FROM plays p LEFT JOIN items i ON i.key=p.key WHERE p.account IN (`+in+`) AND p.viewed_at>=? AND p.viewed_at<?`+still+` ORDER BY p.viewed_at`, args...)
-	if err != nil {
+	// Plays are many, and reading them one by one takes the time. The four
+	// quarters are read side by side and then counted in order.
+	type play struct {
+		key, typ, title, show, showKey string
+		at, dur                        int64
+	}
+	var quarters [4][]play
+	var errs [4]error
+	var wg sync.WaitGroup
+	for q := range quarters {
+		args := slices.Clone(args)
+		args[len(accounts)] = from.AddDate(0, 3*q, 0).Unix()
+		args[len(accounts)+1] = min(to.Unix(), from.AddDate(0, 3*q+3, 0).Unix())
+		wg.Go(func() {
+			rows, err := a.st.db.Query(`SELECT p.key, ifnull(p.type,''), ifnull(p.title,''), ifnull(p.show_title,''), p.viewed_at, ifnull(i.duration,0), ifnull(i.show_key,'')
+		FROM plays p LEFT JOIN items i INDEXED BY items_played ON i.key=p.key WHERE p.account IN (`+in+`) AND p.viewed_at>=? AND p.viewed_at<?`+still+` ORDER BY p.viewed_at`, args...)
+			if err != nil {
+				errs[q] = err
+				return
+			}
+			defer rows.Close()
+			for rows.Next() {
+				var p play
+				if errs[q] = rows.Scan(&p.key, &p.typ, &p.title, &p.show, &p.at, &p.dur, &p.showKey); errs[q] != nil {
+					return
+				}
+				quarters[q] = append(quarters[q], p)
+			}
+			errs[q] = rows.Err()
+		})
+	}
+	wg.Wait()
+	if err := errors.Join(errs[:]...); err != nil {
 		return nil, err
 	}
-	defer rows.Close()
 	months := make([]int, 12)
 	weekdays := make([]int, 7)
 	days := map[string]int{}
@@ -86,13 +118,9 @@ func (a *app) yearReview(c *call) (any, error) {
 		}
 		t.Plays++
 	}
-	for rows.Next() {
-		var key, typ, title, show, showKey string
-		var at, dur int64
-		if err := rows.Scan(&key, &typ, &title, &show, &at, &dur, &showKey); err != nil {
-			return nil, err
-		}
-		t := time.Unix(at, 0).In(time.Local)
+	for _, p := range slices.Concat(quarters[:]...) {
+		key, typ, title, show, showKey, dur := p.key, p.typ, p.title, p.show, p.showKey, p.dur
+		t := time.Unix(p.at, 0).In(time.Local)
 		months[t.Month()-1]++
 		weekdays[t.Weekday()]++
 		days[t.Format("2006-01-02")]++
@@ -114,9 +142,6 @@ func (a *app) yearReview(c *call) (any, error) {
 		case "track":
 			add(artists, show, "", show)
 		}
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
 	}
 	top := func(m map[string]*yearTop) []*yearTop {
 		l := make([]*yearTop, 0, len(m))
