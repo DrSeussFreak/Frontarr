@@ -120,6 +120,7 @@ func scanSyncTitle(r *sql.Rows) (t syncTitle, err error) {
 	if t.Sort == t.Title {
 		t.Sort = ""
 	}
+	t.Summary = plainBio(t.Type, t.Summary)
 	return t, err
 }
 

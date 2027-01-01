@@ -852,6 +852,19 @@ func (a *app) search(c *call) (any, error) {
 	return map[string]any{"cards": cs}, err
 }
 
+// Plex's texts about artists and albums come from a source that puts a
+// backslash before signs with a meaning of their own there ("R\&B",
+// "\*NSYNC"). It isn't part of the text. Other kinds of title have no such
+// thing, so a backslash in those is left alone.
+var bioMarks = regexp.MustCompile("\\\\([\\\\`*_{}\\[\\]()#+\\-.!&<>~|\"'$])")
+
+func plainBio(typ, s string) string {
+	if typ != "artist" && typ != "album" || !strings.Contains(s, `\`) {
+		return s
+	}
+	return bioMarks.ReplaceAllString(s, "$1")
+}
+
 func (a *app) title(c *call) (any, error) {
 	key := c.r.PathValue("key")
 	cs, err := a.st.cardsByKeys(c.u.ID, []string{key})
@@ -931,7 +944,7 @@ func (a *app) title(c *call) (any, error) {
 			}
 		}
 		out["scores"] = scores
-		for k, v := range map[string]any{"summary": it.Summary, "tagline": it.Tagline, "studio": it.Studio, "contentRating": it.ContentRating, "released": it.Released,
+		for k, v := range map[string]any{"summary": plainBio(it.Type, it.Summary), "tagline": it.Tagline, "studio": it.Studio, "contentRating": it.ContentRating, "released": it.Released,
 			"rating": it.Rating, "audienceRating": it.Audience, "art": it.Art, "genres": names(it.Genre), "directors": names(it.Director), "writers": names(it.Writer), "cast": cast, "files": files} {
 			out[k] = v
 		}

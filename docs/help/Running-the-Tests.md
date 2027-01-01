@@ -120,6 +120,7 @@ The copy is made again on each build, so it holds your latest code only after a 
 | `live_test.go` | Plex's live messages. |
 | `together_test.go` | Remote control, watching together, share links. |
 | `backup_test.go` | Backup, restore and undo. |
+| `bio_test.go` | Texts about artists and albums lose the stray backslashes Plex's source puts in ("R\\&B"), on the page and in a device's copy; other titles keep theirs. |
 | `gridkept_test.go` | The TV guide keeps Plex's listings a few minutes, renews older ones behind the scenes, and never uses very old ones. |
 | `guidedays_test.go` | The TV guide opens at once while Plex is slow to say how many days it has. |
 | `searchparts_test.go` | Search, done in parts side by side, finds the same titles in the same order as one plain query, each person only their own; Your year, read by quarters, counts each play once. |
