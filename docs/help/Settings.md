@@ -23,7 +23,7 @@ Since Android 0.2.58 and Mac 0.2.24 the page has the same nine sections, in the 
 | **Playback** | play the next one by itself, **Still watching?**, video quality, sleep timer, music quality and loudness (Android), bedtime for children (owner; web, Mac), keyboard shortcuts (web), keys and remote (Android) |
 | **Downloads and offline copy** | **Download quality**, a way to the Downloads page, **Plex copy** (web), how much room kept pictures may take (Mac) |
 | **Menu** | what is hidden from the menu, the way to **Edit menu**, the rows on Home |
-| **Notifications** | the way to Notices, BackTrackarr's notices on the phone (Android), **Discord status**, webhooks (owner) |
+| **Notifications** | the way to Notices, BackTrackarr's notices on the phone (Android), **Let BackTrackarr do the notifying** (owner, web), **Discord status**, webhooks (owner) |
 | **Lock and PIN** | the lock: PIN, password, fingerprint or passkey |
 | **Connections** | **Refresh Frontarr** (reads Plex again; nothing is scanned: see [Managing libraries](Managing-Libraries.md#two-kinds-of-refresh)), Frontarr's own addresses (Mac, Android), Plex's addresses (owner), the way to the Connections page (owner), time zone and backup (owner; web, Mac) |
 | **About** | the app's version and **What's new** (Mac, Android), **Open at login** (Mac), and the address Frontarr is reached at, home or away |

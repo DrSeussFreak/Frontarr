@@ -51,6 +51,16 @@ People allowed to manage requests see **Everyone's**. Add **A note to them** if 
 | Recording finished / Recording failed | a Plex recording ended | the owner |
 | BackTrackarr isn't answering / is back | the link check | the owner |
 
+### Frontarr is quiet while BackTrackarr notifies
+
+If BackTrackarr's notifications are on, Frontarr sends none of its own, so the same news doesn't come twice. This is on to start. The owner can switch it off on the web: **Settings**, **Notifications**, **Let BackTrackarr do the notifying**. It works for every app at once.
+
+- It goes by person. Someone BackTrackarr doesn't notify still gets Frontarr's.
+- Recordings that finish or fail are handed to BackTrackarr, which announces them as its own kinds of notice.
+- You still hear from Frontarr when BackTrackarr stops answering and when it is back. After about 10 minutes without an answer, Frontarr sends its own again.
+- Webhooks you set up are not affected.
+- It needs a BackTrackarr from January 2027 or later. With an older one, Frontarr keeps sending its own.
+
 Episodes of one show are grouped. If more than 10 things arrive at once, the rest become "Added N more titles". The very first look at a library tells nothing.
 
 ### Mac
@@ -82,7 +92,7 @@ No notifications are fetched while Frontarr is locked. They arrive after you unl
 - Asking for notifications does not count as using Frontarr, so it does not hold the lock open.
 - Recordings are checked every 2 minutes when the owner has Live TV.
 - Notices and requests are not kept in Frontarr. It asks BackTrackarr on your behalf.
-- Server routes: `GET /api/notifications?since=`, `GET /api/center`, `GET /api/notices`, `GET` and `POST /api/notices/{id}`, `GET` and `POST /api/requests`, `POST /api/requests/{id}/approve`, `/deny`, `/cancel`.
+- Server routes: `GET /api/notifications?since=`, `GET` and `POST /api/notifications/quiet`, `GET /api/center`, `GET /api/notices`, `GET` and `POST /api/notices/{id}`, `GET` and `POST /api/requests`, `POST /api/requests/{id}/approve`, `/deny`, `/cancel`.
 
 ## Limits
 
@@ -91,7 +101,7 @@ No notifications are fetched while Frontarr is locked. They arrive after you unl
 
 ## Where it is in the code
 
-`btcenter.go`, `btcenter_test.go`, `notify.go`, `notify_test.go`; `web/app.js`; `Notify.swift`; `Center.kt`, `News.kt`, `Checkin.kt`, `Widget.kt`.
+`quiet.go`, `quiet_test.go`, `btcenter.go`, `btcenter_test.go`, `notify.go`, `notify_test.go`; `web/app.js`; `Notify.swift`; `Center.kt`, `News.kt`, `Checkin.kt`, `Widget.kt`.
 
 ## See also
 

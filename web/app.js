@@ -1446,6 +1446,14 @@ const pages = {
       } catch (e) { bedBox.replaceChildren(h('p', { className: 'bad' }, e.message)); }
     };
     if (bedBox) drawBed();
+    // While BackTrackarr notifies, Frontarr stays quiet (quiet.go).
+    const quietBox = me.owner && me.backtrackarr ? h('div', {}, h('p', { className: 'dim' }, 'Asking BackTrackarr…')) : null;
+    const drawQuiet = q => quietBox.replaceChildren(
+      h('label', { className: 'tick' }, h('input', { type: 'checkbox', checked: q.on, onchange: async e => { const on = e.target.checked; try { drawQuiet(await api('notifications/quiet', { on })); toast('Saved.'); } catch (x) { e.target.checked = !on; toast(x.message); } } }),
+        h('span', {}, 'Let BackTrackarr do the notifying', h('small', { className: 'dim' }, 'Frontarr sends none of its own while BackTrackarr’s notifications are on'))),
+      h('p', { className: 'dim' }, !q.on ? 'Frontarr sends its own notifications too.' : q.now ? 'BackTrackarr’s notifications are on, so Frontarr is quiet.' : 'BackTrackarr’s notifications are off, or it isn’t answering, so Frontarr sends its own.'),
+      h('p', { className: 'dim' }, 'You still hear from Frontarr if BackTrackarr stops answering. Webhooks you set up keep working.'));
+    if (quietBox) api('notifications/quiet').then(drawQuiet).catch(e => quietBox.replaceChildren(h('p', { className: 'bad' }, e.message)));
     const plex = me.owner ? await api('addresses').catch(() => null) : null, wide = { style: 'width:min(100%,360px)' };
     const plexNow = d => (d.works ? 'Using the ' + d.using + ' address.' : 'Plex doesn’t answer right now.') + ' Frontarr uses home when it can, and away when it can’t.';
     const plexBox = plex && plexAddresses(plex, plexNow);
@@ -1483,6 +1491,7 @@ const pages = {
         sect('Menu', h('p', { className: 'dim' }, 'The menu is in groups. Move an entry anywhere, also into another group, move whole groups, hide or rename entries with Edit menu, at the bottom of the menu.'), h('div', { className: 'bar' }, h('button', { onclick: () => { sideEditing = true; document.body.classList.add('menu-open'); drawTop(); scrollTo(0, 0); } }, 'Edit the menu now')), menuHidden()), homeRows.length ? sect('Home rows', sorter(homeRows, 'home')) : null]],
       ['notices', 'Notifications', [
         sect('Notices', h('p', { className: 'dim' }, 'What Frontarr and its apps have to tell you is on the Notices page. Open a notice to turn its kind off or on.'), h('a', { className: 'btn', href: '#/notices' }, 'Open Notices')),
+        quietBox && sect('Frontarr’s own notifications', quietBox),
         me.owner ? sect('Webhooks', h('p', { className: 'dim' }, 'Tell a Discord channel, ntfy, Home Assistant and others what happens here, and let Plex, Sonarr and Radarr tell Frontarr.'), h('a', { className: 'btn', href: '#/hooks' }, 'Set up webhooks')) : null]],
       ['lock', 'Lock and PIN', [
         sect('Lock', h('p', { className: 'dim' }, 'A PIN, password or passkey before anyone can use Frontarr as you. ' + (lockIs.on ? 'It’s on.' : 'It’s off.')), h('button', { onclick: tryIt(lockSettings) }, 'Lock…'))]],

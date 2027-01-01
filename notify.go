@@ -24,6 +24,7 @@ type feedItem struct {
 	Type    string `json:"type,omitempty"`
 	ShowKey string `json:"sk,omitempty"` // kept, not sent
 	GUID    string `json:"g,omitempty"`
+	Told    bool   `json:"told,omitempty"` // BackTrackarr announces it
 }
 
 const feedMax = 300
@@ -51,6 +52,19 @@ func (a *app) feedAdd(e event, key string) {
 	if f.Type == "episode" {
 		f.Title = "New episode"
 	}
+	if e.Event != "added" && a.quietOn() && a.btk().URL != "" {
+		a.saving.Add(1)
+		go func() { // nobody waits for BackTrackarr
+			defer a.saving.Done()
+			f.Told = a.handRecording(e)
+			a.feedPut(f)
+		}()
+		return
+	}
+	a.feedPut(f)
+}
+
+func (a *app) feedPut(f feedItem) {
 	feedMu.Lock()
 	defer feedMu.Unlock()
 	l := a.feed()
@@ -68,6 +82,7 @@ func (a *app) feedAdd(e event, key string) {
 
 func (a *app) notifyRoutes(m *http.ServeMux) {
 	m.HandleFunc("GET /api/notifications", a.api(true, a.notifications))
+	a.quietRoutes(m)
 }
 
 // notifications answers what is new since the given id. With no id it only
@@ -85,11 +100,20 @@ func (a *app) notifications(c *call) (any, error) {
 	if since <= 0 || since > last {
 		return map[string]any{"last": last, "items": out}, nil
 	}
+	asked, quiet := false, false
 	for _, f := range l {
-		if f.ID <= since {
+		if f.ID <= since || f.Told {
 			continue
 		}
 		if g, ok := a.feedFor(c.u, f); ok {
+			if f.Event == "added" {
+				if !asked {
+					asked, quiet = true, a.quietOn() && a.btNotifies(c.r.Context(), c.u)
+				}
+				if quiet {
+					continue
+				}
+			}
 			g.ShowKey, g.GUID = "", ""
 			out = append(out, g)
 		}

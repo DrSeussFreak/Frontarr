@@ -260,6 +260,20 @@ What is new since a given number. The owner gets everything; others get new epis
 - **Answer:** `last` and `items` (`id`, `event`, `title`, `text`, `at`, `key`, `type`).
 - **Errors:** none of its own.
 
+### `GET /api/notifications/quiet`
+Whether Frontarr leaves notifying to BackTrackarr.
+- **Who:** owner only.
+- **Query / body:** none.
+- **Answer:** `on` (the setting), `paired`, `now` (Frontarr is quiet for you now).
+- **Errors:** none of its own.
+
+### `POST /api/notifications/quiet`
+Switches that on or off.
+- **Who:** owner only.
+- **Query / body:** `on`.
+- **Answer:** as above.
+- **Errors:** 400 no `on`.
+
 See [Notices, requests and notifications](Notices-Requests-and-Notifications.md).
 
 ## Bedtimes

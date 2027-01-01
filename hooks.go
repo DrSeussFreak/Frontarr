@@ -75,6 +75,8 @@ type event struct {
 	Rating   float64 `json:"rating,omitempty"`
 	Count    int     `json:"count,omitempty"`
 	App      string  `json:"app"`
+
+	show, movie string // what was recorded, for BackTrackarr
 }
 
 var hookHTTP = &http.Client{Timeout: 15 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
@@ -621,19 +623,29 @@ func (a *app) watchRecordings(ctx context.Context, owner *user) {
 		if !a.hooks.recBad[id] {
 			a.hooks.recBad[id] = true
 			if !first || before[id] != "" {
-				tell = append(tell, event{Event: "recordfail", Text: "Recording failed: " + name})
+				tell = append(tell, recording("recordfail", id, "Recording failed: "+name))
 			}
 		}
 	}
 	for id, name := range before {
 		if _, still := now[id]; !still && bad[id] == "" {
-			tell = append(tell, event{Event: "recorded", Text: "Recorded " + name})
+			tell = append(tell, recording("recorded", id, "Recorded "+name))
 		}
 	}
 	a.hooks.mu.Unlock()
 	for _, e := range tell {
 		a.tell(e, nil, "")
 	}
+}
+
+// recording is the news about one; its id starts with the show, then the title.
+func recording(what, id, text string) event {
+	e := event{Event: what, Text: text}
+	show, rest, _ := strings.Cut(id, "|")
+	if e.show = show; show == "" {
+		e.movie, _, _ = strings.Cut(rest, "|")
+	}
+	return e
 }
 
 // ---- the page ----
