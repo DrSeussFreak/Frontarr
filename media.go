@@ -516,7 +516,32 @@ func (a *app) guide(c *call) (any, error) {
 	until := from + int64(hours)*3600
 	out := []*guideChannel{}
 	days := 1
-	for _, d := range ds {
+	// Plex is asked its questions side by side, not one after another: what
+	// is set to record, and for each DVR its channels and its listings.
+	type planned struct {
+		ops    []plannedOp
+		series map[string]bool
+		err    error
+	}
+	plan := make(chan planned, 1)
+	go func() {
+		ops, series, err := scheduled(ctx, p)
+		plan <- planned{ops, series, err}
+	}()
+	type listings struct {
+		items []*epgItem
+		err   error
+	}
+	grids := make([]chan listings, len(ds))
+	for i, d := range ds {
+		grids[i] = make(chan listings, 1)
+		go func() {
+			var l listings
+			l.err = grid(ctx, p, d, from, until, func(it *epgItem) { l.items = append(l.items, it) })
+			grids[i] <- l
+		}()
+	}
+	for i, d := range ds {
 		chs, err := lineup(ctx, p, d)
 		if err != nil {
 			return nil, err
@@ -530,7 +555,11 @@ func (a *app) guide(c *call) (any, error) {
 				out = append(out, ch)
 			}
 		}
-		err = grid(ctx, p, d, from, until, func(it *epgItem) {
+		l := <-grids[i]
+		if l.err != nil {
+			return nil, l.err
+		}
+		for _, it := range l.items {
 			as, ids := it.airings()
 			for j, x := range as {
 				if ch := by[ids[j]]; ch != nil && x.Ends > from && x.Begins < until {
@@ -541,16 +570,14 @@ func (a *app) guide(c *call) (any, error) {
 					ch.Airings = append(ch.Airings, x)
 				}
 			}
-		})
-		if err != nil {
-			return nil, err
 		}
 		if c.r.FormValue("days") != "" {
 			days = max(days, a.guideDays(p, d, now))
 		}
 	}
 	// What is set to record is marked.
-	if ops, series, err := scheduled(ctx, p); err == nil {
+	if pl := <-plan; pl.err == nil {
+		ops, series := pl.ops, pl.series
 		rec := map[string]plannedOp{}
 		for _, op := range ops {
 			for _, m := range op.Meta.Media {
