@@ -120,6 +120,7 @@ The copy is made again on each build, so it holds your latest code only after a 
 | `live_test.go` | Plex's live messages. |
 | `together_test.go` | Remote control, watching together, share links. |
 | `backup_test.go` | Backup, restore and undo. |
+| `gridkept_test.go` | The TV guide keeps Plex's listings a few minutes, renews older ones behind the scenes, and never uses very old ones. |
 | `guidedays_test.go` | The TV guide opens at once while Plex is slow to say how many days it has. |
 | `whole_test.go` | Long lists: 50,000 made-up titles, any part quickly, and hidden libraries never in a length. |
 | `lists_speed_test.go`, `upnext_speed_test.go` | A large library stays quick. |

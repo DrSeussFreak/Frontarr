@@ -32,6 +32,7 @@ import (
 // fakePlex is a small stand-in Plex server. Nothing here talks to a real one.
 type fakePlex struct {
 	slowDays  time.Duration // how long each "anything on that day?" takes
+	gridAsks  atomic.Int32  // how often the listings were asked for
 	dayAsks   atomic.Int32  // how often that was asked
 	scanning  bool
 	mu        sync.Mutex
@@ -411,6 +412,9 @@ func (f *fakePlex) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case p == "/tv.epg:2/lineups/dvr/channels":
 		io.WriteString(w, `{"MediaContainer":{"Channel":[{"id":"c-11","title":"Eleven","vcn":"11.1"},{"id":"c-2","title":"Two","vcn":"2.1","thumb":"https://provider-static.plex.tv/epg/two.png"}]}}`)
 	case p == "/tv.epg:2/grid":
+		if r.URL.Query().Get("X-Plex-Container-Size") != "1" {
+			f.gridAsks.Add(1)
+		}
 		if r.URL.Query().Get("X-Plex-Container-Size") == "1" {
 			f.dayAsks.Add(1)
 			time.Sleep(f.slowDays) // "how many days ahead?" is the slow question

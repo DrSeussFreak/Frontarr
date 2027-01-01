@@ -351,6 +351,67 @@ func grid(ctx context.Context, p *plexClient, d dvr, from, until int64, each fun
 	}
 }
 
+// gridKept is grid for the guide page, with Plex's answer kept a while: the
+// listings are Plex's slowest answer, and they rarely change. Times are
+// rounded out to half hours so that guides opened a minute apart share an
+// answer. One under three minutes old is given as it is; up to half an hour
+// old it is still given at once, and asked for again behind the scenes.
+// What is kept is only read, never changed.
+var gridKeptAt = struct {
+	sync.Mutex
+	m    map[string]*keptGrid
+	busy map[string]bool
+}{m: map[string]*keptGrid{}, busy: map[string]bool{}}
+
+type keptGrid struct {
+	items []*epgItem
+	at    time.Time
+}
+
+const gridFresh, gridOld = 3 * time.Minute, 30 * time.Minute
+
+func gridKept(ctx context.Context, p *plexClient, d dvr, from, until int64) ([]*epgItem, error) {
+	from -= from % 1800
+	until += (1800 - until%1800) % 1800
+	k := fmt.Sprintf("%s|%s|%d|%d", p.base, d.EPG, from, until)
+	ask := func(ctx context.Context) ([]*epgItem, error) {
+		items := []*epgItem{}
+		if err := grid(ctx, p, d, from, until, func(it *epgItem) { items = append(items, it) }); err != nil {
+			return nil, err
+		}
+		gridKeptAt.Lock()
+		for old, g := range gridKeptAt.m {
+			if time.Since(g.at) > gridOld {
+				delete(gridKeptAt.m, old)
+			}
+		}
+		gridKeptAt.m[k] = &keptGrid{items, time.Now()}
+		gridKeptAt.Unlock()
+		return items, nil
+	}
+	gridKeptAt.Lock()
+	g := gridKeptAt.m[k]
+	again := g != nil && time.Since(g.at) >= gridFresh && time.Since(g.at) < gridOld && !gridKeptAt.busy[k]
+	if again {
+		gridKeptAt.busy[k] = true
+	}
+	gridKeptAt.Unlock()
+	if g == nil || time.Since(g.at) >= gridOld {
+		return ask(ctx)
+	}
+	if again {
+		go func() {
+			ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+			defer cancel()
+			ask(ctx)
+			gridKeptAt.Lock()
+			delete(gridKeptAt.busy, k)
+			gridKeptAt.Unlock()
+		}()
+	}
+	return g.items, nil
+}
+
 // guideDays says how many days ahead the guide has anything. Finding out
 // takes Plex several questions, and each can take seconds on a full guide, so
 // nobody waits for them: the last answer is given at once (it is kept over a
@@ -537,7 +598,7 @@ func (a *app) guide(c *call) (any, error) {
 		grids[i] = make(chan listings, 1)
 		go func() {
 			var l listings
-			l.err = grid(ctx, p, d, from, until, func(it *epgItem) { l.items = append(l.items, it) })
+			l.items, l.err = gridKept(ctx, p, d, from, until)
 			grids[i] <- l
 		}()
 	}
