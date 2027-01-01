@@ -15,4 +15,6 @@ services:
       resources:
         limits:
           memory: 512M
+          # Processor cores Frontarr may use. With 4, big searches are two to three
+          # times as quick. Not more than the machine has: Docker then refuses.
           cpus: "1.00"
