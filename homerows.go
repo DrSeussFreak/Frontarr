@@ -210,8 +210,8 @@ func (a *app) homeSources(c *call) ([]rowSrc, error) {
 			where, args = where+` AND i.section NOT IN (SELECT value FROM json_each(?))`, append(args, string(b))
 		}
 		return func(l, o int) ([]card, int, error) {
-			var n int
-			if err := a.st.db.QueryRow(`SELECT count(*) FROM items i WHERE `+theirs("i.key")+` AND `+where, append([]any{c.u.ID}, args...)...).Scan(&n); err != nil {
+			n, err := a.count(`SELECT count(*) FROM items i WHERE `+theirs("i.key")+` AND `+where, append([]any{c.u.ID}, args...)...)
+			if err != nil {
 				return nil, 0, err
 			}
 			// CROSS JOIN: from the newest, not from this person's whole history.
@@ -274,8 +274,8 @@ func (a *app) newTV(u *user, hid []string) func(int, int) ([]card, int, error) {
 		where, args = where+` AND i.section NOT IN (SELECT value FROM json_each(?))`, append(args, string(b))
 	}
 	return func(l, o int) ([]card, int, error) {
-		var n int
-		if err := a.st.db.QueryRow(`SELECT count(*) FROM (`+newTVQuery(where)+`)`, args...).Scan(&n); err != nil {
+		n, err := a.count(`SELECT count(*) FROM (`+newTVQuery(where)+`)`, args...)
+		if err != nil {
 			return nil, 0, err
 		}
 		rows, err := a.st.db.Query(`SELECT i.key,i.title,ifnull(i.year,0),ifnull(i.thumb,''),ifnull(i.leaf_count,0),ifnull(s.viewed_leaves,0),

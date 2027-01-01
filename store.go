@@ -103,7 +103,7 @@ CREATE TABLE IF NOT EXISTS outbox(user_id INT, key TEXT, kind TEXT, value REAL, 
 CREATE TABLE IF NOT EXISTS servers(id INTEGER PRIMARY KEY, machine_id TEXT UNIQUE, name TEXT, url TEXT);
 CREATE TABLE IF NOT EXISTS user_servers(user_id INT, server_id INT, token TEXT, PRIMARY KEY(user_id,server_id)) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS listening(user_id INT, key TEXT, offset INT, at INT, PRIMARY KEY(user_id,key)) WITHOUT ROWID;
-CREATE TABLE IF NOT EXISTS continue_hidden(user_id INT, key TEXT, at INT, plex INT, PRIMARY KEY(user_id,key)) WITHOUT ROWID;` + placeTables + mirrorTable + listGenTable + watchGenTable + syncTable + laterTable); err != nil {
+CREATE TABLE IF NOT EXISTS continue_hidden(user_id INT, key TEXT, at INT, plex INT, PRIMARY KEY(user_id,key)) WITHOUT ROWID;` + placeTables + mirrorTable + listGenTable + watchGenTable + haveGenTable + syncTable + laterTable); err != nil {
 		db.Close()
 		return nil, err
 	}

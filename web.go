@@ -52,6 +52,7 @@ type app struct {
 	hooks     hooks
 	following sync.Map       // libraries being waited for
 	continues sync.Map       // user id -> *plexRow
+	counts    sync.Map       // question -> keptCount (keptcount.go)
 	due       sync.Map       // user id -> *keptDue (upnext.go)
 	saving    sync.WaitGroup // asking for and saving that row in the background; tests wait for it
 	choosing  sync.Mutex

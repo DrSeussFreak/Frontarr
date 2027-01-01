@@ -49,6 +49,12 @@ Measured on a small home server with a large library:
 | Search for "a" (34,000 results) | 0.45 s | 0.17 s |
 | Your year, 12,000 plays | 0.17 s | 0.07 s |
 
+### Very large libraries
+
+Frontarr has been tried with made-up libraries of 250,000 and 1 million titles (films, episodes and songs together) on one core. Every page tried worked. Searches, long lists and the first Home after a start take longer as the library grows, so give a very large library more cores. At 1 million titles the database takes about 1.1 GB and the server used up to about 450 MB of memory with one person looking around, so there change `memory: 512M` in the Docker file to `1G`. Copying a library of that size from Plex for the first time has not been timed.
+
+Frontarr reads the memory limit of its container and tidies up sooner when it gets near it. To set that point yourself, use `GOMEMLIMIT` (for example `GOMEMLIMIT=800MiB`).
+
 ### Set by the Mac app itself
 
 | Variable | What it does |

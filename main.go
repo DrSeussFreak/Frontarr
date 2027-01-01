@@ -21,6 +21,7 @@ func env(k, def string) string {
 
 func main() {
 	dropRoot()
+	mindMemory()
 	// The data holds Plex sign-ins, so by default it lives in this computer's
 	// own app folder, not next to the code, which may be a synced folder.
 	dir := os.Getenv("DATA_DIR")
